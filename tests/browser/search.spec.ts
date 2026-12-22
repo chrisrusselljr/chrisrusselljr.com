@@ -85,6 +85,7 @@ test("the home page and posts say who wrote them, in the form search engines rea
   const [profile, website] = await data();
   expect(profile).toMatchObject({ "@type": "ProfilePage", mainEntity: { "@type": "Person" } });
   expect(profile.mainEntity.name).toBe("Chris Russell Jr.");
+  expect(profile.mainEntity.description).toBe(await content(page, "meta[name=description]"));
   expect(website).toMatchObject({ "@type": "WebSite", url: `${SITE}/` });
 
   for (const path of POSTS) {
@@ -92,6 +93,7 @@ test("the home page and posts say who wrote them, in the form search engines rea
     const post = await data();
     expect(post).toMatchObject({ "@type": "BlogPosting", mainEntityOfPage: SITE + path });
     expect(post.author).toMatchObject({ name: "Chris Russell Jr.", url: `${SITE}/` });
+    expect(post.author["@id"]).toBe(profile.mainEntity["@id"]);
     expect(Date.parse(post.datePublished)).toBeLessThanOrEqual(Date.parse(post.dateModified));
     expect(post.headline).toBeTruthy();
     expect(post.image).toBe(`${SITE}${path}card.png`);
