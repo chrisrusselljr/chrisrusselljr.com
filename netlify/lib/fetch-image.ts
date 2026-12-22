@@ -78,7 +78,7 @@ export async function fetchImage(address: string): Promise<Buffer> {
     const { statusCode = 0, headers } = response;
     if (statusCode >= 300 && statusCode < 400 && headers.location) {
       response.destroy();
-      next = new URL(headers.location, url).href;
+      next = URL.parse(headers.location, url)?.href ?? ""; // checkAddress turns down an unreadable one
       continue;
     }
     if (statusCode !== 200) {

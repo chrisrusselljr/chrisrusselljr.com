@@ -96,6 +96,9 @@ test("a redirect can't lead inside, and can't go on for ever", async () => {
   await assert.rejects(fetchImage("https://photos.test/"), /public web/);
   assert.equal(asked.length, 1);
   mock.restoreAll();
+  answerWith([{ status: 302, location: "https://[nowhere" }], inside);
+  await assert.rejects(fetchImage("https://photos.test/"), /starts with https/);
+  mock.restoreAll();
   const loop = Array(9).fill({ status: 302, location: "https://photos.test/" });
   assert.equal(answerWith(loop, inside).length, 0);
   await assert.rejects(fetchImage("https://photos.test/"), /too many times/);
