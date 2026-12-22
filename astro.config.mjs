@@ -6,6 +6,8 @@ import sitemap from "@astrojs/sitemap";
 // ones that show posts, so that publishing doesn't need a new build.
 export default defineConfig({
   site: "https://www.chrisrusselljr.com",
+  // Also runs the functions and a local copy of Netlify Blobs in `npm run dev`.
   adapter: netlify(),
+  devToolbar: { enabled: false },
   integrations: [sitemap({ filter: (page) => !/\/(studio|blog)\//.test(page) })],
 });

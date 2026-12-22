@@ -121,7 +121,7 @@ src/layouts/                      page shell, and how a post looks
 src/pages/                        one file per page, with the 2021 posts in blog/
 src/studio/                       the editor and its preview, which run in the browser
 src/styles/                       colors, type, and the text of posts
-tests/                            guestbook, message, sign-in, studio, stats and agent tests
+tests/                            guestbook, message, sign-in, studio, stats and agent tests, and browser tests in browser/
 ```
 
 ## Run it
@@ -130,14 +130,15 @@ Needs Node 22.23 or later.
 
 ```sh
 npm install
-npm run dev      # pages only
-npm test         # against a local copy of Netlify Blobs
-npm run check    # formatting and types
-npm run build    # output in dist/
+npm run dev            # the whole site, with local storage
+npm run check          # formatting and types
+npm test               # the API, against a local copy of Netlify Blobs
+npm run test:browser   # the main flows in headless Chrome, on desktop and phone
+npm run build          # output in dist/
 ```
 
-To run the guestbook and the studio locally too, use `npx netlify dev`. If you've run a build, delete
-`.netlify/v1` first, or the built pages answer in place of the functions.
+The browser tests need a one-time `npx playwright install chromium`. No test touches the live site or
+sends a real email. GitHub runs all of these on every pull request.
 
 ## Settings
 

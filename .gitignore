@@ -1,6 +1,9 @@
 # build output
 dist/
 
+# browser test results
+test-results/
+
 # dependencies
 node_modules/
 
