@@ -18,6 +18,7 @@ import posts from "../netlify/functions/studio-posts.mts";
 import replies from "../netlify/functions/studio-replies.mts";
 import { session } from "../netlify/lib/session.ts";
 import { startBlobs } from "./blobs.ts";
+import { openConnections } from "../netlify/lib/connections.ts";
 import { makeKey, signInAs } from "./passkey.ts";
 
 const ORIGIN = "https://site.test";
@@ -593,6 +594,10 @@ test("an access token does what it was made for, until it ends, and is never kep
   const { status, data } = await makeToken(me);
   assert.equal(status, 201);
   const { token } = data;
+  assert.match(
+    emails.at(-1)!.text,
+    /Chris made the access token “Backup script” to read and draft/,
+  );
   const allowed = await tools(token);
   assert.ok(allowed.includes("create_draft"));
   assert.equal(allowed.includes("publish_post"), false);
@@ -636,6 +641,29 @@ test("an access token never outlives the trust in it", async () => {
   assert.equal(await tools(token), 401);
   process.env.GUESTBOOK_KEY = key;
   assert.ok((await tools(token)).includes("publish_post"));
+});
+
+test("nothing made while someone's passkeys were being replaced keeps working", async () => {
+  const { me } = await owner();
+  const sam = browser();
+  await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "admin"));
+  const { token: app } = await connect(sam);
+  const { token } = (await makeToken(sam)).data;
+  assert.ok(Array.isArray(await tools(app)) && Array.isArray(await tools(token)));
+  const store = getStore({ name: "accounts-preview", consistency: "strong" });
+  const { people: everyone } = (await me.call(people, "GET", "/api/studio/people")).data;
+  const { id } = everyone.find(({ name }: { name: string }) => name === "Sam");
+  const person = await store.get(`people/${id}`, { type: "json" });
+  await store.setJSON(`people/${id}`, { ...person, replacedAt: Date.now() });
+  assert.deepEqual([await tools(app), await tools(token)], [401, 401]);
+});
+
+test("an access token can't pass for Claude", async () => {
+  const { me } = await owner();
+  const { token } = (await makeToken(me, { name: "Claude" })).data;
+  const headers = new Headers({ authorization: `Bearer ${token}` });
+  const caller = await openConnections(contextFor()).find(new Request(ORIGIN, { headers }));
+  assert.equal(caller?.app, "Claude (token)");
 });
 
 test("an access token needs a name, an end date and known rights", async () => {

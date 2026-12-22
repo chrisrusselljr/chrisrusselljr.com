@@ -27,6 +27,8 @@ export interface Me {
   person: Person;
   /** Whether they signed in, or confirmed it was them, in the last few minutes. */
   isFresh: boolean;
+  /** When this was asked, from before their account was read. */
+  askedAt: number;
   by: Way;
 }
 
@@ -87,6 +89,7 @@ export async function endOtherSessions(request: Request, site: Site) {
 
 /** Who sent a request, or null if they aren't signed in. Their role is read fresh each time. */
 export async function whoIs(request: Request, site: Site): Promise<Me | null> {
+  const askedAt = Date.now();
   const session = await readSession(request, site);
   if (!session || session.expires < Date.now()) return null;
   const accounts = openAccounts(site);
@@ -96,7 +99,7 @@ export async function whoIs(request: Request, site: Site): Promise<Me | null> {
   ]);
   if (!found || !person) return null;
   const isFresh = Date.now() - Date.parse(found.createdAt) < FRESH_MINUTES * 60_000;
-  return { person, isFresh, by: found.by };
+  return { person, isFresh, askedAt, by: found.by };
 }
 
 /** Its hash is signed too, so that a new GUESTBOOK_KEY ends every session. */
