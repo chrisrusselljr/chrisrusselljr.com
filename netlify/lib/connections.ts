@@ -37,6 +37,7 @@ const CODE_SECONDS = 60;
 const ACCESS_SECONDS = 60 * 60;
 const REPEAT_SECONDS = 60;
 const REFRESH_SECONDS = 90 * 24 * 60 * 60;
+const PASS_SECONDS = 30 * 60;
 const DAY = 24 * 60 * 60 * 1000;
 
 /** What an app can be allowed to do, in OAuth's words. Reading, drafts included, always comes with it. */
@@ -59,6 +60,8 @@ export interface Connection {
 
 /** An app that's asking for something, and who it's asking for. */
 export interface Caller {
+  /** The connection it came through. */
+  id: string;
   person: Person;
   app: string;
   can: Right[];
@@ -69,6 +72,16 @@ const Can = z.array(z.enum(RIGHTS)).max(RIGHTS.length);
 /** An app never gets more than its person has. */
 const within = (can: Right[], person: Person) =>
   rightsOf(person).filter((right) => can.includes(right));
+
+/**
+ * What a link made for an app opens, for half an hour: one draft's preview, or image uploads. It's
+ * for the app's browser or shell, which don't have its token.
+ */
+interface Pass {
+  connection: string;
+  post?: string;
+}
+type PassKind = "preview" | "upload";
 
 /** What an app asks for when it sends someone to the connect page. */
 export const ConnectRequest = z.object({
@@ -205,10 +218,22 @@ export function openConnections(context: Context) {
     if (!ownerKey()) return null;
     const [, id, secret] = made;
     const connection = await read(id);
-    if (!connection?.token || connection.token.expires <= Date.now()) return null;
+    if (!connection?.token) return null;
     return sameText(connection.token.hash, await sign("token", secret, context))
       ? connection
       : null;
+  }
+
+  /** Who a connection acts for and what it may do now, or null if it has ended. */
+  async function callerFor(connection: Connection | null): Promise<Caller | null> {
+    if (!connection || (connection.token && connection.token.expires <= Date.now())) return null;
+    const person = await openAccounts(context).get(connection.person);
+    // Getting a new passkey link ends everything before it, even what was being made meanwhile.
+    if (!person || Date.parse(connection.createdAt) <= (person.replacedAt ?? 0)) return null;
+    const { id } = connection;
+    // So that a token named "Claude" can't pass for the real one.
+    const app = connection.token ? `${connection.app} (token)` : connection.app;
+    return { id, person, app, can: within(connection.can, person) };
   }
 
   return {
@@ -259,14 +284,16 @@ export function openConnections(context: Context) {
     },
 
     /** Who a request is acting for, or null if it isn't allowed in. */
-    async find(request: Request): Promise<Caller | null> {
-      const connection = await connectionFor(bearer(request));
-      const person = connection && (await openAccounts(context).get(connection.person));
-      // Getting a new passkey link ends everything before it, even what was being made meanwhile.
-      if (!person || Date.parse(connection.createdAt) <= (person.replacedAt ?? 0)) return null;
-      // So that a token named "Claude" can't pass for the real one.
-      const app = connection.token ? `${connection.app} (token)` : connection.app;
-      return { person, app, can: within(connection.can, person) };
+    find: async (request: Request) => callerFor(await connectionFor(bearer(request))),
+
+    makePass: (kind: PassKind, pass: Pass) => seal(kind, pass, PASS_SECONDS, context),
+
+    /** What a pass opens, or null if it's old, made up, or its app has lost the right to it. */
+    async checkPass(kind: PassKind, given: string | null) {
+      const pass = await unseal<Pass>(kind, given, context);
+      const caller = pass && (await callerFor(await read(pass.connection)));
+      if (!caller || (kind === "upload" && !caller.can.includes("draft"))) return null;
+      return pass;
     },
 
     list,

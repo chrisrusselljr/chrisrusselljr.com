@@ -27,9 +27,9 @@ export type Role = "owner" | "admin" | "writer";
 /**
  * What someone can do besides reading, which everyone here can. An app gets some of its person's.
  *
- *   draft       write and edit posts that aren't public
- *   publish     put posts on the site, take them off, and delete drafts
- *   moderate    delete guestbook notes and replies, block agents, and say who may reply
+ *   draft       write, edit and delete posts that aren't public
+ *   publish     put posts on the site, and take them off
+ *   moderate    delete and bring back guestbook notes and replies, block agents, and say who may reply
  */
 export const RIGHTS = ["draft", "publish", "moderate"] as const;
 export type Right = (typeof RIGHTS)[number];

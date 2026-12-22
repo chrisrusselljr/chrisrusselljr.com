@@ -30,6 +30,7 @@ If you add something to the site, add its journey here.
 | Someone Chris invites                | Opens the link, makes a passkey, and writes a draft that only others can publish          | [people](people.spec.ts)                                         |
 |                                      | Is turned away once removed, and so is anyone who finds the used link                     | [people](people.spec.ts)                                         |
 | Chris's own Claude                   | Gets connected, drafts a post, edits it while Chris watches, and is disconnected          | [claude](claude.spec.ts)                                         |
+|                                      | Adds a picture with a caption, and checks the draft in a browser that never signed in     | [claude](claude.spec.ts)                                         |
 | AI agent that's new here             | Finds the guide, reads the resume and a post, gets a token, replies, and writes in        | [agent](agent.spec.ts)                                           |
 |                                      | Tries things the wrong way, and is told the right way                                     | [agent](agent.spec.ts)                                           |
 |                                      | Finds the MCP server by itself, and uses it                                               | [agent](agent.spec.ts)                                           |
