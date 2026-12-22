@@ -3,6 +3,8 @@
  *
  *   notes/<time>_<id>    a note
  *   emails/<id>          an address someone left with their note. lib/addresses.ts explains it
+ *   owners/...           whose Google account a note came from. lib/owners.ts explains it
+ *   deleted/...          notes deleted in the last 30 days. lib/trash.ts explains it
  *   daily/<day>/...      what has been used of each daily limit. lib/slots.ts explains it
  */
 import { randomUUID } from "node:crypto";
@@ -11,6 +13,8 @@ import type { Context } from "@netlify/functions";
 import { openAddresses } from "./addresses.ts";
 import { refreshCache } from "./cache.ts";
 import { openLimits } from "./slots.ts";
+import { openOwners } from "./owners.ts";
+import { openTrash } from "./trash.ts";
 
 export interface Note {
   name: string;
@@ -34,6 +38,8 @@ export function openStore(context: Context) {
     name: isLive ? "guestbook" : "guestbook-preview",
     consistency: "strong",
   });
+  const trash = openTrash(store, PREFIX);
+  const owners = openOwners(store);
 
   return {
     /** Newest first. Ids start with an ISO date, so sorting them sorts by time. */
@@ -65,14 +71,24 @@ export function openStore(context: Context) {
 
     /** Says whether there was a note to delete. */
     async remove(id: string) {
-      const exists = (await store.getMetadata(PREFIX + id)) !== null;
       await store.delete(`emails/${id}`);
-      await store.delete(PREFIX + id);
+      await owners.forgetOwner(id);
+      const existed = await trash.moveIn(PREFIX + id);
       await refreshCache(GUESTBOOK_TAG);
-      return exists;
+      return existed;
+    },
+
+    listDeleted: () => trash.list<Note>(),
+    emptyTrash: trash.empty,
+
+    async putBack(id: string) {
+      const isBack = await trash.putBack(id);
+      await refreshCache(GUESTBOOK_TAG);
+      return isBack;
     },
 
     ...openAddresses(store),
+    ...owners,
     ...openLimits(store),
   };
 }

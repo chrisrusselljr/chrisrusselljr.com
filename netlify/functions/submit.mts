@@ -88,7 +88,11 @@ async function accept(
       if (isMe) return replyAsAuthor(body, context);
       const visitor = await findVisitor(body, request, context);
       return signer
-        ? replyAsSigner({ ...body, ...visitor }, signer, context)
+        ? replyAsSigner(
+            { ...body, name: visitor?.name ?? body.name, email: visitor?.email ?? body.email },
+            signer,
+            context,
+          )
         : replyAsPerson(body, context, visitor);
     }
     case "/api/agents/message": {

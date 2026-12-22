@@ -8,6 +8,7 @@ import replies from "../netlify/functions/replies.mts";
 import submit from "../netlify/functions/submit.mts";
 import visitor from "../netlify/functions/visitor.mts";
 import { whoIs } from "../netlify/lib/auth.ts";
+import { openReplies } from "../netlify/lib/replies.ts";
 import { openStore } from "../netlify/lib/store.ts";
 import { isPosingAsMe } from "../netlify/lib/visitors.ts";
 import { EMAIL } from "../src/config.ts";
@@ -121,6 +122,24 @@ test("a note goes by the account's name, and the email stays private", async () 
   assert.doesNotMatch(JSON.stringify(notes), /example\.com/);
   const addresses = await openStore(context).listAddresses();
   assert.deepEqual(addresses, [{ id: notes[0].id, email: "ada@example.com" }]);
+});
+
+test("whose account it was is kept privately, until what they wrote is deleted", async () => {
+  claims.sub = "1234567890";
+  const { cookie } = await signIn();
+  assert.doesNotMatch(await (await get("/api/visitor", cookie)).text(), /1234567890/);
+  const reply = { post: "empowerment", message: "Hi", asVisitor: "yes" };
+  assert.doesNotMatch(await (await sign({ asVisitor: "yes" }, cookie)).text(), /1234567890/);
+  assert.doesNotMatch(await (await post("/api/reply", reply, cookie)).text(), /1234567890/);
+  assert.doesNotMatch(JSON.stringify(await readNotes()), /1234567890/);
+
+  for (const store of [openStore(context), openReplies(context)]) {
+    const [id] = await store.listOwned("1234567890");
+    assert.ok(await store.find(id));
+    assert.deepEqual(await store.listOwned("123"), []);
+    await store.remove(id);
+    assert.deepEqual(await store.listOwned("1234567890"), []);
+  }
 });
 
 test("a reply does too", async () => {

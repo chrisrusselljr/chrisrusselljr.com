@@ -33,8 +33,10 @@ export default async function visitor(request: Request, context: Context): Promi
       const { to, cookies } = await returnFromGoogle(request, context);
       return goTo(to, ...cookies);
     }
-    default:
-      return reply({ visitor: await whichVisitor(request, context) });
+    default: {
+      const visitor = await whichVisitor(request, context);
+      return reply({ visitor: visitor && { name: visitor.name, email: visitor.email } });
+    }
   }
 }
 

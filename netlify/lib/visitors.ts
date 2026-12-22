@@ -28,6 +28,8 @@ import {
 import { tidyLine } from "./moderation.ts";
 
 export interface Visitor {
+  /** Google's number for the account. It never changes, and nobody is shown it. */
+  account: string;
   name: string;
   /** Only ever shown to them and to me. Missing if Google hasn't checked that it's theirs. */
   email?: string;
@@ -144,13 +146,14 @@ async function askGoogle(code: string | null, trip: Trip, request: Request): Pro
   const name = tidyLine(payload.name).slice(0, MAX_NAME).trim();
   if (!name) throw new Error("That account has no name.");
   const email = payload.email_verified === true ? tidyLine(payload.email) : "";
-  return { name, email: email || undefined };
+  return { account: payload.sub!, name, email: email || undefined };
 }
 
 /** Who's signed in with Google, or null. Anything else in the browser's cookies is ignored. */
 export async function whichVisitor(request: Request, site: Site): Promise<Visitor | null> {
   if (!isGoogleOn()) return null;
-  return unseal<Visitor>("visitor", readCookie(request, VISITOR), site);
+  const visitor = await unseal<Visitor>("visitor", readCookie(request, VISITOR), site);
+  return visitor?.account ? visitor : null; // the first ones on the preview had none
 }
 
 /** The same, for something they're posting. Another site's page can't post as them. */
@@ -160,7 +163,7 @@ export const whoIsPosting = async (request: Request, site: Site) =>
 export const forgetVisitor = () => cookie(VISITOR, "", 0);
 
 /** A Google account can have any name, so one with mine has to have my address too. */
-export const isPosingAsMe = ({ name, email }: Visitor) =>
+export const isPosingAsMe = ({ name, email }: Pick<Visitor, "name" | "email">) =>
   looksLikeMyName(name) && email?.toLowerCase() !== EMAIL.toLowerCase();
 
 /** Letters from other alphabets, and digits, that pass for the ones in my name. */

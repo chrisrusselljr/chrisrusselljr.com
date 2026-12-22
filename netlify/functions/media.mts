@@ -1,20 +1,25 @@
 /**
  * Images for posts.
  *
- *   GET  /media/:name          an image. Until a post that uses it is published, only people who can sign in, and their apps, see it
+ *   GET  /media/:name          an image. Until a post that uses it is published, only people who can
+ *                              sign in and their apps see it, or whoever has a preview link to a
+ *                              draft that uses it (?pass=)
  *   POST /api/studio/images    upload one, as raw bytes with ?width= and ?height=
  */
-import { randomUUID } from "node:crypto";
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
-import { mayRead } from "../lib/connections.ts";
-import { detectExtension, imageType, isImageName } from "../lib/images.ts";
-import { CACHE_TAG, openBlobs } from "../lib/posts.ts";
+import { mayRead, openConnections } from "../lib/connections.ts";
+import {
+  detectExtension,
+  imagesIn,
+  imageType,
+  isImageName,
+  MAX_BYTES,
+  newImageName,
+} from "../lib/images.ts";
+import { CACHE_TAG, openBlobs, openStudio } from "../lib/posts.ts";
 import { fail, reply } from "../lib/reply.ts";
 import { signedInOnly } from "../lib/studio.ts";
-
-// Netlify limits a function's request to 6 MB, and encoding uses up part of that.
-const MAX_BYTES = 4_000_000;
 
 export const config: Config = { path: ["/media/:name", "/api/studio/images"] };
 
@@ -39,11 +44,22 @@ async function serve(request: Request, context: Context) {
   }
 
   const draft =
-    (await mayRead(request, context)) &&
+    (await maySeeDraft(name, request, context)) &&
     (await blobs.get(`images/${name}`, { type: "arrayBuffer" }));
   return draft
     ? image(name, draft, { "Cache-Control": "private, max-age=3600" })
     : fail(404, "Not found.");
+}
+
+async function maySeeDraft(name: string, request: Request, context: Context) {
+  if (await mayRead(request, context)) return true;
+  const given = new URL(request.url).searchParams.get("pass");
+  const pass = await openConnections(context).checkPass("preview", given);
+  if (!pass?.post) return false;
+  const found = await openStudio(context, "")
+    .get(pass.post)
+    .catch(() => null);
+  return found !== null && imagesIn(found.post.body).includes(name);
 }
 
 function image(name: string, bytes: ArrayBuffer, headers: Record<string, string>) {
@@ -63,7 +79,7 @@ const upload = signedInOnly(async (request, context) => {
   const extension = detectExtension(new Uint8Array(bytes));
   if (!extension) return fail(415, "Use a JPEG, PNG, WebP or GIF image.");
 
-  const name = `${randomUUID()}-${width}x${height}.${extension}`;
+  const name = newImageName(width, height, extension);
   await openBlobs(context).set(`images/${name}`, bytes);
   return reply({ url: `/media/${name}` }, 201);
 });

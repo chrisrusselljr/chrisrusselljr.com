@@ -86,6 +86,7 @@ export async function leaveNote(
   const store = openStore(context);
   await claim(store, "notes", NOTE.perDay, context);
   const added = await store.add(note);
+  if (visitor) await keepQuietly(() => store.keepOwner(added.id, visitor.account));
   if (email) await keepQuietly(() => store.keepAddress(added.id, email));
 
   // The note is already up, so a failed email shouldn't look like a failed note.
@@ -173,9 +174,9 @@ export function checkOptionalEmail(value: unknown) {
   return email;
 }
 
-/** What they wrote is already up, so failing to keep their address shouldn't look like it isn't. */
+/** What they wrote is already up, so failing to keep who they are shouldn't look like it isn't. */
 export async function keepQuietly(keep: () => Promise<void>) {
-  await keep().catch((error) => console.error("Couldn't keep an address:", error.message));
+  await keep().catch((error) => console.error("Couldn't keep who wrote something:", error.message));
 }
 
 export function checkLength(text: string, limit: number) {
