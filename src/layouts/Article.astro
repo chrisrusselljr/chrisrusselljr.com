@@ -124,9 +124,17 @@ const structuredData = JSON.stringify(details).replaceAll("<", "\\u003c");
   }
 
   @media (max-width: 1175px) {
-    li:not(:last-child)::after {
+    /* Each item brings the dot before it. The first dot of every line hangs in the margin, where
+       it's cut off, so no line starts or ends with one. */
+    article > ul {
+      margin-left: -16px;
+      clip-path: inset(-6px -6px -6px 12px);
+    }
+    li::before {
       content: "\00b7";
-      margin: 0 6px;
+      display: inline-block;
+      width: 16px;
+      text-align: center;
     }
   }
   /* With room to spare, the details and share links sit in the margin. The text stays where it is

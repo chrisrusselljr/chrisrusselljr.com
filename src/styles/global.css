@@ -52,7 +52,7 @@
 body {
   margin: 0 auto;
   max-width: 688px;
-  padding: 28px 24px 64px;
+  padding: 28px 24px 40px;
   background: var(--bg);
   color: var(--text);
   font: 400 17px/1.65 var(--sans);
@@ -91,7 +91,6 @@ a {
 }
 /* Underlined in running text, so that color isn't the only sign of a link. */
 p a,
-footer a,
 a:hover {
   text-decoration-line: underline;
 }
@@ -129,8 +128,20 @@ nav div {
   flex-wrap: wrap;
   gap: 0 24px;
 }
+/* The links inside line up with the ones around them. */
+.roomy-only {
+  display: contents;
+}
+.phone-only {
+  display: none;
+}
+/* The room at the sides is only for thumbs. X is a narrow word. */
+nav a,
+footer a {
+  margin: 0 -6px;
+  padding: 12px 6px;
+}
 nav a {
-  padding: 12px 0;
   color: var(--quiet);
 }
 nav a:hover,
@@ -141,16 +152,43 @@ nav a[aria-current] {
   font-weight: 500;
 }
 
+/* On a short page, the footer waits at the bottom of the window. */
+body:has(> footer) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+main {
+  margin-bottom: 56px;
+}
 footer {
-  margin-top: 56px;
-  padding-top: 20px;
+  margin-top: auto;
+  padding-top: 8px;
   border-top: 1px solid var(--line);
   color: var(--quiet);
   font-size: 14px;
+  line-height: 20px;
+}
+footer div {
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+footer div:not(.phone-only) {
+  display: flex;
+  justify-content: flex-end; /* also when large text needs a second line */
+}
+/* The year sits on one side, and the links on the other. */
+footer div > span {
+  margin-right: auto;
+  padding: 12px 0;
 }
 footer a {
   color: inherit;
   white-space: nowrap;
+}
+footer a:hover {
+  color: var(--bright);
 }
 
 form {
@@ -226,20 +264,41 @@ button[aria-disabled="true"] {
   cursor: default;
 }
 
+/* Below this, the menu with every link in it would take two lines. */
+@media (max-width: 679px) {
+  .roomy-only {
+    display: none;
+  }
+  footer .phone-only {
+    display: flex;
+    font-size: 15px;
+  }
+  .phone-only a {
+    color: var(--bright);
+  }
+  footer div {
+    gap: 0 18px;
+  }
+}
+
+/* The smallest phones still get each row of the footer on one line. */
+@media (max-width: 359px) {
+  footer div {
+    column-gap: 12px;
+  }
+}
+
 @media (max-width: 480px) {
   :root {
     --reading-size: 19.5px;
   }
   body {
-    padding: 14px 24px 48px;
+    padding: 14px 24px 24px;
   }
   h1 {
     font-size: 36px;
   }
   nav {
-    margin-bottom: 40px;
-  }
-  nav div {
-    gap: 0 18px;
+    margin-bottom: 32px;
   }
 }
