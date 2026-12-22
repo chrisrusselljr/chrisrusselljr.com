@@ -211,9 +211,12 @@ flowchart LR
 
 - **It's apart from the studio.** A visitor's sign-in has its own cookie and its own kind of token, so it
   can't open the studio, even with my own email address.
-- **Nothing is stored** until someone posts. The name and email stay in a cookie in their browser, which
+- **Nothing is stored** until someone posts or asks to be remembered. The name, email and picture stay in a cookie in their browser, which
   scripts can't read, for 30 days or until they sign out.
-- **No page loads anything from Google.** The button is a link, and the server does the rest.
+- **Visitors' pages load nothing from Google.** The button is a link, and the server does the rest. Only
+  the studio shows the pictures of people who linked their account.
+- **Signing in isn't a yes to being remembered.** That's a box of its own, never ticked for them, and not
+  shown to someone who said no. [Who's reading](#whos-reading) has the rest.
 - **It doesn't prove who someone is,** because a Google account can have any name. An account with my name
   is turned away unless it has my address too.
 - **It's off** without `GOOGLE_SIGN_IN_ID` and `GOOGLE_SIGN_IN_SECRET`, and then there's no button.
@@ -249,6 +252,8 @@ flowchart LR
 - **A yes changes that.** It sets a cookie with a random id, and `netlify/lib/remembered.ts` keeps what
   that reader opens, for a year. If they give me an email address, it's linked. They can undo it at
   `/privacy/`, and I can delete anyone. Claude never sees these histories or any address.
+- **A Google account can be linked too,** if someone ticks that box as they sign in. Then `/studio/stats/`
+  shows their name and picture, one history for all their browsers, and what they wrote while signed in.
 - **Every agent has a history**, also for a year: what it opened or used, when, the name it gave, and
   whether its company proved it was theirs.
 - **Our own tests don't count** if the address ends in `?utm_source=test`.

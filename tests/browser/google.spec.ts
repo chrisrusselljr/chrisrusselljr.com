@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { ada } from "../google.ts";
-import { caughtEmails, forgetLimits } from "./fixtures.ts";
+import { caughtEmails, forgetLimits, NEW_HERE, signIn as openStudio, SLOW } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => {
   forgetLimits();
@@ -109,4 +109,52 @@ test("a failed sign-in says so", async ({ page }) => {
   await page.goto("/api/visitor/google/done?code=made-up&state=made-up");
   await expect(page).toHaveURL("/guestbook/");
   await expect(page.getByRole("alert")).toContainText("Google didn’t sign you in");
+});
+
+const box = (page: Page) => page.getByRole("checkbox", { name: "Remember me too" });
+
+test("someone who said no to being remembered isn't asked at Google either", async ({ page }) => {
+  await page.goto("/guestbook/");
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+  await expect(box(page)).toBeHidden();
+});
+
+test.describe("someone new", () => {
+  test.use(NEW_HERE);
+
+  test("signs in without a tick, and isn't remembered", async ({ page, context }) => {
+    await page.goto("/guestbook/");
+    await expect(box(page)).not.toBeChecked();
+    await checkLook(page);
+    await signIn(page);
+    const cookies = (await context.cookies()).map(({ name }) => name);
+    expect(cookies).not.toContain("__Host-reader");
+  });
+
+  test("ticks the box, and I see who they are until they're forgotten", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    await page.goto("/guestbook/");
+    await box(page).check();
+    await signIn(page);
+    await expect(page.getByText("I’ll remember you.")).toBeVisible(SLOW);
+    await page.goto("/privacy/");
+    await expect(page.getByText("I remember you in this browser.")).toBeVisible(SLOW);
+
+    const mine = await (await browser.newContext({ baseURL })).newPage();
+    await openStudio(mine, "/studio/stats/");
+    await mine.getByRole("link", { name: ada.name }).click(SLOW);
+    await expect(mine.getByRole("heading", { name: ada.name })).toBeVisible(SLOW);
+    await expect(mine.getByText("Linked Google")).toBeVisible();
+    await checkLook(mine);
+
+    await page.getByRole("button", { name: "Forget me" }).click();
+    await expect(page.getByText("You’re counted, but not remembered.")).toBeVisible(SLOW);
+    await mine.goto("/studio/stats/");
+    await expect(mine.getByRole("heading", { name: "Readers you can remember" })).toBeVisible(SLOW);
+    await expect(mine.getByRole("link", { name: ada.name })).toHaveCount(0);
+    await mine.context().close();
+  });
 });

@@ -2,11 +2,13 @@
  * Readers who said I can remember them, and people who want new posts by email.
  *
  * Saying yes puts a random id in a cookie. Everything here hangs on that id, so without a yes there
- * is no cookie and nothing in this store. An address is linked to an id only if its owner typed it in.
+ * is no cookie and nothing in this store. An address is linked to an id only if its owner typed it in,
+ * and a Google account only if they ticked the box for that. Signing in isn't a yes.
  *
  *   people/<id>                     someone who said yes, and what they came with
  *   visits/<id>/<day>_<view>        one page they opened, replaced as they get further
  *   linked/<id>/<hash of address>   an address they gave me, and where
+ *   accounts/<id>                   the Google account they asked me to link
  *   subscribers/<hash of address>   someone who asked for new posts by email
  *   daily/<day>/...                 what has been used of each daily limit (lib/slots.ts)
  *
@@ -22,6 +24,7 @@ import type { View } from "./stats.ts";
 import { openStore } from "./store.ts";
 import { checkOptionalEmail, claim, isBot, Rejected } from "./submissions.ts";
 import { describeVisitor, type Visitor } from "./visitor.ts";
+import type { Visitor as GoogleVisitor } from "./visitors.ts";
 
 const COOKIE = "__Host-reader";
 /** The notice asks again a little before this. See src/lib/remember.ts. */
@@ -49,6 +52,15 @@ interface Linked {
   /** What they were doing when they gave it, like "a reply". */
   from: string;
   createdAt: string;
+}
+
+/** Someone's Google account. Its email is with the other addresses, so it's deleted with them too. */
+interface Account {
+  /** Google's number for it, which is how I know the same person in two browsers. */
+  account: string;
+  name: string;
+  picture?: string;
+  linkedAt: string;
 }
 
 interface Subscriber {
@@ -88,7 +100,49 @@ export function openRemembered(site: Site) {
     return links.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
+  /** The Google account linked to each person, for those who have one. */
+  async function listAccounts() {
+    const accounts = new Map<string, Account>();
+    await Promise.all(
+      (await keysOf("accounts/")).map(async (key) => {
+        const account = await get<Account>(key);
+        if (account) accounts.set(key.slice("accounts/".length), account);
+      }),
+    );
+    return accounts;
+  }
+
+  /** Someone's id, and their ids in other browsers where they linked the same Google account. */
+  async function browsersOf(id: string) {
+    const accounts = await listAccounts();
+    const mine = accounts.get(id)?.account;
+    const others = [...accounts].filter(([other, { account }]) => other !== id && account === mine);
+    return [id, ...others.map(([other]) => other)];
+  }
+
+  /** Deletes everything kept under one cookie. */
+  async function forgetBrowser(id: string) {
+    // The person goes first, so that a page still open can't add to them.
+    await store.delete(`people/${id}`);
+    const keys = [...(await keysOf(`visits/${id}/`)), ...(await keysOf(`linked/${id}/`))];
+    await Promise.all([`accounts/${id}`, ...keys].map((key) => store.delete(key)));
+  }
+
+  async function historyOf(id: string) {
+    const person = await get<Person>(`people/${id}`);
+    if (!person) return null;
+    const [visits, emails, account] = await Promise.all([
+      keysOf(`visits/${id}/`).then((keys) => readAll<Visit>(keys)),
+      linkedTo(id),
+      get<Account>(`accounts/${id}`),
+    ]);
+    visits.sort((a, b) => b.at.localeCompare(a.at));
+    return { ...person, account, emails, visits };
+  }
+
   return {
+    listAccounts,
+
     find: (id: string) => get<Person>(`people/${id}`),
 
     async add(person: Person) {
@@ -113,52 +167,76 @@ export function openRemembered(site: Site) {
       await keepFor(person, `linked/${person}/${hashEmail(email)}`, linked, true);
     },
 
-    /** Everyone I can remember, most recent first. */
+    /** Links the Google account someone is signed in with. A newer one takes its place. */
+    async linkAccount(person: string, { account, name, picture, email }: GoogleVisitor) {
+      const linked: Account = { account, name, picture, linkedAt: new Date().toISOString() };
+      await keepFor(person, `accounts/${person}`, linked);
+      if (email) await this.link(person, email, "Google");
+    },
+
+    /** Everyone I can remember, most recent first. A Google account is one person in any browser. */
     async list() {
-      const keys = await keysOf("");
+      const [keys, accounts] = await Promise.all([keysOf(""), listAccounts()]);
       const visits = Map.groupBy(
         keys.filter((key) => key.startsWith("visits/")),
         (key) => key.split("/")[1],
       );
-      const ids = keys
+      const daysOf = (id: string) =>
+        (visits.get(id) ?? []).map((visit) => visit.split("/")[2].slice(0, 10)).sort();
+      const lastDay = (id: string) => daysOf(id).at(-1) ?? "";
+      const browsers = keys
         .filter((key) => key.startsWith("people/"))
-        .map((key) => {
-          const id = key.slice("people/".length);
-          const days = (visits.get(id) ?? []).map((visit) => visit.split("/")[2].slice(0, 10));
-          return { id, views: days.length, days: new Set(days).size, last: days.sort().at(-1) };
+        .map((key) => key.slice("people/".length))
+        .sort((a, b) => lastDay(b).localeCompare(lastDay(a)));
+      const ids = [...Map.groupBy(browsers, (id) => accounts.get(id)?.account ?? id).values()]
+        .map((theirs) => {
+          const days = theirs.flatMap(daysOf).sort();
+          const counts = { views: days.length, days: new Set(days).size, last: days.at(-1) };
+          return { id: theirs[0], theirs, ...counts };
         })
         .sort((a, b) => (b.last ?? "").localeCompare(a.last ?? ""))
         .slice(0, SHOWN);
       const people = await Promise.all(
-        ids.map(async ({ id, ...counts }) => {
+        ids.map(async ({ id, theirs, ...counts }) => {
           const person = await get<Person>(`people/${id}`);
           if (!person) return null;
-          const hasLink = keys.some((key) => key.startsWith(`linked/${id}/`));
-          const emails = hasLink ? (await linkedTo(id)).map(({ email }) => email) : [];
-          return { id, ...person, ...counts, emails };
+          const linked = theirs.filter((one) =>
+            keys.some((key) => key.startsWith(`linked/${one}/`)),
+          );
+          const links = (await Promise.all(linked.map(linkedTo))).flat();
+          const emails = [...new Set(links.map(({ email }) => email))];
+          const { name, picture } = accounts.get(id) ?? {};
+          return { id, ...person, ...counts, emails, name, picture };
         }),
       );
       return people.filter((person) => person !== null);
     },
 
-    /** Everything kept about one person, or null if there's nobody with that id. */
-    async history(id: string) {
-      const person = await get<Person>(`people/${id}`);
-      if (!person) return null;
-      const [visits, emails] = await Promise.all([
-        keysOf(`visits/${id}/`).then((keys) => readAll<Visit>(keys)),
-        linkedTo(id),
-      ]);
-      visits.sort((a, b) => b.at.localeCompare(a.at));
-      return { ...person, emails, visits };
+    /** Everything kept under one cookie, or null if there's nobody with that id. */
+    historyOf,
+
+    /**
+     * The same from every browser where they linked their account. It's only for me: someone else
+     * might use one of those browsers, so none of them can show what was read in another.
+     */
+    async fullHistory(id: string) {
+      const [mine, ...others] = await Promise.all((await browsersOf(id)).map(historyOf));
+      if (!mine) return null;
+      const all = [mine, ...others.filter((other) => other !== null)];
+      const emails = Map.groupBy(
+        all.flatMap((one) => one.emails),
+        ({ email }) => email.toLowerCase(),
+      );
+      return {
+        ...mine,
+        emails: [...emails.values()].map(([first]) => first),
+        visits: all.flatMap((one) => one.visits).sort((a, b) => b.at.localeCompare(a.at)),
+      };
     },
 
-    /** Deletes everything kept under someone's cookie. */
+    /** Deletes someone's history, in every browser where they linked the same Google account. */
     async forget(id: string) {
-      // The person goes first, so that a page still open can't add to them.
-      await store.delete(`people/${id}`);
-      const keys = [...(await keysOf(`visits/${id}/`)), ...(await keysOf(`linked/${id}/`))];
-      await Promise.all(keys.map((key) => store.delete(key)));
+      await Promise.all((await browsersOf(id)).map(forgetBrowser));
     },
 
     /** Every address that someone's history is linked to. */
@@ -206,10 +284,11 @@ export function openRemembered(site: Site) {
         const id = key.slice("people/".length);
         if (recent.has(id)) continue;
         const person = await get<Person>(key);
-        if (person && person.agreedAt.slice(0, 10) < oldest) await this.forget(id);
+        if (person && person.agreedAt.slice(0, 10) < oldest) await forgetBrowser(id);
       }
       // People are listed last, so that someone who says yes right now isn't taken for a leftover.
-      const theirs = [...(await keysOf("visits/")), ...(await keysOf("linked/"))];
+      const kinds = ["visits/", "linked/", "accounts/"];
+      const theirs = (await Promise.all(kinds.map(keysOf))).flat();
       const people = new Set((await keysOf("people/")).map((key) => key.split("/")[1]));
       const orphans = theirs.filter((key) => !people.has(key.split("/")[1]));
       await Promise.all(orphans.map((key) => store.delete(key)));
@@ -230,8 +309,11 @@ export async function findReader(request: Request, site: Site) {
   return (await openRemembered(site).find(id)) && id;
 }
 
-/** Remembers someone who said yes, and returns their cookie. Saying yes again keeps their history. */
-export async function remember(request: Request, context: Context) {
+/**
+ * Remembers someone who said yes, and returns their cookie. Saying yes again keeps their history.
+ * With an account, they said yes to linking that too.
+ */
+export async function remember(request: Request, context: Context, account?: GoogleVisitor) {
   const remembered = openRemembered(context);
   let id = await findReader(request, context);
   if (!id) {
@@ -240,6 +322,7 @@ export async function remember(request: Request, context: Context) {
     const agreedAt = new Date().toISOString();
     id = await remembered.add({ ...describeVisitor(request, context), city, agreedAt });
   }
+  if (account) await remembered.linkAccount(id, account);
   return cookie(COOKIE, id, COOKIE_DAYS * 24 * 60 * 60);
 }
 
@@ -272,10 +355,31 @@ export async function subscribe(input: Record<string, unknown>, context: Context
   return { ok: true };
 }
 
+/** The notes and replies someone wrote while signed in to a Google account, newest first. */
+export async function listWritten(account: string, context: Context) {
+  const [notes, replies] = [openStore(context), openReplies(context)];
+  const [noteIds, replyIds] = await Promise.all([
+    notes.listOwned(account),
+    replies.listOwned(account),
+  ]);
+  const written = await Promise.all([
+    ...noteIds.map(async (id) => ({ page: "/guestbook/", entry: await notes.find(id) })),
+    ...replyIds.map(async (id) => ({
+      page: `/blog/${id.split("/")[0]}/`,
+      entry: await replies.find(id),
+    })),
+  ]);
+  return written
+    .flatMap(({ page, entry }) =>
+      entry ? [{ page, message: entry.message, createdAt: entry.createdAt }] : [],
+    )
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 /** Deletes someone's history, and every address they gave me. What they wrote in public stays. */
 export async function forgetEverything(id: string, context: Context) {
   const remembered = openRemembered(context);
-  const history = await remembered.history(id);
+  const history = await remembered.fullHistory(id);
   if (!history) return false;
   const emails = new Set(history.emails.map(({ email }) => email.toLowerCase()));
   for (const store of [openStore(context), openReplies(context)]) {

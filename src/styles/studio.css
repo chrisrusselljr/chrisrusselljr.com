@@ -143,6 +143,13 @@ body.studio {
 }
 
 /* Lists of what visitors sent, each with a button to remove it. */
+.face {
+  width: 28px;
+  height: 28px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
 .rows {
   list-style: none;
   margin: 8px 0 0;

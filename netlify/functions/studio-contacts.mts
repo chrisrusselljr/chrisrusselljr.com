@@ -16,7 +16,7 @@ import { mustBeOwner, signedInOnly } from "../lib/studio.ts";
 export const config: Config = { path: "/api/studio/contacts" };
 
 const Target = z.object({
-  /** "readers" is someone I remember who wrote to me privately, so it's only in their history. */
+  /** "readers" is an address that's only in someone's history, from a message or from Google. */
   source: z.enum(["guestbook", "replies", "subscribers", "readers"]),
   id: z.string().min(1),
 });
@@ -30,6 +30,8 @@ export interface Contact {
   createdAt?: string;
   /** The post they replied to. */
   post?: string;
+  /** Their Google picture, if they linked that account to their history. */
+  picture?: string;
   /** Their history, if they said I can remember them. */
   reader?: string;
 }
@@ -47,11 +49,12 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
 
 async function listContacts(context: Context): Promise<Contact[]> {
   const remembered = openRemembered(context);
-  const [notes, replies, subscribers, links] = await Promise.all([
+  const [notes, replies, subscribers, links, accounts] = await Promise.all([
     listWriters("guestbook", context),
     listWriters("replies", context),
     remembered.listSubscribers(),
     remembered.listLinks(),
+    remembered.listAccounts(),
   ]);
   const known: Contact[] = [
     ...notes,
@@ -70,7 +73,11 @@ async function listContacts(context: Context): Promise<Contact[]> {
     .map(({ id, email = "", createdAt }) => ({ source: "readers" as const, id, email, createdAt }));
   const time = ({ createdAt = "" }: Contact) => createdAt;
   return [...known, ...privately]
-    .map((contact) => ({ ...contact, reader: readers.get(contact.email.toLowerCase()) }))
+    .map((contact: Contact) => {
+      const reader = readers.get(contact.email.toLowerCase());
+      const { name, picture } = accounts.get(reader ?? "") ?? {};
+      return { ...contact, name: contact.name ?? name, picture, reader };
+    })
     .sort((a, b) => time(b).localeCompare(time(a)));
 }
 

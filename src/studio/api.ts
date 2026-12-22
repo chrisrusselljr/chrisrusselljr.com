@@ -65,6 +65,12 @@ export async function call<T>(
 export const askClaude = (message: string) =>
   `https://claude.ai/new?q=${encodeURIComponent(message)}`;
 
+/** Someone's Google picture, if they linked it. Google isn't told which page it's on. */
+export const face = (picture?: string) =>
+  picture
+    ? [make("img", { className: "face", src: picture, alt: "", referrerPolicy: "no-referrer" })]
+    : [];
+
 /** Like "5 minutes ago", or the date once it's more than a week old. */
 export function timeAgo(date: string) {
   const minutes = Math.round((Date.now() - Date.parse(date)) / 60_000);

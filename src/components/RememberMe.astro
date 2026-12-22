@@ -28,15 +28,16 @@
   const status = notice.querySelector<HTMLElement>("[role=status]")!;
 
   // A moment later, so that it doesn't compete with the page itself.
-  if (shouldAsk() && location.pathname !== "/privacy/") {
-    setTimeout(() => (notice.hidden = false), 1500);
+  if (location.pathname !== "/privacy/") {
+    setTimeout(() => (notice.hidden = !shouldAsk()), 1500);
   }
+  // They can also answer beside "Continue with Google".
+  addEventListener("remember-answer", () => (notice.hidden = true));
   for (const button of notice.querySelectorAll<HTMLButtonElement>("[data-answer]")) {
     button.addEventListener("click", async () => {
       status.textContent = "";
       try {
         await sendAnswer(button.dataset.answer as "yes" | "no");
-        notice.hidden = true;
       } catch (error) {
         status.textContent = (error as Error).message;
       }

@@ -21,14 +21,27 @@ export function readAnswer(): Answer | null {
   }
 }
 
-export async function sendAnswer(answer: Answer) {
+/** With `account`, a yes also covers the Google account they're signed in with. */
+export async function sendAnswer(answer: Answer, { account = false } = {}) {
+  const earlier = localStorage.getItem(KEY);
   // Without storage the question would come back on every page, whatever they said.
   localStorage.setItem(KEY, `${answer} ${Date.now() + DAYS[answer] * DAY}`);
   const method = answer === "yes" ? "POST" : "DELETE";
   // It still arrives if they move on to another page right away.
-  const response = await fetch("/api/reader", { method, keepalive: true }).catch(() => null);
-  if (response?.ok) return;
-  localStorage.removeItem(KEY);
+  const response = await fetch("/api/reader", {
+    method,
+    keepalive: true,
+    ...(account && {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ account }),
+    }),
+  }).catch(() => null);
+  if (response?.ok) {
+    dispatchEvent(new Event("remember-answer"));
+    return;
+  }
+  if (earlier) localStorage.setItem(KEY, earlier);
+  else localStorage.removeItem(KEY);
   throw new Error("That didn’t save. Please try again.");
 }
 
@@ -40,11 +53,14 @@ export async function isRemembered() {
 }
 
 /** Whether to ask. Not if their browser or an earlier choice already says no, or can't keep a choice. */
-export function shouldAsk() {
+export const shouldAsk = () => mayAskAgain() && readAnswer() === null;
+
+/** Whether someone who may have said yes can be asked about more. Never after a no. */
+export function mayAskAgain() {
   try {
     localStorage.getItem(KEY);
   } catch {
     return false;
   }
-  return !isCountingOff() && readAnswer() === null;
+  return !isCountingOff() && readAnswer() !== "no";
 }
