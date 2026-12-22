@@ -57,7 +57,7 @@ test("an agent follows the guide: reads, gets a token, replies and sends a messa
   expect(third.status()).toBe(429);
   expect((await third.json()).error).toContain("come back tomorrow");
 
-  const message = { name: "Acme", email: "jobs@example.com", message: "A role that may suit you." };
+  const message = { name: "Acme", email: "hello@example.com", message: "A project you may like." };
   const sent = await request.post(addressFor("Send Chris a message"), { data: message });
   expect(sent.ok()).toBe(true);
   expect(caughtEmails().at(-1)).toMatchObject({ reply_to: message.email });
