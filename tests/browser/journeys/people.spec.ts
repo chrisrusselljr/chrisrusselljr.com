@@ -9,9 +9,9 @@ test.beforeEach(forgetLimits);
 
 /** Checks a page for people using a screen reader, in both looks, and for small phones. */
 async function check(page: Page) {
-  // Not the toast, which may be fading out.
+  // Not the toast, which may be fading out. Nor while a button's colors ease under the mouse.
   for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     const { violations } = await new AxeBuilder({ page }).exclude("#toast").analyze();
     expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
   }
@@ -77,6 +77,31 @@ test("I invite a writer, who joins and drafts, and then I remove them", async ({
   await visitor.goto(link);
   await expect(visitor.getByText("expired or been used")).toBeVisible();
   await visitor.context().close();
+});
+
+test("I make an access token for a script, and delete it", async ({ page }, { project }) => {
+  test.slow();
+  const name = `Script on ${project.name}`;
+  page.on("dialog", (dialog) => dialog.accept());
+  await signIn(page, "/studio/account/");
+  await page.getByLabel("What it’s for").fill(name);
+  await page.getByRole("button", { name: "Make a token" }).click();
+  const made = page.getByLabel("Your new token");
+  await expect(made).toHaveValue(/^crjs_/, SLOW);
+  const authorization = `Bearer ${await made.inputValue()}`;
+  await check(page);
+
+  const use = () =>
+    page.request.post("/mcp", {
+      headers: { authorization, accept: "application/json, text/event-stream" },
+      data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+    });
+  expect((await use()).status()).toBe(200);
+  const row = page.getByRole("listitem").filter({ hasText: name });
+  await expect(row).toContainText("Can read and write drafts. Works until", SLOW);
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0, SLOW);
+  expect((await use()).status()).toBe(401);
 });
 
 test("once I've used a passkey I can turn my password off", async ({ page }) => {
