@@ -15,6 +15,10 @@ hosted on [Netlify](https://www.netlify.com).
   about each one, and when I'm signed in the guestbook shows me a Delete button.
 - **Messages** come to my inbox through [Resend](https://resend.com) and aren't kept on the site.
 
+- **AI agents** get a [short guide](https://www.chrisrusselljr.com/llms.txt), my
+  [resume as JSON](https://www.chrisrusselljr.com/resume.json) and a public MCP server at
+  `/agents/mcp`, where they can read the resume or send me a message.
+
 ```mermaid
 flowchart LR
   visitor([Visitor]) -- note or message --> limits{Too many?}
@@ -30,6 +34,7 @@ flowchart LR
 | Spam            | A hidden field that only bots fill in, and no links or email addresses in notes         |
 | Profanity       | A word filter for notes that sees through swaps like `$` for `s` and spaced-out letters |
 | Flooding        | Five tries per visitor every three minutes, 50 notes and 30 messages a day in total     |
+| Agent flooding  | At most 10 of the day's messages can come from agents, so people can always reach me    |
 | Code injection  | Notes are only ever shown as plain text                                                 |
 | Email abuse     | Email only ever goes to me, whatever a visitor sends                                    |
 | Stolen sign-ins | A signed cookie that scripts can't read, and deletes only work from this site's pages   |
@@ -39,12 +44,15 @@ flowchart LR
 ```
 netlify/functions/                the API: read and delete notes, take notes and messages, sign in
 netlify/lib/                      the rules behind it: checks, storage, email and sign-in
+netlify/edge-functions/           gives agents the home page as Markdown when they ask for it
+public/resume.json                my resume, which the agent guide and MCP server also use
+src/agents.ts                     where agents find things
 src/config.ts                     name, description and links
 src/components/                   small pieces shared by pages, such as the pop-up message
 src/layouts/                      page shell and blog post layout
 src/pages/                        one file per page, posts in blog/
 src/styles/global.css             colors, type and form styles
-tests/                            guestbook, message and sign-in tests
+tests/                            guestbook, message, sign-in and agent tests
 ```
 
 ## Run it
@@ -54,7 +62,7 @@ Needs Node 22.23 or later.
 ```sh
 npm install
 npm run dev      # pages only
-npm test         # guestbook tests, against a local copy of Netlify Blobs
+npm test         # against a local copy of Netlify Blobs
 npm run check    # formatting and types
 npm run build    # output in dist/
 ```

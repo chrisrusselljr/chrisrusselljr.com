@@ -32,6 +32,12 @@ const isHome = Astro.url.pathname === "/";
     <link rel="icon" href="/favicon_32.png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/favicon_apple_180.png" />
     <link rel="alternate" type="application/rss+xml" title={NAME} href="/rss.xml" />
+    {isHome && (
+      <>
+        <link rel="alternate" type="text/markdown" title="For AI agents" href="/llms.txt" />
+        <link rel="alternate" type="application/json" title="Resume" href="/resume.json" />
+      </>
+    )}
     <link rel="preload" href="/fonts/Inter-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/Inter-Bold.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content={isHome ? "website" : "article"} />
@@ -68,7 +74,7 @@ const isHome = Astro.url.pathname === "/";
       <slot />
     </main>
     <footer>
-      &copy; {new Date().getFullYear()} {NAME}
+      &copy; {new Date().getFullYear()} {NAME} · <a href="/llms.txt">For AI agents</a>
     </footer>
     <Toast />
   </body>

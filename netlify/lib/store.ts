@@ -11,6 +11,7 @@ export interface Note {
 
 const PREFIX = "notes/";
 const SENT = "messages-sent/";
+const AGENT_SLOTS = "agent-messages/";
 
 /** Previews get their own store, so testing never touches the live notes. */
 export function openStore(context: Context) {
@@ -61,6 +62,19 @@ export function openStore(context: Context) {
     async countMessagesOn(day: string) {
       const { blobs } = await store.list({ prefix: SENT + day });
       return blobs.length;
+    },
+
+    /**
+     * Takes one of the day's slots for messages from AI agents, or returns null if they're
+     * all taken. Two agents can't take the same slot, even at the same moment.
+     */
+    async takeAgentSlot(day: string, slots: number) {
+      for (let slot = 1; slot <= slots; slot++) {
+        const key = `${AGENT_SLOTS}${day}/${slot}`;
+        const { modified } = await store.set(key, "", { onlyIfNew: true });
+        if (modified) return { giveBack: () => store.delete(key) };
+      }
+      return null;
     },
   };
 }

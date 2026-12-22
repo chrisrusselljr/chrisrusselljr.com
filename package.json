@@ -17,12 +17,16 @@
   "dependencies": {
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.8",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@netlify/blobs": "^11.1.15",
     "astro": "^7.5.3",
-    "obscenity": "^0.4.6"
+    "obscenity": "^0.4.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@netlify/edge-functions": "^5.1.1",
     "@netlify/functions": "^7.1.1",
     "@types/node": "^24.19.5",
     "prettier": "^3.10.3",
