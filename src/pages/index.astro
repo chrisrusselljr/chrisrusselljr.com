@@ -245,7 +245,10 @@ const website = {
     @supports (animation-timeline: view()) {
       dl div:not(:last-child)::after {
         transform-origin: top;
-        animation: draw linear both;
+        /* Not the shorthand: the build would fold the timeline into it, and browsers drop that. */
+        animation-name: draw;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
         animation-timeline: view();
         animation-range: entry 0% entry calc(100% + 120px);
       }
