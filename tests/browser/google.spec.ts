@@ -64,7 +64,10 @@ test("a guest signs in with Google, keeps what they wrote, and signs out", async
   expect(caughtEmails().at(-1)).toMatchObject({ reply_to: ada.email });
 
   await page.reload();
+  const remove = note.getByRole("button", { name: "Delete" });
+  await expect(remove).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(remove).toBeHidden();
   await expect(page.getByLabel("Your name")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Your name")).toBeEnabled();
@@ -81,6 +84,16 @@ test("a reader replies with Google", async ({ page }, { project }) => {
   await page.getByRole("button", { name: "Reply", exact: true }).click();
   const reply = page.getByRole("listitem").filter({ hasText: text });
   await expect(reply).toContainText("Via Google");
+
+  await reply.getByRole("button", { name: "Delete" }).click();
+  await page.getByLabel("Your reply").focus(); // second thoughts
+  await expect(reply.getByRole("button", { name: "Delete the reply from" })).toBeVisible();
+  await reply.getByRole("button", { name: "Delete" }).click();
+  await reply.getByRole("button", { name: "Delete for good?" }).click();
+  await expect(reply).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("#replies-status")).not.toContainText("Loading");
+  await expect(reply).toHaveCount(0);
 });
 
 test("someone changes their mind at Google, and types a name instead", async ({ page }) => {
@@ -103,6 +116,11 @@ test("a sign-in that ran out keeps the note, and says what to do", async ({ page
   await expect(page.getByLabel("Your note")).toHaveValue("Took my time");
   await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
   await expect(page.getByLabel("Your name")).toBeVisible();
+});
+
+test("nothing from Google is left in the address", async ({ page }) => {
+  await page.goto("/guestbook/?error=access_denied&state=made-up"); // how Netlify sends people back
+  await expect(page).toHaveURL("/guestbook/");
 });
 
 test("a failed sign-in says so", async ({ page }) => {
