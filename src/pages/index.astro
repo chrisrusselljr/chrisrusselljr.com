@@ -144,7 +144,9 @@ const website = {
   <ul>
     {latestPosts.map((post) => (
       <li>
-        <a href={post.url}>{curlQuotes(post.title)}</a>
+        <a class="title-link" href={post.url}>
+          {curlQuotes(post.title)}
+        </a>
         <time datetime={post.publishedAt.toISOString().slice(0, 10)}>
           {monthOf(post.publishedAt)}
         </time>
@@ -229,6 +231,28 @@ const website = {
     margin-left: 5px;
     background: var(--edge);
     opacity: 0.5;
+  }
+  /* The line draws itself as it scrolls into view, and pointing at a role picks out its dot. */
+  @media (prefers-reduced-motion: no-preference) {
+    dl div::before {
+      transition: border-color var(--quick);
+    }
+    @supports (animation-timeline: view()) {
+      dl div:not(:last-child)::after {
+        transform-origin: top;
+        animation: draw linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry calc(100% + 120px);
+      }
+    }
+  }
+  dl div:hover::before {
+    border-color: var(--link);
+  }
+  @keyframes draw {
+    from {
+      transform: scaleY(0);
+    }
   }
   dt,
   time {

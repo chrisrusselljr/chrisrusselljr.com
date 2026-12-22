@@ -35,7 +35,7 @@ import SendButton from "./SendButton.astro";
 
 <script>
   import { isOwner } from "../lib/owner";
-  import { onSubmit, sendForm } from "../scripts/send";
+  import { onSubmit, sendForm, toName } from "../scripts/send";
   import { showToast } from "../scripts/toast";
 
   type Reply = {
@@ -134,9 +134,12 @@ import SendButton from "./SendButton.astro";
     const { reply } = await sendForm(form, "/api/reply");
     form.querySelector("textarea")!.value = "";
     // Shown from here, because the saved list can take a moment to refresh.
-    people.append(render(reply));
+    const item = render(reply);
+    item.className = "just-posted";
+    people.append(item);
     update();
-    showToast("Your reply is up. Thanks for joining in.");
+    const thanks = ` Thanks for joining in${toName(reply.name)}`;
+    showToast(`Your reply is up.${reply.kind === "author" ? "" : thanks}`);
   });
 
   load();

@@ -59,10 +59,12 @@ const structuredData = JSON.stringify(details).replaceAll("<", "\\u003c");
   {!noindex && (
     <link rel="alternate" type="text/markdown" href={path.replace(/\/$/, ".md")} slot="head" />
   )}
+  {/* Holds the first paint until the title is here, so that it can travel in from the last page. */}
+  <link rel="expect" href="#title" blocking="render" slot="head" />
   <slot name="before" />
   <article>
     <header>
-      <h1>{curlQuotes(title)}</h1>
+      <h1 id="title">{curlQuotes(title)}</h1>
       <p class="description">{curlQuotes(description)}</p>
     </header>
     <ul>
@@ -96,6 +98,11 @@ const structuredData = JSON.stringify(details).replaceAll("<", "\\u003c");
 </Base>
 
 <style>
+  /* Only as wide as its text, so that it grows evenly out of the link that led here. */
+  h1 {
+    width: fit-content;
+    view-transition-name: title;
+  }
   .description {
     margin-top: 16px;
     color: var(--quiet);

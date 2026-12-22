@@ -119,3 +119,15 @@ body.studio {
 .studio dialog::backdrop {
   background: rgb(0 0 0 / 60%);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .studio dialog[open],
+  .studio dialog[open]::backdrop {
+    animation: rise 0.2s ease-out;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}

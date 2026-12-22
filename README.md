@@ -54,6 +54,9 @@ flowchart LR
   and served from this site.
 - **Light and dark** follow the reader's device until they use the switch. Each color in
   `src/styles/global.css` is one `light-dark()` pair, so both versions are always side by side.
+- **Small touches** share one idea, the green dot that marks today on the home page's timeline. It moves
+  along the menu, ends each post, and marks what was just sent or published. It's nearly all CSS, in
+  `src/styles/motion.css`, and nothing moves for people who ask for less motion.
 - **Sharing** is plain links, with no scripts from other companies. Each post gets its own preview
   picture, drawn from its title by `src/lib/card.ts`.
 

@@ -46,3 +46,6 @@ export function onSubmit(form: HTMLFormElement, send: () => Promise<void>) {
     isSending = false;
   });
 }
+
+/** Ends a thank-you with the visitor's name, without doubling the full stop after a "Jr." */
+export const toName = (name: string) => `, ${name.trim().replace(/\.$/, "")}.`;
