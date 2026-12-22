@@ -10,9 +10,9 @@ test.beforeEach(forgetLimits);
 
 /** Checks a page for people using a screen reader, in both looks, and for small phones. */
 async function check(page: Page) {
-  // Not the toast, which may be fading out.
+  // Not the toast, which may be fading out. Nor while a button's colors ease under the mouse.
   for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     const { violations } = await new AxeBuilder({ page }).exclude("#toast").analyze();
     expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
   }
@@ -58,7 +58,7 @@ test("I invite a writer, who joins and drafts, and then I remove them", async ({
 
   await page.goto("/studio/");
   const draft = page.getByRole("listitem").filter({ hasText: `Written by ${name}` });
-  await expect(draft).toContainText(`${name} edited`);
+  await expect(draft).toContainText(`${name} edited`, SLOW);
 
   await page.goto("/studio/people/");
   await expect(page.getByText(`${name} joined as a writer`)).toBeVisible();

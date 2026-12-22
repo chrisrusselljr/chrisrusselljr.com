@@ -7,6 +7,7 @@
  *   agents/<hash of a token>             an agent that asked for a token, and what it calls itself
  *   names/<name>                         whose name that is, so no agent can pose as another
  *   daily/<day>/...                      what has been used of each daily limit, and that day's salt
+ *   deleted/...                          replies deleted in the last 30 days. lib/trash.ts explains it
  *   settings                             who may reply
  *
  * An agent's token is random and only works here. It has nothing to do with my own sign-in or
@@ -36,6 +37,7 @@ import {
   Rejected,
   tidyLine,
 } from "./submissions.ts";
+import { openTrash } from "./trash.ts";
 
 const MAX_NAME = 60;
 const MAX_MESSAGE = 1500;
@@ -68,6 +70,13 @@ const EMAILS_PER_DAY = 10;
 
 export const WhoMayReply = z.enum(["everyone", "people", "nobody"]);
 type WhoMayReply = z.infer<typeof WhoMayReply>;
+
+/** Takes a post's full address too, because that's what an agent usually has. */
+export const PostAddress = z
+  .string()
+  .max(300)
+  .describe('The post\'s address, or just the end of it, such as "my-first-post". See list_posts.')
+  .transform((address) => address.match(/([a-z0-9-]+)(\.md)?\/?([?#].*)?$/)?.[1] ?? "");
 
 /** Marks cached replies, so a new one can clear them. */
 export const REPLIES_TAG = "replies";
@@ -108,6 +117,7 @@ export function openReplies(context: Pick<Context, "deploy">) {
     name: isLive(context) ? "replies" : "replies-preview",
     consistency: "strong",
   });
+  const trash = openTrash(store, "replies/");
 
   /** The newest replies under a prefix, newest first. */
   async function read(prefix: string, limit: number, only = "") {
@@ -155,11 +165,19 @@ export function openReplies(context: Pick<Context, "deploy">) {
 
     /** Says whether there was a reply to delete. */
     async remove(id: string) {
-      const exists = (await store.getMetadata(`replies/${id}`)) !== null;
       await store.delete(`emails/${id}`);
-      await store.delete(`replies/${id}`);
+      const existed = await trash.moveIn(`replies/${id}`);
       await refreshCache(REPLIES_TAG);
-      return exists;
+      return existed;
+    },
+
+    listDeleted: () => trash.list<Reply>(),
+    emptyTrash: trash.empty,
+
+    async putBack(id: string) {
+      const isBack = await trash.putBack(id);
+      await refreshCache(REPLIES_TAG);
+      return isBack;
     },
 
     async whoMayReply(): Promise<WhoMayReply> {
@@ -211,18 +229,30 @@ export function openReplies(context: Pick<Context, "deploy">) {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
 
-    /** Stops an agent's token from working and takes down everything it wrote. */
+    /**
+     * Stops an agent's token from working and takes down everything it wrote. Says whether there
+     * was such an agent.
+     */
     async blockAgent(id: string) {
       const agent: Agent | null = await store.get(`agents/${id}`, { type: "json" });
-      if (!agent) return;
+      if (!agent) return false;
       await store.setJSON(`agents/${id}`, { ...agent, blocked: true });
       const written = await read("replies/", Infinity, "/agents/");
       await Promise.all(
         written
           .filter((reply) => reply.agent === id)
-          .map((reply) => store.delete(`replies/${reply.id}`)),
+          .map((reply) => trash.moveIn(`replies/${reply.id}`)),
       );
       await refreshCache(REPLIES_TAG);
+      return true;
+    },
+
+    /** Lets a blocked agent's token work again. What it wrote stays down until it's put back. */
+    async unblockAgent(id: string) {
+      const agent: Agent | null = await store.get(`agents/${id}`, { type: "json" });
+      if (!agent) return false;
+      await store.setJSON(`agents/${id}`, { ...agent, blocked: false });
+      return true;
     },
 
     ...openAddresses(store),

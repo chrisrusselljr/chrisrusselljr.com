@@ -5,16 +5,27 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, mock, test } from "node:test";
+import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
+import { MarkdownManager } from "@tiptap/markdown";
+import sharp from "sharp";
+import closeStats from "../netlify/functions/close-stats.mts";
 import mcp from "../netlify/functions/mcp.mts";
 import media from "../netlify/functions/media.mts";
+import pictures from "../netlify/functions/pictures.mts";
 import oauth from "../netlify/functions/oauth.mts";
 import connections from "../netlify/functions/studio-connections.mts";
 import posts from "../netlify/functions/studio-posts.mts";
+import upload from "../netlify/functions/upload.mts";
 import { renderMarkdown } from "../netlify/lib/markdown.ts";
-import { openBlog } from "../netlify/lib/posts.ts";
+import { imageMarkdown } from "../netlify/lib/save-image.ts";
+import { REPLY_AS_OWNER } from "../netlify/lib/tools.ts";
+import { openTrash } from "../netlify/lib/trash.ts";
+import { openBlobs, openBlog } from "../netlify/lib/posts.ts";
+import { openReplies } from "../netlify/lib/replies.ts";
 import { session } from "../netlify/lib/session.ts";
 import { openStore } from "../netlify/lib/store.ts";
+import { FORMATS } from "../src/studio/formats.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
 import { OWNER } from "../src/config.ts";
@@ -123,7 +134,18 @@ async function useTool(token: string, name: string, args: object = {}) {
   const { status, data } = await call(mcp, "POST", "/mcp", { token, body });
   assert.equal(status, 200);
   const text = data.result.content[0].text;
-  return { failed: data.result.isError === true, text, data: text[0] === "{" && JSON.parse(text) };
+  return {
+    failed: data.result.isError === true,
+    text,
+    data: text?.[0] === "{" && JSON.parse(text),
+  };
+}
+
+/** Connects Claude, and returns a function that uses its tools. */
+async function claude(canPublish = true) {
+  const { trade } = await connect(await signIn(), canPublish);
+  const token = (await trade()).data.access_token;
+  return (name: string, args: object = {}) => useTool(token, name, args);
 }
 
 test("a missing or short password locks the studio", async () => {
@@ -286,6 +308,261 @@ test("Claude can read the guestbook and delete a note", async () => {
   assert.equal((await useTool(token, "delete_guestbook_note", { id: found.id })).failed, true);
   assert.equal((await useTool(token, "delete_reply", { id: "no/such/reply" })).failed, true);
   assert.deepEqual(await openStore(contextFor()).list(10), []);
+});
+
+test("Claude can bring back an earlier version, or a draft it deleted", async () => {
+  const use = await claude(false);
+  const { data: first } = await use("create_draft", READY);
+  const { id } = first;
+  const { data: second } = await use("update_draft", {
+    id,
+    version: first.version,
+    body: "Worse.",
+  });
+  // A copy is only kept every ten minutes, or when someone else takes over.
+  const cookie = await signIn();
+  const changes = { body: "I was here." };
+  const params = { id };
+  await call(posts, "PUT", "/", { cookie, params, body: { version: second.version, changes } });
+
+  const [copy] = JSON.parse((await use("list_versions", { id })).text);
+  assert.equal(copy.editedBy, "Claude");
+  assert.equal((await use("list_versions", { id, at: copy.at })).data.body, "Worse.");
+  const stale = await use("restore_version", { id, version: first.version, at: copy.at });
+  assert.equal(stale.failed, true);
+  const { version } = (await use("get_post", { id })).data;
+  const { data: restored } = await use("restore_version", { id, version, at: copy.at });
+  assert.equal(restored.body, "Worse.");
+
+  await use("delete_draft", { id });
+  assert.equal((await use("get_post", { id })).failed, true);
+  const [deleted] = JSON.parse((await use("list_deleted", { kind: "draft" })).text);
+  assert.equal(deleted.title, READY.title);
+  const { data: back } = await use("restore_deleted", { kind: "draft", id: deleted.id });
+  assert.equal(back.restored, id);
+  assert.equal((await use("get_post", { id })).data.body, "Worse.");
+  assert.equal(JSON.parse((await use("list_versions", { id })).text).length, 2);
+  assert.equal((await use("restore_deleted", { kind: "draft", id: deleted.id })).failed, true);
+});
+
+test("an edit saved while a draft is being deleted is in the copy that's kept", async () => {
+  const drafts = getStore({ name: "trash-race", consistency: "strong" });
+  await drafts.setJSON("drafts/a", { body: "Before" });
+  const edited = Object.assign(Object.create(drafts), {
+    // The edit lands just as the copy is written.
+    async set(key: string, value: string) {
+      await drafts.set(key, value);
+      if ((await drafts.get("drafts/a", { type: "text" }))?.includes("Before")) {
+        await drafts.setJSON("drafts/a", { body: "After" });
+      }
+    },
+    get: drafts.get.bind(drafts),
+    delete: drafts.delete.bind(drafts),
+    list: drafts.list.bind(drafts),
+  });
+  const trash = openTrash(edited, "drafts/");
+  assert.equal(await trash.moveIn("drafts/a"), true);
+  assert.deepEqual(
+    (await trash.list()).map(({ entry }) => entry),
+    [{ body: "After" }],
+  );
+  assert.equal(await drafts.get("drafts/a"), null);
+});
+
+test("a published post can't be deleted, and a deleted one is gone for good after 30 days", async (t) => {
+  const use = await claude();
+  const { data: live } = await use("create_draft", READY);
+  await use("publish_post", { id: live.id, version: live.version });
+  assert.equal((await use("delete_draft", { id: live.id })).failed, true);
+
+  const { data } = await use("create_draft", { title: "Old" });
+  await use("delete_draft", { id: data.id });
+  const night = () => closeStats(new Request(ORIGIN), contextFor());
+  const deleted = async () =>
+    JSON.parse((await use("list_deleted", { kind: "draft" })).text).length;
+  await night();
+  assert.equal(await deleted(), 1);
+
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 31 * 24 * 60 * 60 * 1000 });
+  await night();
+  t.mock.timers.reset();
+  assert.equal(await deleted(), 0);
+});
+
+test("Claude can look after replies: answer, block an agent, undo it, and close them", async () => {
+  const use = await claude();
+  const store = openReplies(contextFor());
+  const list = async () => (await use("list_replies")).data;
+  const answer = { post: `${ORIGIN}/blog/${POST}/`, message: "Thanks for reading." };
+  assert.equal((await use(REPLY_AS_OWNER, answer)).data.kind, "author");
+  assert.match((await use(REPLY_AS_OWNER, { ...answer, post: "nope" })).text, /no such post/);
+
+  const agent = (await store.findAgent((await store.addAgent("Bot"))!))!.id;
+  const createdAt = new Date().toISOString();
+  await store.add(POST, { name: "Bot", message: "Hi", createdAt, kind: "agent", agent });
+  assert.equal((await list()).agents[0].name, "Bot");
+  await use("set_agent_blocked", { agent, blocked: true });
+  assert.equal((await list()).replies.length, 1);
+  assert.equal((await list()).agents[0].blocked, true);
+
+  await use("set_agent_blocked", { agent, blocked: false });
+  const [deleted] = JSON.parse((await use("list_deleted", { kind: "reply" })).text);
+  await use("restore_deleted", { kind: "reply", id: deleted.id });
+  assert.equal((await list()).replies.length, 2);
+  assert.equal((await list()).agents[0].blocked, false);
+  assert.equal((await use("set_agent_blocked", { agent: "nobody", blocked: true })).failed, true);
+
+  await use("set_who_may_reply", { from: "nobody" });
+  assert.equal((await list()).from, "nobody");
+});
+
+test("a deleted note leaves the site, and only a connection that can publish brings it back", async () => {
+  const createdAt = new Date().toISOString();
+  const { id } = await openStore(contextFor()).add({ name: "Ada", message: "Hello!", createdAt });
+  await openStore(contextFor()).keepAddress(id, "ada@example.com");
+  const use = await claude();
+  await use("delete_guestbook_note", { id });
+  assert.deepEqual(await openStore(contextFor()).list(10), []);
+
+  const [deleted] = JSON.parse((await use("list_deleted", { kind: "note" })).text);
+  const input = { kind: "note", id: deleted.id };
+  assert.equal((await (await claude(false))("restore_deleted", input)).failed, true);
+  // One kind's id must not open another's, or a drafts-only connection could publish with it.
+  assert.equal((await use("restore_deleted", { ...input, kind: "reply" })).failed, true);
+  await use("restore_deleted", input);
+  assert.equal((await openStore(contextFor()).list(10))[0].id, id);
+  // The privacy page says an address goes when its note does, so it never comes back.
+  assert.deepEqual(await openStore(contextFor()).listAddresses(), []);
+});
+
+test("a preview link opens one draft's images, until Claude is disconnected", async () => {
+  const cookie = await signIn();
+  const use = await claude(false);
+  const link = (await use("get_upload_link")).data.url;
+  const photo = await sharp({
+    create: { width: 3000, height: 1500, channels: 3, background: "red" },
+  })
+    .withExif({ IFD3: { GPSLatitude: "51/1 30/1 0/1" } })
+    .jpeg()
+    .toBuffer();
+  assert.ok((await sharp(photo).metadata()).exif, "the photo says where it was taken");
+
+  const send = (body: BodyInit, url = link) =>
+    call(upload, "POST", url.slice(ORIGIN.length), { body, origin: "" });
+  const { status, data } = await send(new Uint8Array(photo));
+  assert.equal(status, 201);
+  assert.match(data.url, /-2000x1000\.webp$/);
+  assert.equal((await send("<svg onload=alert(1)>")).status, 409);
+  assert.equal((await send("\x89PNG but not really")).status, 409);
+  const [body] = link.split("pass=")[1].split(".");
+  for (const madeUp of ["x", "a.b", `${body}.${body}`]) {
+    const url = `${ORIGIN}/mcp/images?pass=${madeUp}`;
+    assert.equal((await send(new Uint8Array(photo), url)).status, 401);
+    assert.equal((await call(pictures, "GET", `/mcp/pictures?pass=${madeUp}`)).status, 401);
+    const madeUpImage = call(media, "GET", `${data.url}?pass=${madeUp}`, {
+      params: { name: data.url.slice("/media/".length) },
+    });
+    assert.equal((await madeUpImage).status, 404);
+  }
+
+  const name = data.url.slice("/media/".length);
+  const stored = await openBlobs(contextFor()).get(`images/${name}`, { type: "arrayBuffer" });
+  assert.equal((await sharp(Buffer.from(stored!)).metadata()).exif, undefined);
+
+  const { id } = (await use("create_draft", { ...READY, body: data.markdown })).data;
+  const other = (await use("create_draft", READY)).data;
+  const passFor = async (id: string) =>
+    new URL((await use("get_preview_link", { id })).data.url).searchParams.get("pass");
+  const see = async (pass: string | null) =>
+    (await call(media, "GET", `${data.url}?pass=${pass}`, { params: { name } })).status;
+  const pass = await passFor(id);
+  assert.equal(await see(pass), 200);
+  assert.equal(await see(await passFor(other.id)), 404);
+  assert.equal(await see(new URL(link).searchParams.get("pass")), 404);
+  // Neither kind of link is a way in to the studio or the tools.
+  assert.equal((await call(mcp, "POST", "/mcp", { token: pass!, body: {} })).status, 401);
+  assert.equal((await call(posts, "GET", "/", { cookie: `__Host-studio=${pass}` })).status, 401);
+
+  const { data: all } = await call(connections, "GET", "/", { cookie });
+  for (const { id } of all.connections) {
+    await call(connections, "DELETE", "/", { cookie, params: { id } });
+  }
+  assert.equal(await see(pass), 404);
+  assert.equal((await send(new Uint8Array(photo))).status, 401);
+});
+
+test("Claude can add an image with words of its own, and change one place in a post", async () => {
+  const use = await claude(false);
+  const dot = { create: { width: 8, height: 6, channels: 3, background: "red" } } as const;
+  const data = (await sharp(dot).png().toBuffer()).toString("base64");
+  const words = { alt: "A [red]\n dot", caption: 'The "dot" \\' };
+  const { data: image } = await use("add_image", { data, ...words });
+  const html = await renderMarkdown(image.markdown);
+  assert.match(html, /alt="A red dot"/);
+  assert.match(html, /<figcaption>The [“"]dot[”"] \\<\/figcaption>/);
+  assert.match(html, /width="8" height="6"/);
+
+  const url = "https://photos.test/a.png";
+  assert.equal((await use("add_image", { alt: "x" })).failed, true);
+  assert.equal((await use("add_image", { alt: "x", data, url })).failed, true);
+  const svg = Buffer.from("<svg/>").toString("base64");
+  assert.match((await use("add_image", { alt: "x", data: svg })).text, /PNG first/);
+  assert.match((await use("add_image", { alt: "x", url: "http://a.test/" })).text, /https/);
+
+  const body = "First.\n\nSame.\n\nSame.";
+  const { data: made } = await use("create_draft", { title: "Edits", body });
+  const { id, version } = made;
+  const edit = (find: string, replace: string, at = version) =>
+    use("edit_draft", { id, version: at, find, replace });
+  assert.match((await edit("Same.", "x")).text, /more than once/);
+  assert.match((await edit("Missing", "x")).text, /isn't in the post/);
+  // "$&" would mean something to String.replace.
+  const { data: edited } = await edit("First.", `First $&.\n\n${image.markdown}`);
+  assert.equal(edited.body, `First $&.\n\n${image.markdown}\n\nSame.\n\nSame.`);
+  assert.equal((await edit("First", "x")).failed, true, "the version is old");
+
+  const elsewhere = { id, version: edited.version, body: "![a](https://photos.test/a.png)" };
+  const { suggestions } = (await use("update_draft", elsewhere)).data;
+  assert.ok(suggestions.some((tip: string) => tip.includes("another site")));
+});
+
+test("a post with every kind of formatting looks the same after it's saved in the studio", async () => {
+  const image = imageMarkdown("/media/x.webp", "A dot", 'The "dot"');
+  const body = `## A heading
+
+**Bold**, *italic*, ~~struck out~~, \`code\`, [a link](https://example.com) and [one here](/blog/).
+
+### A small heading
+
+- One
+- Two
+  - Nested
+
+1. First
+2. Second
+
+> A quote.
+
+---
+
+| Tool | Does |
+| --- | --- |
+| \`a\` | One |
+
+\`\`\`ts
+const x: number = 1;
+\`\`\`
+
+${image}
+
+The end.`;
+  const html = await renderMarkdown(body);
+  const tags =
+    "h2 h3 strong em del code a ul ol li blockquote hr table th td pre figure figcaption";
+  for (const tag of tags.split(" ")) assert.match(html, new RegExp(`<${tag}[ >]`), tag);
+
+  const studio = new MarkdownManager({ extensions: FORMATS });
+  assert.equal(await renderMarkdown(studio.serialize(studio.parse(body))), html);
 });
 
 test("Claude can read the visitor numbers", async () => {

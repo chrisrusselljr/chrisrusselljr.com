@@ -21,7 +21,13 @@ flowchart LR
   published copies, so an unfinished post or its pictures can't leak.
 - **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can read
   drafts, the guestbook, replies and visitor numbers. I tick what else it may do when it connects:
-  write drafts, publish, or delete notes and replies. It can't delete drafts.
+  write drafts, publish, or look after notes and replies. With all three it can do everything I do in
+  the studio, except decide who gets in.
+- **Claude can build a whole post.** It can use all the formatting that the editor has, and copy
+  pictures to the site from a file or a web address. Then it can look at the draft as readers will
+  see it, and bring back an earlier version.
+- **Deleting can be undone** for 30 days: drafts, notes and replies are set aside first, and Claude can
+  bring them back.
 - **Working together:** Claude's changes appear while the post is open, with a note about what to look
   at. Earlier versions are kept, so either of us can change anything without losing the other's work.
 - **Why not a ready-made CMS?** The ones that save to Git would put drafts in this public repository.
@@ -32,3 +38,4 @@ flowchart LR
 | ----------------------- | ----------------------------------------------------------------------------------- |
 | Code hidden in a post   | HTML in posts is dropped, and links that run code are removed                       |
 | Overwriting newer edits | Every save names the version it started from, and is refused if there's a newer one |
+| Claude's preview links  | Each opens one draft for half an hour, and stops when that Claude is disconnected   |

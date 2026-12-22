@@ -1,12 +1,10 @@
 /** The writing area: rich text on screen, Markdown underneath. */
 import { Editor } from "@tiptap/core";
-import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
-import { TableKit } from "@tiptap/extension-table";
 import { Markdown } from "@tiptap/markdown";
-import StarterKit from "@tiptap/starter-kit";
 import { find } from "./api";
 import { BLOCKS } from "./blocks";
+import { FORMATS } from "./formats";
 import { slashMenu } from "./slash-menu";
 
 interface Options {
@@ -26,13 +24,7 @@ export function createEditor({ onChange, onFiles, chooseImage }: Options) {
   const editor = new Editor({
     element: find("#body"),
     extensions: [
-      StarterKit.configure({
-        heading: { levels: [2, 3] },
-        link: { openOnClick: false, defaultProtocol: "https" },
-        underline: false, // Markdown has no underline, so it would be lost on saving
-      }),
-      Image,
-      TableKit,
+      ...FORMATS,
       Placeholder.configure({
         placeholder: "Start writing, or type / for headings, images and more",
       }),

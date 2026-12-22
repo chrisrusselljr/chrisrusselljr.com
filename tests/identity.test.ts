@@ -335,7 +335,9 @@ async function callMine(name: string) {
   const { InMemoryTransport } = await import("@modelcontextprotocol/client");
   const [mine, its] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "1.0.0" });
-  await buildServer(from(), SITE, { person, app: "Claude", can: ["moderate"] }).connect(its);
+  await buildServer(from(), SITE, { id: "x", person, app: "Claude", can: ["moderate"] }).connect(
+    its,
+  );
   await client.connect(mine);
   const answer = await client.callTool({ name, arguments: {} });
   await client.close();
