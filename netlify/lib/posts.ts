@@ -3,6 +3,7 @@
  *
  *   drafts/<id>             the working copy, which only the studio and Claude read
  *   history/<id>/<time>_<author>    earlier copies of the draft
+ *   deleted/...             drafts deleted in the last 30 days. lib/trash.ts explains it
  *   published/<slug>        a snapshot taken when I publish, which the public pages read
  *   images/<name>           every upload
  *   published-images/<name> the uploads that a published post uses
@@ -16,6 +17,7 @@ import { isLive } from "./auth.ts";
 import { refreshCache } from "./cache.ts";
 import { type Fields, findBlockers } from "./check.ts";
 import { imagesIn } from "./images.ts";
+import { openTrash } from "./trash.ts";
 
 export const CACHE_TAG = "blog";
 
@@ -83,6 +85,7 @@ const HISTORY_KEPT = 30;
 export function openStudio(context: Pick<Context, "deploy">, author: Author) {
   const blobs = openBlobs(context);
   const blog = openBlog(context);
+  const trash = openTrash(blobs, "drafts/");
 
   async function get(id: string): Promise<Versioned> {
     const entry = await blobs.getWithMetadata(`drafts/${id}`, { type: "json" });
@@ -111,6 +114,13 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
         return { key, at, editedBy: editedBy as Author };
       })
       .sort((a, b) => b.at.localeCompare(a.at));
+  }
+
+  async function readCopy(id: string, at: string): Promise<Post> {
+    const copy = (await history(id)).find((entry) => entry.at === at);
+    const post: Post | null | undefined = copy && (await blobs.get(copy.key, { type: "json" }));
+    if (!post) throw new PostError("That earlier copy is gone.");
+    return post;
   }
 
   /** Keeps a copy when someone else takes over, or when the last copy is getting old. */
@@ -183,13 +193,11 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
 
     update,
     history,
+    readCopy,
 
     /** Brings an earlier copy back. What it replaces is kept too. */
     async restore(id: string, version: string, at: string) {
-      const copy = (await history(id)).find((entry) => entry.at === at);
-      const post: Post | null | undefined = copy && (await blobs.get(copy.key, { type: "json" }));
-      if (!post) throw new PostError("That earlier copy is gone.");
-      const { title, slug, description, body } = post;
+      const { title, slug, description, body } = await readCopy(id, at);
       const current = (await get(id)).post;
       const address = current.live ? {} : { slug };
       return update(id, version, { title, description, body, ...address }, true);
@@ -236,8 +244,18 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     async remove(id: string) {
       const { post } = await get(id);
       if (post.live) throw new PostError("Unpublish the post before deleting it.");
-      for (const { key } of await history(id)) await blobs.delete(key);
-      await blobs.delete(`drafts/${id}`);
+      await trash.moveIn(`drafts/${id}`);
+    },
+
+    listDeleted: () => trash.list<Post>(),
+    putBack: trash.putBack,
+
+    /** Deletes old drafts for good, along with their earlier copies. */
+    async emptyTrash() {
+      for (const key of await trash.empty()) {
+        const id = key.slice("drafts/".length);
+        for (const copy of await history(id)) await blobs.delete(copy.key);
+      }
     },
   };
 }

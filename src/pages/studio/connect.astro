@@ -10,16 +10,16 @@ import Studio from "../../layouts/Studio.astro";
   </p>
   <form hidden>
     <p>
-      This lets Claude write and edit your posts, including private drafts, and read the guestbook,
-      replies and visitor numbers. You’ll be sent back to <strong id="host"></strong>.
+      This lets Claude write, edit and delete drafts, add images, and read the guestbook, replies
+      and visitor numbers. You’ll be sent back to <strong id="host"></strong>.
     </p>
     <p id="local" hidden>
       That’s a program on this computer. Only continue if you just started this from Claude Code.
     </p>
     <label class="choice">
       <input type="checkbox" id="can-publish" checked />
-      Claude can also publish posts, unpublish them, and delete guestbook notes and replies when I
-      ask
+      Claude can also publish and unpublish posts, delete or bring back guestbook notes and replies,
+      answer replies as me, and choose who can reply, when I ask
     </label>
     <div class="actions">
       <button>Allow</button>

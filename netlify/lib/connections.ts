@@ -16,6 +16,7 @@ import { openBlobs } from "./posts.ts";
 const CODE_SECONDS = 60;
 const ACCESS_SECONDS = 60 * 60;
 const REFRESH_SECONDS = 90 * 24 * 60 * 60;
+const PASS_SECONDS = 30 * 60;
 
 export interface Connection {
   id: string;
@@ -25,6 +26,16 @@ export interface Connection {
   /** The latest refresh token, and the one before it in case Claude missed the reply. */
   refresh: string[];
 }
+
+/**
+ * What a link made for Claude opens, for half an hour: one draft's preview, or image uploads. It's
+ * for a browser or a shell, which don't have Claude's own token.
+ */
+interface Pass {
+  connection: string;
+  post?: string;
+}
+type PassKind = "preview" | "upload";
 
 /** What Claude asks for when it sends me to the connect page. */
 export const ConnectRequest = z.object({
@@ -120,6 +131,14 @@ export function openConnections(context: Context) {
     async find(request: Request): Promise<Connection | null> {
       const access = unseal<{ id: string }>("access", bearer(request), context);
       return access && blobs.get(key(access.id), { type: "json" });
+    },
+
+    makePass: (kind: PassKind, pass: Pass) => seal(kind, pass, PASS_SECONDS, context),
+
+    /** What a pass opens, or null if it's old, made up, or from a connection I've removed. */
+    async checkPass(kind: PassKind, given: string | null) {
+      const pass = unseal<Pass>(kind, given, context);
+      return pass && (await blobs.getMetadata(key(pass.connection))) ? pass : null;
     },
 
     async list() {

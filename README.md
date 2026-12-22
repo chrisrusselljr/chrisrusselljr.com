@@ -111,8 +111,12 @@ flowchart LR
 - **Drafts** are kept in Netlify Blobs, not in this repository. Public pages can only read the
   published copies, so an unfinished post or its pictures can't leak.
 - **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can write
-  drafts and read the guestbook, replies and visitor numbers. If I allow it when connecting, it can
-  also publish and unpublish posts, and delete notes and replies. It can't delete drafts.
+  drafts, add images, open a preview, bring back earlier versions, and read the guestbook, replies and
+  visitor numbers. If I allow it when connecting, it can also publish and unpublish posts, look after
+  notes and replies, and answer as me. It can't sign in, or connect or remove an app, so it can't give
+  itself more access.
+- **Deleting can be undone** for 30 days: drafts, notes and replies are set aside first, and Claude can
+  bring them back.
 - **Working together:** Claude's changes appear while the post is open, with a note about what to look
   at. Earlier versions are kept, so either of us can change anything without losing the other's work.
 - **Why not a ready-made CMS?** The ones that save to Git would put drafts in this public repository.
@@ -125,6 +129,7 @@ flowchart LR
 | A stranger's app        | Only Claude's own addresses can connect, and a sign-in code works once, for a minute |
 | A lost or leaked token  | Disconnecting Claude works right away, and a new password signs everyone out         |
 | Code hidden in a post   | HTML in posts is dropped, and links that run code are removed                        |
+| Claude's preview links  | Each opens one draft for half an hour, and stops when that Claude is disconnected    |
 | Overwriting newer edits | Every save names the version it started from, and is refused if there's a newer one  |
 
 ## Who's reading

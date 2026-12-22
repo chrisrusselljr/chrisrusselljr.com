@@ -14,7 +14,7 @@ const COOKIE = "__Host-studio";
 const SESSION_DAYS = 14;
 
 /** What a token is for. A token of one kind is never accepted as another. */
-type Kind = "session" | "code" | "access" | "refresh";
+type Kind = "session" | "code" | "access" | "refresh" | "preview" | "upload";
 type Site = Pick<Context, "deploy">;
 
 export const isLive = (site: Site) => site.deploy?.context === "production";

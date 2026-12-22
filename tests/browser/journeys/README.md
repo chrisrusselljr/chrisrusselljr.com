@@ -25,6 +25,7 @@ If you add something to the site, add its journey here.
 |                                      | Deletes notes and replies, blocks an agent, and closes replies                            | [site](../site.spec.ts), [replies](../replies.spec.ts)           |
 |                                      | Sees who's reading                                                                        | [stats](../stats.spec.ts)                                        |
 | Chris's own Claude                   | Gets connected, drafts a post, edits it while Chris watches, and is disconnected          | [claude](claude.spec.ts)                                         |
+|                                      | Adds a picture, and checks the draft in a browser that has never signed in                | [claude](claude.spec.ts)                                         |
 | AI agent that's new here             | Finds the guide, reads the resume and a post, gets a token, replies, and writes in        | [agent](agent.spec.ts)                                           |
 |                                      | Tries things the wrong way, and is told the right way                                     | [agent](agent.spec.ts)                                           |
 |                                      | Finds the MCP server by itself, and uses it                                               | [agent](agent.spec.ts)                                           |

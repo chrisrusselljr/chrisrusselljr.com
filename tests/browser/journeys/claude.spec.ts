@@ -1,5 +1,6 @@
 /** My own Claude: I connect it once, it drafts a post, and I finish it. */
 import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect, type Page, test } from "@playwright/test";
 import { forgetLimits, PASSWORD } from "../fixtures.ts";
@@ -38,7 +39,7 @@ async function connect(page: Page, canPublish: boolean) {
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("You’ll be sent back to localhost:4398")).toBeVisible();
-  await page.getByLabel("Claude can also publish posts").setChecked(canPublish);
+  await page.getByLabel("Claude can also publish").setChecked(canPublish);
   await page.getByRole("button", { name: "Allow" }).click();
   await expect(page.getByText("Back in Claude")).toBeVisible();
 
@@ -61,17 +62,21 @@ async function connect(page: Page, canPublish: boolean) {
   return claude;
 }
 
+/** Uses a tool, and fails the test if it didn't work. */
+async function run(claude: Client, name: string, input: object) {
+  const { content, isError } = await claude.callTool({ name, arguments: { ...input } });
+  const [first] = content as { type: string; text: string; mimeType?: string }[];
+  expect(isError, first.text).toBeFalsy();
+  return first;
+}
+
 test("Claude drafts a post, I see it change as I watch, and only I can publish it", async ({
   page,
 }, { project }) => {
   test.slow(); // the local server prepares the editor the first time it's opened
   const claude = await connect(page, false);
-  const use = async (name: string, input: object) => {
-    const { content, isError } = await claude.callTool({ name, arguments: { ...input } });
-    const [first] = content as { text: string }[];
-    expect(isError, first.text).toBeFalsy();
-    return JSON.parse(first.text);
-  };
+  const use = async (name: string, input: object) =>
+    JSON.parse((await run(claude, name, input)).text);
 
   const title = `Drafted by Claude on ${project.name}`;
   const draft = await use("create_draft", {
@@ -100,4 +105,49 @@ test("Claude drafts a post, I see it change as I watch, and only I can publish i
   await row.getByRole("button", { name: "Disconnect" }).first().click();
   await expect(row).toHaveCount(0);
   await expect(claude.listTools()).rejects.toThrow();
+});
+
+test("Claude adds a picture to a draft and checks how it looks, in a browser of its own", async ({
+  page,
+  browser,
+  baseURL,
+}, { project }) => {
+  test.slow(); // like the one above
+  const claude = await connect(page, false);
+  const use = async (name: string, input: object = {}) =>
+    JSON.parse((await run(claude, name, input)).text);
+
+  // Claude's shell and browser have never signed in.
+  const own = await browser.newContext({ ...project.use, baseURL });
+  const { url, command } = await use("get_upload_link");
+  expect(command).toContain("Content-Type: image/");
+  const uploaded = await own.request.post(url, {
+    // Netlify's local server decodes images from base64 without having encoded them first.
+    data: readFileSync("docs/studio.png", "base64"),
+    headers: { "Content-Type": "image/png" },
+  });
+  expect(uploaded.ok(), await uploaded.text()).toBe(true);
+  const image = await uploaded.json();
+  expect((await run(claude, "view_image", { image: image.url })).mimeType).toBe("image/webp");
+
+  const title = `Checked by Claude on ${project.name}`;
+  const body = `Look at this.\n\n![The studio](${image.url} "Where I write")`;
+  const { id, previewUrl } = await use("create_draft", { title, body });
+  const view = await own.newPage();
+  await view.goto(previewUrl);
+  await expect(view.getByLabel("Password")).toBeVisible();
+
+  await view.goto((await use("get_preview_link", { id })).url);
+  await expect(view.getByRole("heading", { level: 1 })).toHaveText(title);
+  const picture = view.getByRole("img", { name: "The studio" });
+  await picture.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(view.getByText("Back to editing")).toHaveCount(0);
+
+  await use("delete_draft", { id });
+  await view.reload();
+  await expect(view.getByLabel("Password")).toBeVisible();
+  await own.close();
 });

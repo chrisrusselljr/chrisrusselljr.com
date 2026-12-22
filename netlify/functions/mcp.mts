@@ -19,7 +19,7 @@ export default async function mcp(request: Request, context: Context): Promise<R
   // Anything else would hold a stream open, which a function can't do.
   if (request.method !== "POST") return fail(405, "Not allowed.");
 
-  const server = buildServer(context, origin, connection.canPublish);
+  const server = buildServer(context, origin, connection);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
