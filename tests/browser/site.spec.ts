@@ -47,12 +47,18 @@ test("pages made on request have the site's security headers", async ({ request 
   }
 });
 
-test("the resume page shows every job in the file AI agents read", async ({ page, request }) => {
+test("the resume page shows every job and degree in the file AI agents read", async ({
+  page,
+  request,
+}) => {
   const resume = await (await request.get("/resume.json")).json();
   await page.goto("/resume/");
   const roles = await page.locator("article h3").allTextContents();
   const expected = resume.work.map((job: { position: string }) => job.position);
   expect(roles.slice(0, expected.length)).toEqual(expected);
+  for (const { institution, startDate, endDate } of resume.education) {
+    await expect(page.getByText(`${institution}, ${startDate} to ${endDate}`)).toBeVisible();
+  }
 });
 
 test("links to other sites open in a new tab, and links within this one don't", async ({
