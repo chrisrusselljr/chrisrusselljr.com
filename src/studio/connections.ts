@@ -15,6 +15,7 @@ const WORDS: Record<string, string> = {
   draft: "write drafts",
   publish: "publish",
   moderate: "moderate",
+  security: "see who has access",
 };
 const list = new Intl.ListFormat("en-GB");
 
