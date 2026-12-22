@@ -1,6 +1,16 @@
 ---
+import type { MarkdownInstance } from "astro";
 import Base from "../layouts/Base.astro";
 import { NAME, DESCRIPTION, LINKEDIN, GITHUB } from "../config";
+
+const latestPosts = Object.values(
+  import.meta.glob<MarkdownInstance<{ title: string; pubDate: string }>>("./blog/*.md", {
+    eager: true,
+  }),
+)
+  .sort((a, b) => Date.parse(b.frontmatter.pubDate) - Date.parse(a.frontmatter.pubDate))
+  .slice(0, 3)
+  .map((post) => ({ title: post.frontmatter.title, url: `${post.url}/` }));
 
 // Tells search engines that this site, LinkedIn and GitHub all belong to the same person.
 const profile = {
@@ -17,10 +27,23 @@ const profile = {
     sameAs: [LINKEDIN, GITHUB],
   },
 };
+
+// The name search engines should show for the site itself.
+const website = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: NAME,
+  url: Astro.site,
+};
 ---
 
 <Base>
-  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(profile)} />
+  <script
+    slot="head"
+    type="application/ld+json"
+    is:inline
+    set:html={JSON.stringify([profile, website])}
+  />
   <header>
     <img
       src="/images/chris-264.webp"
@@ -32,7 +55,7 @@ const profile = {
       fetchpriority="high"
     />
     <div>
-      <h1>Hi, I'm Chris</h1>
+      <h1>Hi, I'm {NAME}</h1>
       <p>
         Senior software engineer at <a href="https://www.spacex.com/">SpaceX</a>
       </p>
@@ -75,6 +98,17 @@ const profile = {
     </div>
   </dl>
 
+  <section>
+    <h2>Writing</h2>
+    <ul>
+      {latestPosts.map((post) => (
+        <li>
+          <a href={post.url}>{post.title}</a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
   <p>
     Passing through? <a href="/guestbook/">Sign the guestbook</a>.
   </p>
@@ -115,6 +149,17 @@ const profile = {
   }
   dd {
     margin: 0;
+  }
+  section {
+    margin-bottom: 40px;
+  }
+  ul {
+    list-style: none;
+    margin: 16px 0 0;
+    padding: 0;
+  }
+  li {
+    padding: 6px 0;
   }
   strong {
     display: block;
