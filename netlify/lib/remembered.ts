@@ -167,7 +167,13 @@ export function openRemembered(site: Site) {
       await keepFor(person, `linked/${person}/${hashEmail(email)}`, linked, true);
     },
 
-    /** Links the Google account someone is signed in with. A newer one takes its place. */
+    /** Whether this browser's history belongs to someone with another Google account. */
+    async isSomeoneElse(person: string, { account }: GoogleVisitor) {
+      const linked = await get<Account>(`accounts/${person}`);
+      return linked !== null && linked.account !== account;
+    },
+
+    /** Links the Google account someone is signed in with, or brings its name and picture up to date. */
     async linkAccount(person: string, { account, name, picture, email }: GoogleVisitor) {
       const linked: Account = { account, name, picture, linkedAt: new Date().toISOString() };
       await keepFor(person, `accounts/${person}`, linked);
@@ -316,6 +322,8 @@ export async function findReader(request: Request, site: Site) {
 export async function remember(request: Request, context: Context, account?: GoogleVisitor) {
   const remembered = openRemembered(context);
   let id = await findReader(request, context);
+  // Two people can share a browser. The second one starts their own history.
+  if (id && account && (await remembered.isSomeoneElse(id, account))) id = null;
   if (!id) {
     await claim(remembered, "yes", YES_PER_DAY, context);
     const city = context.geo?.city;

@@ -28,7 +28,8 @@ import {
 import { tidyLine } from "./moderation.ts";
 
 export interface Visitor {
-  /** Google's number for the account. It never changes, and nobody is shown it. */
+  /** Google's number for the account. It never changes. Only they can see it, in the copy
+   * of what's kept about them. */
   account: string;
   name: string;
   /** Only ever shown to them and to me. Missing if Google hasn't checked that it's theirs. */
@@ -155,8 +156,9 @@ async function askGoogle(code: string | null, trip: Trip, request: Request): Pro
 /** A picture's address, if it's really on Google's server. */
 function checkPicture(value: unknown) {
   const url = typeof value === "string" && value.length <= 500 ? URL.parse(value) : null;
-  const isGoogles = url?.protocol === "https:" && url.hostname.endsWith(".googleusercontent.com");
-  return isGoogles ? url.href : undefined;
+  const isGoogles = url?.hostname.endsWith(".googleusercontent.com");
+  const isPlain = url?.protocol === "https:" && !url.username && !url.password;
+  return url && isGoogles && isPlain ? url.href : undefined;
 }
 
 /** Who's signed in with Google, or null. Anything else in the browser's cookies is ignored. */

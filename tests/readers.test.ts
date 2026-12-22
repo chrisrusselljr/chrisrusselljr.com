@@ -308,6 +308,38 @@ test("two browsers with one Google account are one person, but can't see each ot
   assert.deepEqual((await listReaders()).length, 1);
 });
 
+test("two people who share a browser aren't mixed up", async () => {
+  const visitor = await google();
+  const laptop = await linkGoogle(visitor);
+  const shared = await linkGoogle(visitor);
+  await open(view({ path: "/blog/" }), { cookie: shared.cookie });
+
+  const grace = await google({ account: "2", name: "Grace", email: "grace@example.com" });
+  const theirs = await linkGoogle(`${grace}; ${shared.cookie}`);
+  assert.notEqual(theirs.cookie, shared.cookie);
+  const { account, emails, visits } = await kept(theirs.cookie);
+  assert.deepEqual([account.name, emails.length, visits], ["Grace", 1, []]);
+  // Ticking it again with the same account keeps the history.
+  assert.equal((await linkGoogle(`${grace}; ${theirs.cookie}`)).cookie, theirs.cookie);
+
+  await reader(request("DELETE", "/api/reader", undefined, { cookie: laptop.cookie }), context);
+  assert.equal(await kept(shared.cookie), null);
+  const people = await listReaders();
+  assert.deepEqual(
+    people.map(({ name }: { name: string }) => name),
+    ["Grace"],
+  );
+});
+
+test("a body that isn't an object is only a yes", async () => {
+  const odd = new Request(`${ORIGIN}/api/reader`, {
+    method: "POST",
+    headers: { origin: ORIGIN },
+    body: "null",
+  });
+  assert.equal((await reader(odd, context)).status, 201);
+});
+
 test("deleting a person takes their Google account and email from every browser", async () => {
   const visitor = await google();
   await linkGoogle(visitor);

@@ -292,3 +292,25 @@ test("without the settings it's off", async () => {
   assert.equal((await sign({ asVisitor: "yes" }, cookie)).status, 401);
   assert.equal((await sign({ name: "Grace" })).status, 201);
 });
+
+test("a picture is only kept if it's on Google's server", async () => {
+  const good = "https://lh3.googleusercontent.com/a/ada=s96-c";
+  const pictureFor = async (picture: unknown) => {
+    claims = { aud: "our-id", ...ada, picture };
+    const { cookie } = await signIn();
+    return (await (await get("/api/visitor", cookie)).json()).visitor.picture;
+  };
+  assert.equal(await pictureFor(good), good);
+  for (const bad of [
+    undefined,
+    7,
+    "not an address",
+    "http://lh3.googleusercontent.com/a",
+    "https://googleusercontent.com.evil.test/a",
+    "https://evilgoogleusercontent.com/a",
+    "https://me:secret@lh3.googleusercontent.com/a",
+    `${good}${"x".repeat(500)}`,
+  ]) {
+    assert.equal(await pictureFor(bad), undefined, String(bad).slice(0, 60));
+  }
+});

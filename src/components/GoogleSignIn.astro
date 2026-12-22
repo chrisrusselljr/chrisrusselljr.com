@@ -44,6 +44,7 @@ import RememberAccount from "./RememberAccount.astro";
 )}
 
 <script>
+  import { finishTick } from "../lib/remember-account";
   import { forgetSignIn, hasSignedIn, keepText, restoreText } from "../lib/visitor";
 
   type Visitor = { name: string; email?: string };
@@ -114,6 +115,7 @@ import RememberAccount from "./RememberAccount.astro";
       show(null);
     });
 
+    finishTick(outcome === "#signed-in");
     if (outcome === "#sign-in-failed") {
       find(".problem").textContent = "Google didn’t sign you in. Try again, or type your name.";
     }

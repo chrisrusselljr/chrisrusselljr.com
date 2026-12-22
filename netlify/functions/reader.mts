@@ -29,8 +29,8 @@ export default async function reader(request: Request, context: Context): Promis
   }
   if (request.method === "POST") {
     if (saysNo(request) || (await whoIs(request, context))) return fail(409, "Not remembered.");
-    const { account: wantsLink } = await request.json().catch(() => ({}));
-    const account = wantsLink === true ? await whoIsPosting(request, context) : undefined;
+    const body = await request.json().catch(() => null);
+    const account = body?.account === true ? await whoIsPosting(request, context) : undefined;
     if (account === null) return fail(401, "You aren’t signed in with Google.");
     try {
       return withCookies(reply({ ok: true }, 201), await remember(request, context, account));

@@ -35,7 +35,8 @@ export default async function visitor(request: Request, context: Context): Promi
     }
     default: {
       const visitor = await whichVisitor(request, context);
-      return reply({ visitor: visitor && { name: visitor.name, email: visitor.email } });
+      const { name, email, picture } = visitor ?? {};
+      return reply({ visitor: visitor && { name, email, picture } });
     }
   }
 }
