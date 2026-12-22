@@ -5,6 +5,16 @@
 [build.environment]
   NODE_VERSION = "24"
 
+# A limit for each visitor across everything on the site. A page is about ten requests, so
+# nobody reading gets near it. Netlify answers 429 after that, before any code runs.
+[[redirects]]
+  from = "/*"
+  to = "/:splat"
+  [redirects.rate_limit]
+    window_limit = 300
+    window_size = 180
+    aggregate_by = ["ip", "domain"]
+
 [[headers]]
   for = "/*"
   [headers.values]

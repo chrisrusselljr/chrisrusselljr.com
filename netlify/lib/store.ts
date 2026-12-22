@@ -2,12 +2,16 @@
 import { randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
+import { refreshCache } from "./cache.ts";
 
 export interface Note {
   name: string;
   message: string;
   createdAt: string;
 }
+
+/** Marks the cached copy of the notes, so that adding or deleting one can clear it. */
+export const GUESTBOOK_TAG = "guestbook";
 
 const PREFIX = "notes/";
 const SENT = "messages-sent/";
@@ -48,10 +52,12 @@ export function openStore(context: Context) {
 
     async add(note: Note) {
       await store.setJSON(`${PREFIX}${note.createdAt}_${randomUUID()}`, note);
+      await refreshCache(GUESTBOOK_TAG);
     },
 
     async remove(id: string) {
       await store.delete(PREFIX + id);
+      await refreshCache(GUESTBOOK_TAG);
     },
 
     /** Private messages are only counted here. What they say goes to my inbox and nowhere else. */
