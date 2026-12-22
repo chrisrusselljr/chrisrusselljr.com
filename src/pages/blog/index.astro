@@ -1,6 +1,7 @@
 ---
 // Every post in one list, newest first. Each post carries its own date, so a gap needs no explaining.
 import Base from "../../layouts/Base.astro";
+import Subscribe from "../../components/Subscribe.astro";
 import { NAME } from "../../config";
 import { cachePage, listPosts } from "../../lib/posts";
 import { curlQuotes } from "../../lib/text";
@@ -38,6 +39,7 @@ const monthAndYear = (date: Date) =>
       </li>
     ))}
   </ul>
+  <Subscribe />
 </Base>
 
 <style>

@@ -1,7 +1,8 @@
-/** Every night, turns finished days into totals, and deletes page views, used-up daily limits, and
- * sign-ins that have ended. */
+/** Every night, turns finished days into totals, and deletes page views, used-up daily limits,
+ * sign-ins that have ended, and what I remember about readers after a year. */
 import type { Config, Context } from "@netlify/functions";
 import { openAccounts } from "../lib/accounts.ts";
+import { openRemembered } from "../lib/remembered.ts";
 import { openReplies } from "../lib/replies.ts";
 import { openStats } from "../lib/stats.ts";
 import { openStore } from "../lib/store.ts";
@@ -14,5 +15,7 @@ export default async function closeStats(_request: Request, context: Context) {
     openReplies(context).clearOldDays(),
     openStore(context).clearOldDays(),
     openAccounts(context).clearOld(),
+    openRemembered(context).clearOldDays(),
+    openRemembered(context).clearOld(),
   ]);
 }

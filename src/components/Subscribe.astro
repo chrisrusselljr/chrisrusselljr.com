@@ -1,0 +1,96 @@
+---
+// Asks for an email address, for new posts. Nothing is sent yet, and the text says so.
+// netlify/lib/remembered.ts keeps the addresses, and only I can see them, under Contacts.
+import BotTrap from "./BotTrap.astro";
+import SendButton from "./SendButton.astro";
+---
+
+<section id="subscribe" aria-labelledby="subscribe-title">
+  <h2 id="subscribe-title">New posts by email</h2>
+  <p>
+    Only when there’s something new. I’m still setting this up, and the first email will ask you to
+    confirm. <a href="/privacy/">How I treat your address</a>
+  </p>
+  <form>
+    <label>
+      <span class="sr-only">Your email for new posts</span>
+      <input
+        name="email"
+        type="email"
+        maxlength="200"
+        autocomplete="email"
+        placeholder="you@example.com"
+        required
+      />
+    </label>
+    <BotTrap />
+    <SendButton>Keep me posted</SendButton>
+  </form>
+</section>
+
+<script>
+  import { onSubmit, sendForm } from "../scripts/send";
+  import { showToast } from "../scripts/toast";
+
+  const form = document.querySelector<HTMLFormElement>("#subscribe form")!;
+  const page = Object.assign(document.createElement("input"), {
+    type: "hidden",
+    name: "page",
+    value: location.pathname,
+  });
+  form.append(page);
+  onSubmit(form, async () => {
+    await sendForm(form, "/api/subscribe");
+    form.reset();
+    showToast("You’re on the list. Thanks for reading.");
+  });
+</script>
+
+<style>
+  section {
+    margin-top: 56px;
+    padding: 24px 26px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  section > p {
+    margin-top: 6px;
+    color: var(--quiet);
+    font-size: 15px;
+  }
+  form {
+    grid-template-columns: 1fr auto;
+    gap: 0 10px;
+    margin: 18px 0 0;
+  }
+  form :global(:is(noscript, [role="status"])) {
+    grid-column: 1 / -1;
+  }
+  form :global([role="status"]) {
+    min-height: 0;
+    padding-bottom: 12px;
+  }
+  form :global([role="status"]:not(:empty)) {
+    padding-top: 8px;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  @media (max-width: 480px) {
+    section {
+      padding: 20px 20px 10px;
+    }
+    form {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    form :global(button) {
+      justify-self: stretch;
+      justify-content: center;
+    }
+  }
+</style>

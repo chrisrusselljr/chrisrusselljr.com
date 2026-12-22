@@ -6,6 +6,17 @@ import { defineConfig, devices } from "@playwright/test";
 import { CAUGHT_EMAILS, PASSKEY, PASSWORD } from "./tests/browser/fixtures.ts";
 
 const PORT = 4399;
+const BASE = `http://localhost:${PORT}`;
+/** Someone who's been asked before, so that the notice about being remembered doesn't come up. */
+const ANSWERED = {
+  cookies: [],
+  origins: [
+    {
+      origin: BASE,
+      localStorage: [{ name: "remember-me", value: `no ${Date.now() + 86_400_000}` }],
+    },
+  ],
+};
 const JOURNEYS = "journeys/*.spec.ts";
 // Firefox can't pretend to be a phone here, but it can be the size of one.
 const SMALL_FIREFOX = { ...devices["Desktop Firefox"], viewport: { width: 412, height: 839 } };
@@ -16,7 +27,7 @@ export default defineConfig({
   // One at a time, because the tests share one guestbook.
   workers: 1,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
-  use: { baseURL: `http://localhost:${PORT}`, screenshot: "only-on-failure" },
+  use: { baseURL: BASE, screenshot: "only-on-failure", storageState: ANSWERED },
   projects: [
     { name: "desktop", use: devices["Desktop Chrome"] },
     { name: "phone", use: devices["Pixel 7"] },
@@ -29,7 +40,7 @@ export default defineConfig({
   webServer: {
     // Starts from an empty guestbook. --ignore-lock lets it run beside `npm run dev`.
     command: `rm -rf .netlify/blobs-serve ${CAUGHT_EMAILS} ${PASSKEY} && astro dev --ignore-lock --port ${PORT}`,
-    url: `http://localhost:${PORT}/api/guestbook`,
+    url: `${BASE}/api/guestbook`,
     env: {
       GUESTBOOK_KEY: PASSWORD,
       RESEND_API_KEY: "not-a-real-key",

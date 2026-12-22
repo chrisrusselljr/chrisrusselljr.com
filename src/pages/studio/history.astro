@@ -1,0 +1,166 @@
+---
+// Everything one reader or one AI agent did here. Readers are only here if they said I can remember
+// them, and only I can see those.
+import Studio from "../../layouts/Studio.astro";
+---
+
+<Studio title="History">
+  <p>
+    <a href="/studio/stats/">Readers</a>
+  </p>
+  <h1 id="who">History</h1>
+  <p id="status" class="status" role="status">
+    Loading…
+  </p>
+  <div id="history" hidden>
+    <dl></dl>
+    <ol class="rows"></ol>
+  </div>
+  <button type="button" class="plain" id="forget" hidden>
+    Delete everything about them
+  </button>
+</Studio>
+
+<script>
+  import type { AgentHistory } from "../../../netlify/lib/agent-history";
+  import type { openRemembered } from "../../../netlify/lib/remembered";
+  import { call, find, make, timeAgo } from "../../studio/api";
+  import { attempt } from "../../studio/rows";
+
+  type Reader = NonNullable<Awaited<ReturnType<ReturnType<typeof openRemembered>["history"]>>>;
+  type Visit = Reader["visits"][number];
+
+  const query = new URLSearchParams(location.search);
+  const reader = query.get("reader");
+
+  const moment = (time?: string) =>
+    time ? new Date(time).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "";
+  const list = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(", ");
+
+  function show(who: string, facts: [string, string | undefined][], rows: HTMLElement[]) {
+    find("#who").textContent = who;
+    find("#history dl").replaceChildren(
+      ...facts.flatMap(([name, value]) =>
+        value ? [make("div", {}, make("dt", {}, name), make("dd", {}, value))] : [],
+      ),
+    );
+    find("#history ol").replaceChildren(...rows);
+    find("#status").textContent = rows.length ? "" : "Nothing yet.";
+    find("#history").hidden = false;
+  }
+
+  const row = (title: string | Node, ...lines: (string | false | undefined)[]) =>
+    make(
+      "li",
+      {},
+      make(
+        "div",
+        {},
+        make("strong", {}, title),
+        ...lines.filter((line) => line !== false && line).map((line) => make("p", {}, line || "")),
+      ),
+    );
+
+  function visitRow(visit: Visit) {
+    const { path, source, campaign, reading, clicks, at, city, place, device, browser } = visit;
+    const seconds = Math.round(reading?.seconds.reduce((total, part) => total + part, 0) ?? 0);
+    const time = seconds < 60 ? `${seconds} seconds` : `${Math.round(seconds / 60)} min`;
+    return row(
+      make("a", { href: path }, path),
+      list(moment(at), city, place, device, browser),
+      source && `Came from ${source}${campaign ? `, campaign ${campaign}` : ""}`,
+      reading && `Got ${reading.reached * 10}% of the way down, in ${time}`,
+      clicks.length > 0 && `Clicked ${clicks.join(", ")}`,
+    );
+  }
+
+  async function showReader(id: string) {
+    const person = await call<Reader>("GET", `readers?${new URLSearchParams({ id })}`);
+    const { emails, visits, city, place, device, browser, system, agreedAt } = person;
+    const first = visits.findLast(({ source }) => source)?.source;
+    show(
+      emails[0]?.email ?? "A reader",
+      [
+        ["Email", emails.map(({ email, from }) => `${email} (from ${from})`).join(", ")],
+        ["Where", list(city, place)],
+        ["Uses", list(device, browser, system)],
+        ["First came from", first],
+        ["Said yes", moment(agreedAt)],
+        ["Last here", visits[0] && timeAgo(visits[0].at)],
+      ],
+      visits.map(visitRow),
+    );
+    const button = find("#forget");
+    button.hidden = false;
+    button.addEventListener("click", () =>
+      attempt(async () => {
+        const question =
+          "Delete this reader’s history and every address they gave you, for good? " +
+          "What they wrote in public stays up.";
+        if (!confirm(question)) return;
+        await call("DELETE", "readers", { id });
+        location.assign("/studio/stats/");
+      }),
+    );
+  }
+
+  async function showAgent() {
+    const history = await call<AgentHistory>("GET", `agents?${query}`);
+    const { agent, runsOn, identity, verifiedAs, purpose, requests, lastAt, actions } = history;
+    const proof = {
+      verified: `${verifiedAs} proved it’s theirs`,
+      "named itself": "It reserved this name, so no other agent can use it",
+      claimed: "Only its word for it",
+    }[identity];
+    show(
+      agent,
+      [
+        ["Runs on", runsOn],
+        ["Identity", proof],
+        ["Why it came", purpose === "unknown" ? undefined : purpose],
+        ["Requests", requests.toLocaleString()],
+        ["Last here", lastAt && timeAgo(lastAt)],
+        ["Describes itself as", actions[0].userAgent],
+      ],
+      actions.map(({ used, post, at, place, client, from }) =>
+        row(
+          post ? `${used}: ${post}` : used,
+          list(moment(at), place, client),
+          from && `Came from ${from}`,
+        ),
+      ),
+    );
+  }
+
+  attempt(() => (reader ? showReader(reader) : showAgent()));
+</script>
+
+<style>
+  h1 {
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+  }
+  dl {
+    margin: 24px 0 32px;
+  }
+  dl :global(div) {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 16px;
+    padding: 8px 0;
+  }
+  dl :global(dt) {
+    color: var(--quiet);
+  }
+  dl :global(dd) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  ol :global(p) {
+    color: var(--quiet);
+    font-size: 15px;
+  }
+  #forget {
+    margin-top: 32px;
+  }
+</style>

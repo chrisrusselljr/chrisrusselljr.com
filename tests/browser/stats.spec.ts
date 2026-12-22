@@ -1,9 +1,11 @@
 /** The part of the visitor count that runs in the reader's browser. */
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import type { PostSummary, Summary } from "../../netlify/lib/report.ts";
-import { signIn } from "./fixtures.ts";
+import { NEW_HERE, signIn } from "./fixtures.ts";
 
 const PARAGRAPH = "Buyers compare quotes and write down why they chose one. ".repeat(8);
+
+test.use(NEW_HERE);
 
 let me: APIRequestContext;
 
@@ -83,7 +85,7 @@ test("reading a post counts where the time went, what was clicked and where I ca
   expect(post.sources).toEqual([{ name: `test-${project.name}`, count: 1 }]);
   expect(post.clicks).toEqual([{ name: "/blog/", count: 1 }]);
 
-  // The privacy page promises this.
+  // Nobody asked for a cookie, and the privacy page promises that there isn't one.
   expect(await context.cookies()).toEqual([]);
   expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({});
 });

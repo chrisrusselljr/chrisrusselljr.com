@@ -1,13 +1,14 @@
 /**
  * Counts what people and AI agents do on the site, without knowing who they are.
  *
- * Nothing here sees a name, an IP address or a cookie, and no visitor gets an id. A page
- * view has a random id that lasts until the page closes, so two views by one person look
- * the same as two views by two people.
+ * Nothing here keeps a visitor's name, IP address or cookie. A page view has a random id that lasts
+ * until the page closes, so two views by one person look the same as two views by two people.
+ * Readers who said I can remember them are counted here too, and lib/remembered.ts keeps the rest.
  *
  *   views/<day>/<id>     one page view, replaced as the reader gets further
  *   agents/<day>/<id>    one request by an AI agent
  *   days/<day>           both of the above added up, after which they're deleted
+ *   log/<day>            every request by an agent that day, so each one has a history
  *
  * Blobs can't safely add one to a shared number, which is why each view gets its own entry.
  */
@@ -15,8 +16,8 @@ import { randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import { nameAgent } from "./agents.ts";
 import { isLive } from "./auth.ts";
+import type { Visitor } from "./visitor.ts";
 
 /** Posts are measured in this many equal parts, from top to bottom. */
 export const PARTS = 10;
@@ -25,6 +26,11 @@ const MAX_SECONDS = 60 * 60;
 const FASTEST_WORDS_PER_SECOND = 7.5;
 /** Entries a day for each first character of an id, so 16 times this in total. */
 const MAX_PER_SHARD = 300;
+const LOG_DAYS = 365;
+/** The site opened the day before, and nearly every agent that day was mine, testing it. */
+const AGENTS_COUNT_FROM = "2026-12-23";
+/** A visit from a link that ends in ?utm_source=test isn't counted, for people or for agents. */
+export const TEST = "test";
 
 type Site = Pick<Context, "deploy">;
 
@@ -38,6 +44,12 @@ export const View = z.object({
     .regex(/^\/[\w./-]*$/),
   /** The site or link tag that led here. Missing when it was another page of this site. */
   source: z
+    .string()
+    .max(60)
+    .regex(/^[\w.-]+$/)
+    .optional(),
+  /** The link's ?utm_campaign= tag. */
+  campaign: z
     .string()
     .max(60)
     .regex(/^[\w.-]+$/)
@@ -67,6 +79,20 @@ export interface AgentRequest {
   agent: string;
   /** A page address, or the name of a tool. */
   used: string;
+  at?: string;
+  /** What it called itself when it took a token. */
+  name?: string;
+  /** The company that provably sent it (lib/signature.ts). */
+  verifiedAs?: string;
+  /** What its MCP client calls itself. */
+  client?: string;
+  /** The post it was about. */
+  post?: string;
+  /** Everything it says about itself. */
+  userAgent?: string;
+  place?: string;
+  /** The page that led it here. */
+  from?: string;
 }
 
 type Counts = Record<string, number>;
@@ -94,7 +120,13 @@ export interface Totals {
   pages: Record<string, PageTotals>;
   /** Agent name, then page or tool, then how often. */
   agents: Record<string, Counts>;
+  /** One count for each visit. Days from before this was counted don't have it. */
+  visitors?: Record<Trait, Counts>;
 }
+
+const TRAITS = ["place", "device", "browser", "system", "campaign"] as const;
+export type Trait = (typeof TRAITS)[number];
+type CountedView = Omit<View, "id" | "day"> & Partial<Visitor>;
 
 export const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 const daysAgo = (count: number) => dayOf(new Date(Date.now() - count * 86_400_000));
@@ -135,18 +167,24 @@ export function openStats(site: Site) {
   async function totalsFor(keys: string[]) {
     const [saved] = await readAll<Totals>(keys, "days/");
     if (saved) return saved;
-    return total(await readAll<View>(keys, "views/"), await readAll<AgentRequest>(keys, "agents/"));
+    return total(
+      await readAll<CountedView>(keys, "views/"),
+      await readAll<AgentRequest>(keys, "agents/"),
+    );
   }
+
+  const agentsCount = (day: string) => !isLive(site) || day >= AGENTS_COUNT_FROM;
 
   return {
     /** Takes views from today, or from yesterday for a page left open past midnight. */
-    async addView({ id, day, ...view }: View) {
+    async addView({ id, day, ...view }: View, visitor?: Visitor) {
       if (day !== daysAgo(0) && day !== daysAgo(1)) return;
-      await add("views", day, id, view);
+      await add("views", day, id, { ...view, ...visitor });
     },
 
     async addAgentRequest(request: AgentRequest) {
-      await add("agents", daysAgo(0), randomUUID(), request);
+      const at = new Date().toISOString();
+      await add("agents", dayOf(new Date(at)), randomUUID(), { ...request, at });
     },
 
     /** Each day's totals, oldest first, ending today. Days are in UTC. */
@@ -154,8 +192,24 @@ export function openStats(site: Site) {
       const wanted = Array.from({ length: days }, (_, index) => daysAgo(days - 1 - index));
       const keys = await keysByDay();
       return Promise.all(
-        wanted.map(async (day) => ({ day, totals: await totalsFor(keys.get(day) ?? []) })),
+        wanted.map(async (day) => {
+          const totals = await totalsFor(keys.get(day) ?? []);
+          return { day, totals: agentsCount(day) ? totals : { ...totals, agents: {} } };
+        }),
       );
+    },
+
+    /** Every request by an agent in the last few days, in no particular order. */
+    async readAgents(days: number) {
+      const oldest = daysAgo(days - 1);
+      const recent = [...(await keysByDay())].filter(([day]) => day >= oldest && agentsCount(day));
+      const requests = await Promise.all(
+        recent.map(async ([, keys]) => {
+          const [log] = await readAll<AgentRequest[]>(keys, "log/");
+          return log ?? (await readAll<AgentRequest>(keys, "agents/"));
+        }),
+      );
+      return requests.flat();
     },
 
     /**
@@ -164,8 +218,12 @@ export function openStats(site: Site) {
      */
     async closeDays() {
       for (const [day, keys] of await keysByDay()) {
-        const entries = keys.filter((key) => !key.startsWith("days/"));
+        if (day < daysAgo(LOG_DAYS) && keys.includes(`log/${day}`))
+          await store.delete(`log/${day}`);
+        const entries = keys.filter((key) => /^(views|agents)\//.test(key));
         if (day >= daysAgo(1) || !entries.length) continue;
+        const requests = await readAll<AgentRequest>(keys, "agents/");
+        if (requests.length) await store.setJSON(`log/${day}`, requests, { onlyIfNew: true });
         // Never replaces totals that exist: those already include whatever is left over.
         await store.setJSON(`days/${day}`, await totalsFor(keys), { onlyIfNew: true });
         await Promise.all(entries.map((key) => store.delete(key)));
@@ -174,28 +232,18 @@ export function openStats(site: Site) {
   };
 }
 
-/**
- * Counts an AI agent using one of the site's tools, such as "get_resume". It runs after
- * the reply and never fails, so a tool doesn't have to wait for it or worry about it.
- */
-export function recordAgentAction(request: Request, context: Context, action: string) {
-  const agent = nameAgent(request.headers.get("user-agent")) ?? "Other";
-  context.waitUntil(
-    openStats(context)
-      .addAgentRequest({ agent, used: action })
-      .catch((error: Error) => console.warn("Couldn't count an agent:", error.message)),
-  );
-}
+function total(views: CountedView[], requests: AgentRequest[]): Totals {
+  const visitors = noVisitors();
+  const totals: Totals = { pages: {}, agents: {}, visitors };
 
-function total(views: Omit<View, "id" | "day">[], requests: AgentRequest[]): Totals {
-  const totals: Totals = { pages: {}, agents: {} };
-
-  for (const { path, source, clicks, reading } of views) {
+  for (const view of views) {
+    const { path, source, clicks, reading } = view;
     const page = (totals.pages[path] ??= emptyPage());
     page.views += 1;
     if (source) {
       page.visits += 1;
       count(page.sources, source);
+      for (const trait of TRAITS) if (view[trait]) count(visitors[trait], view[trait]);
     }
     for (const click of clicks) count(page.clicks, click);
     if (!reading) continue;
@@ -219,9 +267,12 @@ function total(views: Omit<View, "id" | "day">[], requests: AgentRequest[]): Tot
 }
 
 /** Adds several days together. */
-export function merge(days: Totals[]): Totals {
-  const merged: Totals = { pages: {}, agents: {} };
-  for (const { pages, agents } of days) {
+export function merge(days: Totals[]) {
+  const merged = { pages: {}, agents: {}, visitors: noVisitors() } satisfies Totals as Totals & {
+    visitors: Record<Trait, Counts>;
+  };
+  for (const { pages, agents, visitors } of days) {
+    for (const trait of TRAITS) addCounts(merged.visitors[trait], visitors?.[trait] ?? {});
     for (const [path, page] of Object.entries(pages)) {
       const into = (merged.pages[path] ??= emptyPage());
       into.views += page.views;
@@ -249,6 +300,9 @@ export function merge(days: Totals[]): Totals {
 
 /** No prototype, so a visitor can't confuse the count with a name like "constructor". */
 export const noCounts = (): Counts => Object.create(null);
+
+const noVisitors = () =>
+  Object.fromEntries(TRAITS.map((trait) => [trait, noCounts()])) as Record<Trait, Counts>;
 
 const emptyPage = (): PageTotals => ({
   views: 0,

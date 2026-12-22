@@ -3,6 +3,7 @@
 import Base from "./Base.astro";
 import ReadNext from "../components/ReadNext.astro";
 import ShareLinks from "../components/ShareLinks.astro";
+import Subscribe from "../components/Subscribe.astro";
 import { NAME } from "../config";
 import { author } from "../lib/person";
 import { curlQuotes, readingTime } from "../lib/text";
@@ -91,6 +92,7 @@ const structuredData = JSON.stringify(details).replaceAll("<", "\\u003c");
       hasReplies={Astro.slots.has("after")}
     />
   </article>
+  {!noindex && <Subscribe />}
   <ReadNext {path} />
   {/* Replies go here. They have to be in an element with the id "replies". */}
   <slot name="after" />

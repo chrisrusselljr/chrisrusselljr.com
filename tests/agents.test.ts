@@ -173,7 +173,11 @@ test("tools are counted by agent, but only when they work", async () => {
   await Promise.all(background);
 
   const [today] = await openStats(context).read(1);
-  assert.deepEqual({ ...today.totals.agents.Claude }, { get_resume: 1, send_message: 1 });
+  const used = { connect: 1, get_resume: 1, send_message: 1 };
+  assert.deepEqual({ ...today.totals.agents.Claude }, used);
+  const requests = await openStats(context).readAgents(1);
+  const hello = requests.find(({ used }) => used === "connect");
+  assert.equal(hello?.client, "test-agent 1.0.0");
 });
 
 test("the home page comes as Markdown, or as usual if the guide is missing", async () => {

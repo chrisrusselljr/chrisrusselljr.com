@@ -1,6 +1,7 @@
 /**
  * Counts this page view, and how much of a post gets read. netlify/lib/stats.ts explains
- * what is kept. Nothing is saved in the browser, and nothing here can tell two visitors apart.
+ * what is kept. Nothing here can tell two visitors apart. If someone said I can remember them, the
+ * browser sends their cookie along, and netlify/lib/remembered.ts keeps their history.
  */
 import { isCountingOff } from "./privacy";
 
@@ -17,6 +18,7 @@ function start() {
     day: new Date().toISOString().slice(0, 10),
     path: location.pathname,
     source: findSource(),
+    campaign: findTag("utm_campaign"),
     clicks: [] as string[],
     reading: undefined as Reading | undefined,
   };
@@ -43,12 +45,18 @@ function start() {
 
 /** Where the visitor came from: a ?utm_source= tag, another site, or "direct". */
 function findSource() {
-  const tag = new URLSearchParams(location.search).get("utm_source");
-  if (tag) return tag.replace(/[^\w.-]/g, "").slice(0, 60) || "direct";
+  const tag = findTag("utm_source");
+  if (tag) return tag;
   const from = URL.parse(document.referrer);
   if (!from) return "direct";
   if (from.host === location.host) return undefined;
   return from.hostname.replace(/^www\./, "").slice(0, 60);
+}
+
+/** A tag that someone put on the end of a link to the site. */
+function findTag(name: string) {
+  const tag = new URLSearchParams(location.search).get(name);
+  return tag?.replace(/[^\w.-]/g, "").slice(0, 60) || undefined;
 }
 
 /** Names a link by where it goes, or anything else by its data-count attribute. */
