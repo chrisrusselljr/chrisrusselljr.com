@@ -116,9 +116,11 @@ test("Claude drafts a post, I see it change as I watch, and only I can publish i
 test("Claude adds a picture to a draft and checks how it looks, in a browser of its own", async ({
   page,
   browser,
+  browserName,
   baseURL,
-}, { project }) => {
-  test.slow(); // like the one above
+}, testInfo) => {
+  const { project } = testInfo;
+  test.setTimeout(180_000); // several pages, and each is slow the first time on the local server
   const claude = await connect(page, false);
   const use = async (name: string, input: object = {}) =>
     JSON.parse((await run(claude, name, input)).text);
@@ -151,6 +153,20 @@ test("Claude adds a picture to a draft and checks how it looks, in a browser of 
     .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);
   await expect(view.getByText("Back to editing")).toHaveCount(0);
+
+  // From an app with no browser, it can still see the draft. That needs Chromium to be installed.
+  if (browserName === "chromium") {
+    for (const device of ["desktop", "phone"]) {
+      const { content } = await claude.callTool({ name: "see_draft", arguments: { id, device } });
+      const [about, seen] = content as unknown as Record<"text" | "mimeType" | "data", string>[];
+      expect(about.text).toContain("parts 1 to");
+      expect(seen.mimeType).toBe("image/jpeg");
+      await testInfo.attach(`draft-${device}`, {
+        body: Buffer.from(seen.data, "base64"),
+        contentType: "image/jpeg",
+      });
+    }
+  }
 
   // The link was only as good as the connection it came from.
   await disconnect(page);

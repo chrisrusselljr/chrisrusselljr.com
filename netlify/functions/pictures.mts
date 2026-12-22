@@ -26,6 +26,21 @@ export const config: Config = { path: "/mcp/pictures", method: "GET" };
 export default async function pictures(request: Request, context: Context): Promise<Response> {
   const { origin, searchParams } = new URL(request.url);
   const given = searchParams.get("pass");
+  // TEMPORARY, on previews only: does the browser start on Netlify?
+  if (searchParams.has("check") && context.deploy.context === "deploy-preview") {
+    const started = Date.now();
+    try {
+      const browser = await openBrowser(context);
+      const page = await browser.newPage();
+      await page.goto(`${origin}/blog/empowerment/`);
+      const { length } = await page.screenshot({ type: "jpeg", fullPage: true });
+      const version = browser.version();
+      await browser.close();
+      return reply({ version, length, ms: Date.now() - started });
+    } catch (error) {
+      return reply({ problem: String(error).slice(0, 1500), ms: Date.now() - started });
+    }
+  }
   const pass = await openConnections(context).checkPass("preview", given);
   if (!pass?.post) return fail(401, "This link has run out.");
   const asked = PictureRequest.safeParse(Object.fromEntries(searchParams));
@@ -51,11 +66,18 @@ export default async function pictures(request: Request, context: Context): Prom
       return document.documentElement.scrollHeight;
     });
 
-    const parts = Math.ceil(height / part);
+    // A sliver at the end is easier to see as the bottom of the part before it.
+    const parts = Math.max(1, Math.ceil(height / part - 0.15));
     const taken: string[] = [];
     for (let index = from - 1; index < Math.min(parts, from - 1 + atOnce); index++) {
       const y = index * part;
-      const clip = { x: 0, y, width: screen.viewport.width, height: Math.min(part, height - y) };
+      const isLast = index === parts - 1;
+      const clip = {
+        x: 0,
+        y,
+        width: screen.viewport.width,
+        height: isLast ? height - y : part,
+      };
       const picture = await page.screenshot({ type: "jpeg", quality: 80, fullPage: true, clip });
       taken.push(picture.toString("base64"));
     }

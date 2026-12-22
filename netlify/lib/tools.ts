@@ -105,6 +105,42 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
     ({ id }) => answer(async () => describe(await studio.get(id))),
   );
 
+  server.registerTool(
+    "see_draft",
+    {
+      description:
+        "See a post's draft exactly as readers will, as pictures from a real browser, on a " +
+        "desktop or a phone, in light or dark. Use it after writing or adding a picture, to check " +
+        "the layout yourself. It takes several seconds. Pictures hosted on other sites are left " +
+        "blank. Give people previewUrl to see it for themselves.",
+      inputSchema: { id, ...PictureRequest.shape },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ id, ...asked }) => {
+      const found = await studio.get(id).catch(() => null);
+      if (!found) return problem("That post doesn't exist. See list_posts.");
+      const pass = await connections.makePass("preview", { connection, post: id });
+      const query = new URLSearchParams({ pass, ...asked, from: String(asked.from) });
+      const response = await fetch(`${origin}/mcp/pictures?${query}`).catch(() => null);
+      if (!response?.ok) {
+        return problem("The pictures couldn't be taken. Try again, or use get_preview_link.");
+      }
+      const { parts, pictures }: Pictures = await response.json();
+      if (!pictures.length) return problem(`This post only has ${parts} parts.`);
+      const last = asked.from + pictures.length - 1;
+      const about = {
+        showing: `parts ${asked.from} to ${last} of ${parts}, from the top down`,
+        previewUrl: `${origin}/studio/preview/${id}/`,
+      };
+      return {
+        content: [
+          { type: "text" as const, text: JSON.stringify(about) },
+          ...pictures.map((data) => ({ type: "image" as const, data, mimeType: "image/jpeg" })),
+        ],
+      };
+    },
+  );
+
   // Tools an app wasn't given the right to use are left out entirely.
   if (can.includes("draft")) {
     server.registerTool(
@@ -198,42 +234,6 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
           const pass = await connections.makePass("preview", { connection, post: id });
           return { url: `${origin}/studio/preview/${id}/?pass=${pass}`, minutes: 30 };
         }),
-    );
-
-    server.registerTool(
-      "see_draft",
-      {
-        description:
-          "See a post's draft exactly as readers will, as pictures from a real browser, on a " +
-          "desktop or a phone, in light or dark. Use it after writing or adding a picture, to check " +
-          "the layout yourself. It takes several seconds. Pictures hosted on other sites are left " +
-          "blank. Give people previewUrl to see it for themselves.",
-        inputSchema: { id, ...PictureRequest.shape },
-        annotations: { readOnlyHint: true },
-      },
-      async ({ id, ...asked }) => {
-        const found = await studio.get(id).catch(() => null);
-        if (!found) return problem("That post doesn't exist.");
-        const pass = await connections.makePass("preview", { connection, post: id });
-        const query = new URLSearchParams({ pass, ...asked, from: String(asked.from) });
-        const response = await fetch(`${origin}/mcp/pictures?${query}`).catch(() => null);
-        if (!response?.ok) {
-          return problem("The pictures couldn't be taken. Try again, or use get_preview_link.");
-        }
-        const { parts, pictures }: Pictures = await response.json();
-        if (!pictures.length) return problem(`This post only has ${parts} parts.`);
-        const last = asked.from + pictures.length - 1;
-        const about = {
-          showing: `parts ${asked.from} to ${last} of ${parts}, from the top down`,
-          previewUrl: `${origin}/studio/preview/${id}/`,
-        };
-        return {
-          content: [
-            { type: "text" as const, text: JSON.stringify(about) },
-            ...pictures.map((data) => ({ type: "image" as const, data, mimeType: "image/jpeg" })),
-          ],
-        };
-      },
     );
 
     server.registerTool(

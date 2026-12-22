@@ -10,6 +10,7 @@ import sharp from "sharp";
 import closeStats from "../netlify/functions/close-stats.mts";
 import mcp from "../netlify/functions/mcp.mts";
 import media from "../netlify/functions/media.mts";
+import pictures from "../netlify/functions/pictures.mts";
 import oauth from "../netlify/functions/oauth.mts";
 import connections from "../netlify/functions/studio-connections.mts";
 import posts from "../netlify/functions/studio-posts.mts";
@@ -421,7 +422,16 @@ test("a preview link opens one draft's images, until Claude is disconnected", as
   assert.match(data.url, /-2000x1000\.webp$/);
   assert.equal((await send("<svg onload=alert(1)>")).status, 415);
   assert.equal((await send("\x89PNG but not really")).status, 415);
-  assert.equal((await send(new Uint8Array(photo), `${ORIGIN}/mcp/images?pass=x`)).status, 401);
+  const [body] = link.split("pass=")[1].split(".");
+  for (const madeUp of ["x", "a.b", `${body}.${body}`]) {
+    const url = `${ORIGIN}/mcp/images?pass=${madeUp}`;
+    assert.equal((await send(new Uint8Array(photo), url)).status, 401);
+    assert.equal((await call(pictures, "GET", `/mcp/pictures?pass=${madeUp}`)).status, 401);
+    const madeUpImage = call(media, "GET", `${data.url}?pass=${madeUp}`, {
+      params: { name: data.url.slice("/media/".length) },
+    });
+    assert.equal((await madeUpImage).status, 404);
+  }
 
   const name = data.url.slice("/media/".length);
   const stored = await openBlobs(contextFor()).get(`images/${name}`, { type: "arrayBuffer" });
