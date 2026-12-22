@@ -4,6 +4,7 @@ import Base from "./Base.astro";
 import ReadNext from "../components/ReadNext.astro";
 import ShareLinks from "../components/ShareLinks.astro";
 import { NAME } from "../config";
+import { author } from "../lib/person";
 import { curlQuotes, readingTime } from "../lib/text";
 
 interface Props {
@@ -41,7 +42,7 @@ const details = {
   dateModified: (updatedAt ?? publishedAt).toISOString(),
   mainEntityOfPage: new URL(path, Astro.site).href,
   image: new URL(image, Astro.site).href,
-  author: { "@type": "Person", name: NAME, url: new URL("/", Astro.site).href },
+  author: author(Astro.site!),
 };
 // "<" is escaped so that no title can close the script tag early.
 const structuredData = JSON.stringify(details).replaceAll("<", "\\u003c");
