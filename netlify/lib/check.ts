@@ -3,12 +3,11 @@ import { z } from "zod";
 import { imageAltsIn } from "./images.ts";
 
 /** Posts written as files in src/pages/blog. Their addresses are taken. */
-const RESERVED_SLUGS = [
-  "dont-ask-for-feedback",
-  "empowerment",
-  "five-tips-for-effective-team-members",
-  "sitemap.xml",
-];
+export const FILE_POSTS: Record<string, string> = {
+  "dont-ask-for-feedback": "Don't Ask for Feedback",
+  empowerment: "Empowerment",
+  "five-tips-for-effective-team-members": "Five Tips for Effective Team Members",
+};
 
 export const Fields = z.object({
   title: z.string().trim().max(150).describe("The headline."),
@@ -48,7 +47,7 @@ export function findBlockers(post: Fields) {
   if (!post.slug) problems.push("Add an address.");
   if (!post.description) problems.push("Add a description.");
   if (!post.body.trim()) problems.push("Write something first.");
-  if (RESERVED_SLUGS.includes(post.slug)) problems.push("Another post already has that address.");
+  if (Object.hasOwn(FILE_POSTS, post.slug)) problems.push("Another post already has that address.");
   return problems;
 }
 

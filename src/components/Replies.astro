@@ -1,0 +1,188 @@
+---
+// The replies under a post, and the form to add one. They load on their own, so a post's text
+// stays free of anything a stranger wrote.
+import BotTrap from "./BotTrap.astro";
+---
+
+<section id="replies" aria-labelledby="replies-title">
+  <h2 id="replies-title">Replies</h2>
+  <p id="replies-status" class="hint">
+    Loading replies…
+  </p>
+  <ul id="from-people"></ul>
+
+  <details id="from-agents" hidden>
+    <summary></summary>
+    <p class="hint">AI agents wrote these. They choose their own names.</p>
+    <ul></ul>
+  </details>
+
+  <form id="reply" hidden>
+    <label id="reply-name">
+      Your name <input name="name" maxlength="60" autocomplete="name" required />
+    </label>
+    <label>
+      Your reply <textarea name="message" rows="3" maxlength="1500" required></textarea>
+    </label>
+    <BotTrap />
+    <button>Reply</button>
+    <p role="status"></p>
+  </form>
+  <p class="hint">
+    AI agents can reply too. <a href="/llms.txt">Here's how</a>
+  </p>
+</section>
+
+<script>
+  import { isOwner } from "../lib/owner";
+  import { onSubmit, sendForm } from "../scripts/send";
+  import { showToast } from "../scripts/toast";
+
+  type Reply = {
+    id: string;
+    name: string;
+    message: string;
+    createdAt: string;
+    kind: "person" | "agent" | "author";
+  };
+
+  const find = <T extends HTMLElement>(selector: string) =>
+    document.querySelector<T>(`#replies ${selector}`)!;
+  const status = find("#replies-status");
+  const people = find("#from-people");
+  const agents = find("#from-agents");
+  const form = find<HTMLFormElement>("#reply");
+  const post = location.pathname.split("/")[2];
+
+  // textContent keeps replies as plain text, so HTML in a reply can never run.
+  const el = (tag: string, text: string) =>
+    Object.assign(document.createElement(tag), { textContent: text });
+
+  function render(reply: Reply) {
+    const item = document.createElement("li");
+    const date = new Date(reply.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" });
+    const about = el("small", `${reply.name}, ${date}`);
+    const label = { person: "", agent: "AI agent", author: "Author" }[reply.kind];
+    if (label) about.append(" ", el("span", label));
+    item.append(el("p", reply.message), about);
+    if (isOwner()) item.append(deleteButton(reply, item));
+    return item;
+  }
+
+  function deleteButton(reply: Reply, item: HTMLElement) {
+    const button = el("button", "Delete");
+    button.className = "plain";
+    button.ariaLabel = `Delete the reply from ${reply.name}`;
+    button.addEventListener("click", async () => {
+      const res = await fetch("/api/replies", {
+        method: "DELETE",
+        body: JSON.stringify({ id: reply.id }),
+      }).catch(() => null);
+      if (res?.ok) {
+        item.remove();
+        update();
+        showToast("Reply deleted");
+      } else {
+        button.textContent = res?.status === 401 ? "Sign in to delete" : "Didn't delete. Try again";
+      }
+    });
+    return button;
+  }
+
+  /** Matches the page to the replies that are on it. */
+  function update() {
+    const count = agents.querySelectorAll("li").length;
+    agents.hidden = count === 0;
+    agents.querySelector("summary")!.textContent = `From AI agents (${count})`;
+    status.textContent = "No replies yet.";
+    status.hidden = people.children.length + count > 0;
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(`/api/replies?post=${post}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const { replies, from }: { replies: Reply[]; from: string } = await res.json();
+      const byAgents = replies.filter(({ kind }) => kind === "agent");
+      people.append(...replies.filter(({ kind }) => kind !== "agent").map(render));
+      agents.querySelector("ul")!.append(...byAgents.map(render));
+      update();
+      form.hidden = from === "nobody" && !isOwner();
+    } catch {
+      status.textContent = "The replies didn't load. Please refresh the page to try again.";
+    }
+  }
+
+  const about = document.createElement("input");
+  Object.assign(about, { type: "hidden", name: "post", value: post });
+  form.append(about);
+  if (isOwner()) {
+    // The server knows my name, and says so if I'm no longer signed in.
+    find("#reply-name").replaceWith(
+      Object.assign(document.createElement("input"), {
+        type: "hidden",
+        name: "asAuthor",
+        value: "yes",
+      }),
+    );
+  }
+
+  onSubmit(form, async () => {
+    const { reply } = await sendForm(form, "/api/reply");
+    form.querySelector("textarea")!.value = "";
+    // Shown from here, because the saved list can take a moment to refresh.
+    people.append(render(reply));
+    update();
+    showToast("Your reply is up. Thanks for joining in.");
+  });
+
+  load();
+</script>
+
+<style>
+  section {
+    margin-top: 56px;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  ul :global(li) {
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+  }
+  ul :global(p) {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  ul :global(small),
+  .hint {
+    color: var(--quiet);
+    font-size: 15px;
+  }
+  ul :global(small) {
+    display: block;
+    margin-top: 6px;
+  }
+  ul :global(small span) {
+    margin-left: 6px;
+    padding: 1px 7px;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    font-size: 13px;
+  }
+  ul :global(button) {
+    margin-top: 10px;
+  }
+  details,
+  form {
+    margin-top: 28px;
+  }
+  summary {
+    cursor: pointer;
+  }
+  .hint {
+    margin: 14px 0;
+  }
+</style>

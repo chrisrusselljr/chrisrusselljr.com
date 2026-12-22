@@ -88,14 +88,14 @@ export async function sendMessage(input: Input, context: Context, via?: string) 
  * "website" is hidden from people, so a value there means a bot filled in the form.
  * Bots get the usual answer, so they have no reason to try again.
  */
-function isBot(input: Input) {
+export function isBot(input: Input) {
   return Boolean(input.website);
 }
 
-function tidyLine(value: unknown) {
+export function tidyLine(value: unknown) {
   return tidy(value).replace(/\s+/g, " ");
 }
 
-function checkLength(text: string, limit: number) {
+export function checkLength(text: string, limit: number) {
   if (text.length > limit) throw new Rejected(400, "That's a bit too long.");
 }

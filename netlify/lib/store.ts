@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
+import { takeSlot } from "./slots.ts";
 
 export interface Note {
   name: string;
@@ -64,17 +65,7 @@ export function openStore(context: Context) {
       return blobs.length;
     },
 
-    /**
-     * Takes one of the day's slots for messages from AI agents, or returns null if they're
-     * all taken. Two agents can't take the same slot, even at the same moment.
-     */
-    async takeAgentSlot(day: string, slots: number) {
-      for (let slot = 1; slot <= slots; slot++) {
-        const key = `${AGENT_SLOTS}${day}/${slot}`;
-        const { modified } = await store.set(key, "", { onlyIfNew: true });
-        if (modified) return { giveBack: () => store.delete(key) };
-      }
-      return null;
-    },
+    /** One of the day's slots for messages from AI agents, or null if they're all taken. */
+    takeAgentSlot: (day: string, slots: number) => takeSlot(store, AGENT_SLOTS + day, slots),
   };
 }

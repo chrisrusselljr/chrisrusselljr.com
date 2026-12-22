@@ -61,6 +61,10 @@ export function isSignedIn(request: Request, site: Site) {
   return unseal("session", token, site) !== null;
 }
 
+/** The token sent with a request, if there is one. */
+export const bearer = (request: Request) =>
+  request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+
 /**
  * Whether a request came from this site's own pages. Browsers always send Origin
  * with a write, so this stops another site from using my cookie.

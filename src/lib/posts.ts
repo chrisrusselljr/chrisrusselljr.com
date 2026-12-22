@@ -47,6 +47,15 @@ export async function listPosts(context: Context): Promise<PostSummary[]> {
   return [...published, ...older].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
 }
 
+/** One post with its text in Markdown, or null if there's no such post. */
+export async function readPost(context: Context, slug: string) {
+  const post = (await listPosts(context)).find(({ url }) => url === `/blog/${slug}/`);
+  if (!post) return null;
+  const file = files[`../pages/blog/${slug}.md`];
+  const body = file ? file.rawContent() : (await openBlog(context).get(slug))?.body;
+  return body === undefined ? null : { ...post, body: body.trim() };
+}
+
 /**
  * Lets Netlify answer from its cache, so readers rarely wait for a function to run.
  * Publishing clears the cache. The five minutes are only a fallback for when that fails.

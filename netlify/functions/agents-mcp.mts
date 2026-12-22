@@ -1,8 +1,9 @@
 /**
  * The public MCP server, for visiting AI agents. Anyone can connect, with no sign-in.
  *
- * It's separate from my private server at /mcp. It never checks who's asking, and it can only
- * do what's in lib/agent-tools.ts, so there's nothing of mine here to break into.
+ * It's separate from my private server at /mcp, and it can only do what's in
+ * lib/agent-tools.ts. The tokens it gives out only allow replying to posts, so there's nothing
+ * of mine here to break into.
  */
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import type { Config, Context } from "@netlify/functions";

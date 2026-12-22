@@ -10,7 +10,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import { seal, unseal } from "./auth.ts";
+import { bearer, seal, unseal } from "./auth.ts";
 import { openBlobs } from "./posts.ts";
 
 const CODE_SECONDS = 60;
@@ -118,8 +118,7 @@ export function openConnections(context: Context) {
 
     /** The connection a request belongs to, or null if it isn't allowed in. */
     async find(request: Request): Promise<Connection | null> {
-      const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
-      const access = unseal<{ id: string }>("access", token, context);
+      const access = unseal<{ id: string }>("access", bearer(request), context);
       return access && blobs.get(key(access.id), { type: "json" });
     },
 
