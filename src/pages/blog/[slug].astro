@@ -1,5 +1,6 @@
 ---
 // A post published from the studio.
+import Replies from "../../components/Replies.astro";
 import Article from "../../layouts/Article.astro";
 import NotFound from "../../layouts/NotFound.astro";
 import { cachePage } from "../../lib/posts";
@@ -28,6 +29,7 @@ else Astro.response.status = 404;
       Edit this post
     </a>
     <Fragment set:html={html} />
+    <Replies slot="after" />
   </Article>
 ) : (
   <NotFound />
