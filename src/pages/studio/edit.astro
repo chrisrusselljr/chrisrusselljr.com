@@ -487,7 +487,8 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     }
   }
   @media (width < 560px) {
-    .label,
+    /* The other pages have the light and dark switch too, and the status needs its room. */
+    :global(.bar #theme),
     .space {
       display: none;
     }
