@@ -19,6 +19,11 @@
 
 # What AI agents read. Other sites' pages may read these too, since they're public.
 [[headers]]
+  for = "/llms.txt"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+
+[[headers]]
   for = "/resume.json"
   [headers.values]
     Access-Control-Allow-Origin = "*"
