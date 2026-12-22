@@ -59,7 +59,7 @@ test("a guest signs in with Google, keeps what they wrote, and signs out", async
   await page.getByRole("button", { name: "Sign the guestbook" }).click();
   const note = page.getByRole("listitem").filter({ hasText: text });
   await expect(note).toContainText("Ada Lovelace");
-  await expect(note).toContainText("signed in with Google");
+  await expect(note).toContainText("via Google");
   await expect(note).not.toContainText(ada.email);
   expect(caughtEmails().at(-1)).toMatchObject({ reply_to: ada.email });
 
@@ -80,7 +80,7 @@ test("a reader replies with Google", async ({ page }, { project }) => {
   await page.getByLabel("Your reply").fill(text);
   await page.getByRole("button", { name: "Reply", exact: true }).click();
   const reply = page.getByRole("listitem").filter({ hasText: text });
-  await expect(reply).toContainText("Signed in with Google");
+  await expect(reply).toContainText("Via Google");
 });
 
 test("someone changes their mind at Google, and types a name instead", async ({ page }) => {

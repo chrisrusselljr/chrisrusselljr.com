@@ -161,4 +161,27 @@ export const forgetVisitor = () => cookie(VISITOR, "", 0);
 
 /** A Google account can have any name, so one with mine has to have my address too. */
 export const isPosingAsMe = ({ name, email }: Visitor) =>
-  /chris\W*russell/i.test(name) && email?.toLowerCase() !== EMAIL.toLowerCase();
+  looksLikeMyName(name) && email?.toLowerCase() !== EMAIL.toLowerCase();
+
+/** Letters from other alphabets, and digits, that pass for the ones in my name. */
+const LOOKALIKES: Record<string, string> = Object.fromEntries(
+  ["cсϲ", "hһнη", "rгʀ", "iіιıl1|ӏ!", "sѕꜱ5$", "tтτ", "oоοσ0", "pрρ", "eеєε3", "uυս"].flatMap(
+    ([letter, ...others]) => others.map((other) => [other, letter]),
+  ),
+);
+
+/**
+ * Whether a name could be read as mine, with accents, middle names and lookalike letters ignored.
+ * An "l" counts as an "i", because a capital "I" looks the same.
+ */
+function looksLikeMyName(name: string) {
+  const plain = [...name.normalize("NFKD").toLowerCase()]
+    .map((letter) => LOOKALIKES[letter] ?? letter)
+    .join("")
+    .replace(/[\p{M}\p{Cf}]/gu, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ");
+  return (
+    /\bchris(topher)?( .+)? russeii?\b|\brusseii?( .+)? chris(topher)?\b/.test(plain) ||
+    plain.replaceAll(" ", "").includes("chrisrusseii")
+  );
+}

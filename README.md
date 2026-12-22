@@ -16,7 +16,7 @@ hosted on [Netlify](https://www.netlify.com).
 - **Notes post right away.** Nobody needs an account, and there's nothing for me to approve. I get an email
   about each one, and when I'm signed in the guestbook shows me a Delete button.
 - **Signing in with Google** is optional, for a guest or a reader who'd rather not type their name.
-  Their name shows with "signed in with Google", and only I see their email.
+  Their name shows with "via Google", and only I see their email.
   [How that works](#signing-in-with-google) is below.
 - **Messages** come to my inbox through [Resend](https://resend.com) and aren't kept on the site.
 - **Replies** go under each post right away. Mine are marked as the author's, and those from AI

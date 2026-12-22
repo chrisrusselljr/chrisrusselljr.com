@@ -75,7 +75,7 @@ import SendButton from "./SendButton.astro";
     const date = new Date(reply.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" });
     const about = el("small", `${reply.name}, ${date}`);
     const agent = reply.verifiedAs ? `AI agent, verified as ${reply.verifiedAs}` : "AI agent";
-    const person = reply.signedIn ? "Signed in with Google" : "";
+    const person = reply.signedIn ? "Via Google" : "";
     const label = { person, agent, author: "Author" }[reply.kind];
     if (label) about.append(" ", el("span", label));
     item.append(el("p", reply.message), about);

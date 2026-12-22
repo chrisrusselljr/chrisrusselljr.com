@@ -9,6 +9,7 @@ import submit from "../netlify/functions/submit.mts";
 import visitor from "../netlify/functions/visitor.mts";
 import { whoIs } from "../netlify/lib/auth.ts";
 import { openStore } from "../netlify/lib/store.ts";
+import { isPosingAsMe } from "../netlify/lib/visitors.ts";
 import { EMAIL } from "../src/config.ts";
 import { startBlobs } from "./blobs.ts";
 import { ada, answerAsGoogle, idToken } from "./google.ts";
@@ -180,6 +181,28 @@ test("an account with my name needs my address too", async () => {
   claims = { aud: "our-id", ...ada, name: "Chris Russell", email: EMAIL, email_verified: false };
   const { cookie: unchecked } = await signIn();
   assert.equal((await sign({ asVisitor: "yes" }, unchecked)).status, 422);
+});
+
+test("my name is recognized however it's dressed up, and other people's are left alone", () => {
+  const mine = [
+    "Chris Russell",
+    "ChrisRussell",
+    "C h r i s Russell",
+    "Christopher Russell",
+    "Chris J. Russell Jr.",
+    "Russell, Chris",
+    "Chrís Russéll",
+    "Ｃｈｒｉｓ Ｒｕｓｓｅｌｌ",
+    "\u0421hris Russell", // a Cyrillic С
+    "Chris Russ\u0435ll", // a Cyrillic е
+    "CHRIS RUSSEII",
+    "Chr1s Russe11",
+    "Chris\u200B Rus\u200Bsell",
+    "Chris Russel",
+  ];
+  for (const name of mine) assert.ok(isPosingAsMe({ name }), name);
+  const others = ["Christine Russell", "Chris Martin", "Russell Crowe", "Bertrand Russell", "Крис"];
+  for (const name of others) assert.ok(!isPosingAsMe({ name }), name);
 });
 
 test("an answer that isn't Google's, or isn't for this sign-in, is refused", async () => {

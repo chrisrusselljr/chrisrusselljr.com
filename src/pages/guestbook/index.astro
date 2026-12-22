@@ -70,7 +70,7 @@ import SendButton from "../../components/SendButton.astro";
     const item = document.createElement("li");
     const date = new Date(note.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" });
     const agent = note.verifiedAs ? `, AI agent, verified as ${note.verifiedAs}` : "";
-    const google = note.signedIn ? ", signed in with Google" : "";
+    const google = note.signedIn ? ", via Google" : "";
     item.append(el("p", note.message), el("small", `${note.name}, ${date}${google}${agent}`));
     if (canModerate()) item.append(deleteButton(note, item));
     return item;
