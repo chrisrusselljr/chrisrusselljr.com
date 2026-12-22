@@ -84,6 +84,13 @@
   [role="status"]:empty {
     display: none;
   }
+  /* On a narrow screen there's only room for one of them at the bottom. */
+  @media (max-width: 1100px) {
+    aside:not([hidden]) ~ :global(#toast) {
+      top: 16px;
+      bottom: auto;
+    }
+  }
   @keyframes arrive {
     from {
       opacity: 0;

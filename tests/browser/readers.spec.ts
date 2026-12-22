@@ -29,7 +29,7 @@ test("someone who says no isn't asked again, and nothing but the answer is saved
   const look = (button: typeof yes) =>
     button.evaluate((element) => {
       const { color, backgroundColor, borderColor } = getComputedStyle(element);
-      return [color, backgroundColor, borderColor, element.offsetWidth];
+      return [color, backgroundColor, borderColor, element.getBoundingClientRect().width];
     });
   await page.mouse.move(0, 0);
   expect(await look(yes)).toEqual(await look(no)); // neither answer is pushed
