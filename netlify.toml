@@ -63,15 +63,3 @@
   from = "/admin"
   to = "/studio/"
   status = 302
-
-# A limit for each visitor across everything on the site. A page is about ten requests, so
-# nobody reading gets near it. Netlify answers 429 after that, before any code runs.
-# It stays last because Netlify stops at the first redirect that matches.
-[[redirects]]
-  from = "/*"
-  to = "/:splat"
-  status = 200
-  [redirects.rate_limit]
-    window_limit = 300
-    window_size = 180
-    aggregate_by = ["ip", "domain"]
