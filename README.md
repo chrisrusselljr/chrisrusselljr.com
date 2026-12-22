@@ -25,14 +25,15 @@ flowchart LR
   checks -- no --> stop
 ```
 
-| Risk            | What stops it                                                                           |
-| --------------- | --------------------------------------------------------------------------------------- |
-| Spam            | A hidden field that only bots fill in, and no links or email addresses in notes         |
-| Profanity       | A word filter for notes that sees through swaps like `$` for `s` and spaced-out letters |
-| Flooding        | Five tries per visitor every three minutes, 50 notes and 30 messages a day in total     |
-| Code injection  | Notes are only ever shown as plain text                                                 |
-| Email abuse     | Email only ever goes to me, whatever a visitor sends                                    |
-| Stolen sign-ins | A signed cookie that scripts can't read, and deletes only work from this site's pages   |
+| Risk             | What stops it                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| Spam             | A hidden field that only bots fill in, and no links or email addresses in notes         |
+| Profanity        | A word filter for notes that sees through swaps like `$` for `s` and spaced-out letters |
+| Flooding         | Five tries per visitor every three minutes, 50 notes and 30 messages a day in total     |
+| Code injection   | Notes are only ever shown as plain text                                                 |
+| Email abuse      | Email only ever goes to me, whatever a visitor sends                                    |
+| Password guesses | Ten tries a minute for each visitor, and short passwords are refused                    |
+| Stolen sign-ins  | A signed cookie that scripts can't read, and deletes only work from this site's pages   |
 
 ## Where things are
 
@@ -65,7 +66,7 @@ To run the guestbook locally too, use `npx netlify dev`.
 
 | Variable         | What it does                                                                     |
 | ---------------- | -------------------------------------------------------------------------------- |
-| `GUESTBOOK_KEY`  | My password, at `/guestbook/manage/`. It needs at least 20 characters.           |
+| `GUESTBOOK_KEY`  | My password, at `/guestbook/manage/`. It needs at least 12 characters.           |
 | `RESEND_API_KEY` | Lets the site email me. Without it, notes still post but messages can't be sent. |
 
 Set them in Netlify under **Project configuration > Environment variables**. New values take effect on
