@@ -9,11 +9,9 @@ test.beforeEach(forgetLimits);
 
 /** Checks a page for people using a screen reader, in both looks, and for small phones. */
 async function check(page: Page) {
-  // Not the toast, which may be fading out.
+  // Not the toast, which may be fading out. Nor while a button's colors ease under the mouse.
   for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    // Colors that are still fading would be measured halfway.
-    await page.evaluate(() => Promise.all(document.getAnimations().map((each) => each.finished)));
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     const { violations } = await new AxeBuilder({ page }).exclude("#toast").analyze();
     expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
   }
