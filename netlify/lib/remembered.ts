@@ -208,8 +208,9 @@ export function openRemembered(site: Site) {
         const person = await get<Person>(key);
         if (person && person.agreedAt.slice(0, 10) < oldest) await this.forget(id);
       }
-      const people = new Set((await keysOf("people/")).map((key) => key.split("/")[1]));
+      // People are listed last, so that someone who says yes right now isn't taken for a leftover.
       const theirs = [...(await keysOf("visits/")), ...(await keysOf("linked/"))];
+      const people = new Set((await keysOf("people/")).map((key) => key.split("/")[1]));
       const orphans = theirs.filter((key) => !people.has(key.split("/")[1]));
       await Promise.all(orphans.map((key) => store.delete(key)));
     },
