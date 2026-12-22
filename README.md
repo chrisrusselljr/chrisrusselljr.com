@@ -53,3 +53,6 @@ To run the guestbook locally too, use `npx netlify dev`.
 | Variable        | What it does                                                                     |
 | --------------- | -------------------------------------------------------------------------------- |
 | `GUESTBOOK_KEY` | Password for `/guestbook/review/`. Until it is set, new notes can't be approved. |
+
+Set it in Netlify under **Project configuration > Environment variables**. A new value takes effect on
+the next deploy.
