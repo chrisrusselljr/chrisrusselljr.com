@@ -12,8 +12,11 @@ export const DOMAIN = HOST.replace(/^www\./, "");
 export const NAME = "Chris Russell Jr.";
 /** What the studio and AI tools call me. */
 export const OWNER = "Chris";
-/** My name as others may write it. Nobody else can reply under it. */
+/** My name as others may write it. */
 export const ALSO_KNOWN_AS = "Chris Russell";
+/** Nobody else can post under any of these first names with my last name. */
+export const FIRST_NAMES = ["Chris", "Christopher"];
+export const LAST_NAME = "Russell";
 export const JOB = {
   title: "Senior software engineer",
   company: "SpaceX",

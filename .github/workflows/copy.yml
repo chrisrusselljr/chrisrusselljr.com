@@ -29,8 +29,8 @@ jobs:
       - name: Set it up as someone else
         run: >
           npm run setup --
-          --name "Ada Lovelace" --first-name Ada --site www.example.com --email ada@example.com
-          --job "Software engineer" --company "Analytical Engines" --company-site example.org
+          --name "Grace Hopper" --first-name Grace --site www.example.com --email grace@example.com
+          --job "Software engineer" --company "Compilers" --company-site example.org
           --linkedin linkedin.com/in/example --github github.com/example
       - name: Nothing of mine is left
         run: "! grep -rnIiE 'chris|russell|spacex|procure|supply chain' src public netlify tests package.json"

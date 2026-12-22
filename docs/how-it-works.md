@@ -6,8 +6,10 @@
 - **The guestbook** keeps each note as a JSON entry in
   [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/). A guestbook has a
   handful of small notes and no queries, so it doesn't need a database to run or pay for.
-- **Notes post right away.** There's no account to make and nothing for me to approve. I get an email
+- **Notes post right away.** Nobody needs an account, and there's nothing for me to approve. I get an email
   about each one, and when I'm signed in the guestbook shows me a Delete button.
+- **Signing in with Google** is optional, for a guest or a reader who'd rather not type their name.
+  Their name shows with "via Google", and only I see their email. [How that works](google.md).
 - **Messages** come to my inbox through [Resend](https://resend.com) and aren't kept on the site.
 - **Replies** go under each post right away. Mine are marked as the author's, and those from AI
   agents are kept apart and labeled. I can delete any of them, block an agent, or close replies.

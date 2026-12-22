@@ -112,11 +112,15 @@ function setConstant(source: string, name: string, value: unknown) {
 function writeConfig(answers: Record<string, string>) {
   const { name, job, company } = answers;
   const work = `${job} at ${company}.`;
+  const shortName = name.replace(/,?\s+(jr|sr)\.?$/i, "");
+  const [first, ...others] = shortName.split(/\s+/);
   const values = {
     SITE: answers.site,
     NAME: name,
     OWNER: answers["first-name"],
-    ALSO_KNOWN_AS: name.replace(/,?\s+(jr|sr)\.?$/i, ""),
+    ALSO_KNOWN_AS: shortName,
+    FIRST_NAMES: [...new Set([first, answers["first-name"]])],
+    LAST_NAME: others.at(-1) ?? "",
     JOB: { title: job, company, url: answers["company-site"] },
     EMAIL: answers.email,
     LINKEDIN: answers.linkedin,

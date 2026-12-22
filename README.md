@@ -97,10 +97,12 @@ tests/                    server tests, browser tests in browser/, and page spee
 
 ## Settings
 
-| Variable         | What it does                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------ |
-| `GUESTBOOK_KEY`  | My password, until I turn it off. It also signs what apps use, so keep it set. At least 12 characters. |
-| `RESEND_API_KEY` | Lets the site email me. Without it, notes still post but messages can't be sent.                       |
+| Variable                | What it does                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GUESTBOOK_KEY`         | My password, until I turn it off. It also signs what apps use, so keep it set. At least 12 characters. |
+| `RESEND_API_KEY`        | Lets the site email me. Without it, notes still post but messages can't be sent.                       |
+| `GOOGLE_SIGN_IN_ID`     | The client's ID from Google. Without it and the secret, nobody is offered a Google sign-in.            |
+| `GOOGLE_SIGN_IN_SECRET` | That client's secret.                                                                                  |
 
 Set them in Netlify under **Project configuration > Environment variables**. New values take effect on
 the next deploy.

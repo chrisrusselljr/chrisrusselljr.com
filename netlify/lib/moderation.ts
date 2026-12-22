@@ -47,12 +47,7 @@ export function tidy(value: unknown) {
     .trim();
 }
 
-/** Whether text has someone's name in it, however it's spaced or punctuated. */
-export function usesName(text: string, name: string) {
-  const words = name.match(/[\p{L}\p{N}]+/gu) ?? [];
-  const pattern = words.join("[^\\p{L}\\p{N}]*");
-  // A short name can sit inside someone else's, like Ann Lee in Joann Leeds, so it has to stand alone.
-  const isShort = words.join("").length < 10;
-  const whole = `(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`;
-  return words.length > 0 && new RegExp(isShort ? whole : pattern, "iu").test(text);
+/** The same for something that belongs on one line, like a name. */
+export function tidyLine(value: unknown) {
+  return tidy(value).replace(/\s+/g, " ");
 }
