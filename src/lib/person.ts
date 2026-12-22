@@ -25,6 +25,11 @@ export const person = (site: URL) => ({
   image: resume.basics.image,
   jobTitle: resume.basics.label,
   worksFor: { "@type": "Organization", name: "SpaceX", url: "https://www.spacex.com/" },
+  alumniOf: resume.education.map(({ institution, url }) => ({
+    "@type": "CollegeOrUniversity",
+    name: institution,
+    url,
+  })),
   knowsAbout: ["Procurement", "Supply chain management", "AI agents", "Model Context Protocol"],
   sameAs: [LINKEDIN, GITHUB],
 });
