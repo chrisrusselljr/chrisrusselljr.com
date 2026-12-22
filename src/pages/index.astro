@@ -16,6 +16,10 @@ Astro.response.headers.set(
   '</llms.txt>; rel="alternate"; type="text/markdown"; title="For AI agents"',
 );
 
+// The first thing people read about me.
+const topLine =
+  "I put AI agents to work in the messy parts of a business, starting with how companies buy things.";
+
 // One step per role. The resume page has the details.
 const path = [
   {
@@ -90,14 +94,6 @@ const website = {
           SpaceX
         </a>
       </p>
-      <div class="actions">
-        <a class="button" href="/message/">
-          Send me a message
-        </a>
-        <a class="button plain" href="/resume/">
-          Resume
-        </a>
-      </div>
     </div>
     <img
       src="/images/chris-small.webp"
@@ -108,10 +104,19 @@ const website = {
     />
   </header>
 
+  <p class="top-line">{topLine}</p>
+  <div class="actions">
+    <a class="button" href="/message/">
+      Send me a message
+    </a>
+    <a class="button plain" href="/resume/">
+      Resume
+    </a>
+  </div>
+
   <p>
-    I build software for people who buy things for a living, and I used to be one of them. I trained
-    as a mechanical engineer, became a buyer, and kept automating my own reports until writing
-    software was the job.
+    I trained as a mechanical engineer, became a buyer, and kept automating my own reports until
+    writing software was the job.
   </p>
   <p>
     So I start with the person using it and what they’re trying to get done. Often the best thing I
@@ -154,7 +159,15 @@ const website = {
     grid-template-columns: 1fr 168px;
     gap: 40px;
     align-items: center;
-    margin-bottom: 36px;
+    margin-bottom: 28px;
+  }
+  .top-line {
+    color: var(--bright);
+    font-size: 27px;
+    font-weight: 500;
+    line-height: 1.32;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
   header p {
     margin-top: 8px;
@@ -168,7 +181,7 @@ const website = {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
-    margin-top: 24px;
+    margin: 24px 0 36px;
   }
   p + p {
     margin-top: 18px;
@@ -252,6 +265,10 @@ const website = {
     header {
       grid-template-columns: 1fr;
       gap: 20px;
+      margin-bottom: 20px;
+    }
+    .top-line {
+      font-size: 23px;
     }
     img {
       order: -1;
