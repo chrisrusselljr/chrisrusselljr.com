@@ -1,25 +1,38 @@
 /**
- * Who may write on the site: me, and any copy of Claude I've connected.
+ * Who's asking. People sign in with a passkey (lib/passkeys.ts) and get a session, which is a
+ * random secret in a cookie. Only its hash is stored, so a copy of the store can't sign anyone in.
  *
- * GUESTBOOK_KEY, named for the guestbook because that came first, is both my password
- * and the secret that signs every token. So nothing here needs a user table, and
- * changing it signs everyone out at once. A key short enough to guess is refused, and
- * sign-in limits how often anyone can try.
+ * GUESTBOOK_KEY, named for the guestbook because that came first, does two things. It's my password,
+ * until I turn that off, and it signs the short-lived tokens that apps use. Changing it lets me back
+ * in if I lose every passkey, and disconnects every app.
  */
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Context } from "@netlify/functions";
+import { openAccounts, type Person, type Way } from "./accounts.ts";
 
 const MIN_KEY_LENGTH = 12;
 const COOKIE = "__Host-studio";
 const SESSION_DAYS = 14;
+/** How long after signing in someone can change who or what gets in. */
+const FRESH_MINUTES = 10;
 
 /** What a token is for. A token of one kind is never accepted as another. */
-type Kind = "session" | "code" | "access" | "refresh";
-type Site = Pick<Context, "deploy">;
+type Kind = "ceremony" | "code" | "access" | "refresh";
+export type Site = Pick<Context, "deploy">;
+
+/** Someone who's signed in. */
+export interface Me {
+  person: Person;
+  /** Whether they signed in, or confirmed it was them, in the last few minutes. */
+  isFresh: boolean;
+  by: Way;
+}
 
 export const isLive = (site: Site) => site.deploy?.context === "production";
+export const hashOf = (secret: string) => createHash("sha256").update(secret).digest("hex");
+export const newSecret = () => randomBytes(32).toString("base64url");
 
-/** The key, or null if it's missing or too weak. With no key, nobody can sign in. */
+/** The key, or null if it's missing or too weak. */
 export function ownerKey() {
   const key = process.env.GUESTBOOK_KEY ?? "";
   return key.length >= MIN_KEY_LENGTH ? key : null;
@@ -48,17 +61,55 @@ export function unseal<T>(kind: Kind, token: unknown, site: Site): T | null {
   return expires > Date.now() ? data : null;
 }
 
-export function sessionCookie(site: Site) {
+/** Starts a session, and returns the cookie for it. */
+export async function startSession(person: Person, site: Site, by: Way = "passkey") {
   const seconds = SESSION_DAYS * 24 * 60 * 60;
-  return cookie(seal("session", {}, seconds, site), seconds);
+  const expires = Date.now() + seconds * 1000;
+  const secret = newSecret();
+  await openAccounts(site).addSession(person.id, expires, hashOf(secret), by);
+  return cookie(COOKIE, `${person.id}.${expires}.${secret}`, seconds);
 }
 
-export const endedCookie = () => cookie("", 0);
+/** Ends the session a request came with, on the server too, and returns a cookie that clears it. */
+export async function endSession(request: Request, site: Site) {
+  const session = readSession(request);
+  if (session) await openAccounts(site).endSession(session.id, session.expires, session.hash);
+  return cookie(COOKIE, "", 0);
+}
 
-export function isSignedIn(request: Request, site: Site) {
+/** Ends all of someone's sessions but the one this request came with. */
+export async function endOtherSessions(request: Request, site: Site) {
+  const session = readSession(request);
+  if (session) await openAccounts(site).endSessions(session.id, session.hash);
+}
+
+/** Who sent a request, or null if they aren't signed in. Their role is read fresh each time. */
+export async function whoIs(request: Request, site: Site): Promise<Me | null> {
+  const session = readSession(request);
+  if (!session || session.expires < Date.now()) return null;
+  const accounts = openAccounts(site);
+  const [found, person] = await Promise.all([
+    accounts.findSession(session.id, session.expires, session.hash),
+    accounts.get(session.id),
+  ]);
+  if (!found || !person) return null;
+  const isFresh = Date.now() - Date.parse(found.createdAt) < FRESH_MINUTES * 60_000;
+  return { person, isFresh, by: found.by };
+}
+
+function readSession(request: Request) {
+  const parts = readCookie(request, COOKIE)?.match(/^([\w-]{1,36})\.(\d{13})\.([\w-]{43})$/);
+  return parts ? { id: parts[1], expires: Number(parts[2]), hash: hashOf(parts[3]) } : null;
+}
+
+export function readCookie(request: Request, name: string) {
   const cookies = request.headers.get("cookie")?.split(/;\s*/) ?? [];
-  const token = cookies.find((pair) => pair.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
-  return unseal("session", token, site) !== null;
+  return cookies.find((pair) => pair.startsWith(`${name}=`))?.slice(name.length + 1);
+}
+
+/** Lax, because with Strict a preview link opened from Claude would ask for another sign-in. */
+export function cookie(name: string, value: string, seconds: number) {
+  return `${name}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
 }
 
 /** The token sent with a request, if there is one. */
@@ -67,15 +118,10 @@ export const bearer = (request: Request) =>
 
 /**
  * Whether a request came from this site's own pages. Browsers always send Origin
- * with a write, so this stops another site from using my cookie.
+ * with a write, so this stops another site from using someone's cookie.
  */
 export function isSameOrigin(request: Request) {
   return request.headers.get("origin") === new URL(request.url).origin;
-}
-
-/** Lax, because with Strict a preview link opened from Claude would ask me to sign in again. */
-function cookie(value: string, seconds: number) {
-  return `${COOKIE}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
 }
 
 /** Previews sign differently, so a token from one never works on the live site. */
@@ -85,7 +131,7 @@ function sign(kind: Kind, body: string, site: Site) {
 }
 
 /** Hashing first gives timingSafeEqual the equal lengths it needs. */
-function sameText(a: string, b: string) {
+export function sameText(a: string, b: string) {
   const hash = (text: string) => createHash("sha256").update(text).digest();
   return timingSafeEqual(hash(a), hash(b));
 }

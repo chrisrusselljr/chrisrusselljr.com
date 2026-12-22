@@ -1,4 +1,6 @@
 export const NAME = "Chris Russell Jr.";
+/** What the studio calls me. */
+export const OWNER = "Chris";
 export const TAGLINE = "Software engineer in procurement and AI";
 export const DESCRIPTION =
   "Senior software engineer at SpaceX. I build the software that purchasing teams use.";

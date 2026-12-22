@@ -1,0 +1,112 @@
+/** Letting someone else in: I send a link, they make their own passkey, and I can take it back. */
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { forgetLimits, PASSWORD, signIn } from "../fixtures.ts";
+
+test.skip(({ browserName }) => browserName === "webkit", "Safari can't sign in to a local copy");
+
+test.beforeEach(forgetLimits);
+
+/** Checks a page for people using a screen reader, in both looks, and for small phones. */
+async function check(page: Page) {
+  // Not the toast, which may be fading out.
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const { violations } = await new AxeBuilder({ page }).exclude("#toast").analyze();
+    expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
+  }
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await page.setViewportSize(size);
+}
+
+test("I invite a writer, who joins and drafts, and then I remove them", async ({
+  page,
+  browser,
+  baseURL,
+}, { project }) => {
+  test.slow(); // the local server prepares each page the first time it's opened
+  const name = `Sam on ${project.name}`;
+  page.on("dialog", (dialog) => dialog.accept());
+
+  await signIn(page, "/studio/people/");
+  await page.getByLabel("Name").fill(name);
+  await page.getByRole("button", { name: "Make an invite link" }).click();
+  await expect(page.getByRole("link", { name: "Email it" })).toHaveAttribute("href", /^mailto:/);
+  const link = await page.getByLabel("Invite link").inputValue();
+
+  const theirs = await browser.newContext({ baseURL });
+  const sam = await theirs.newPage();
+  await theirs.credentials.install(); // their own device, with nothing on it yet
+  await sam.goto(link);
+  await expect(sam.getByRole("heading", { name: `Hi ${name}` })).toBeVisible({ timeout: 20_000 });
+  await expect(sam.getByText("a writer")).toBeVisible();
+  await check(sam);
+  await sam.getByRole("button", { name: "Make my passkey" }).click();
+  await expect(sam.getByRole("heading", { name: "Posts" })).toBeVisible();
+  await expect(sam.getByRole("link", { name: "People" })).toBeHidden();
+
+  await sam.getByRole("button", { name: "New post" }).click();
+  await sam.getByRole("textbox", { name: "Title" }).fill(`Written by ${name}`);
+  await expect(sam.getByRole("status").first()).toHaveText("Draft saved");
+  await sam.getByRole("button", { name: "Publish…" }).click();
+  const dialog = sam.getByRole("dialog", { name: "Publish" });
+  await expect(dialog.getByText("Only Chris or an admin can publish")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Publish" })).toBeDisabled();
+
+  await page.goto("/studio/");
+  const draft = page.getByRole("listitem").filter({ hasText: `Written by ${name}` });
+  await expect(draft).toContainText(`${name} edited`);
+
+  await page.goto("/studio/people/");
+  await expect(page.getByText(`${name} joined as a writer`)).toBeVisible();
+  await page.getByLabel(`What ${name} can do`).selectOption("Admin");
+  await expect(page.locator("#toast")).toContainText("is now an admin");
+  await check(page);
+  const row = page.locator("#everyone > li").filter({ hasText: name });
+  await row.getByRole("button", { name: "Remove" }).click();
+  await expect(row).toHaveCount(0);
+
+  await sam.goto("/studio/");
+  await sam.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(sam.getByText("That passkey doesn’t work here")).toBeVisible();
+  await theirs.close();
+
+  const visitor = await browser.newPage({ baseURL });
+  await visitor.goto(link);
+  await expect(visitor.getByText("expired or been used")).toBeVisible();
+  await visitor.context().close();
+});
+
+test("once I've used a passkey I can turn my password off", async ({ page }) => {
+  test.slow();
+  page.on("dialog", (dialog) => dialog.accept());
+  await signIn(page);
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signIn(page, "/studio/account/"); // now with the passkey
+  await expect(page.getByText("Add a second one, such as a YubiKey")).toBeVisible();
+  await check(page);
+
+  // The first try is told that my sign-in is too old, and the page then uses my passkey itself.
+  const confirm = { error: "Please use your passkey to confirm it's you.", confirm: true };
+  await page.route(
+    "**/api/studio/account/passkeys",
+    (route) => route.fulfill({ status: 403, json: confirm }),
+    { times: 1 },
+  );
+  const again = page.waitForRequest("**/api/studio/challenge");
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await again;
+  await expect(page.getByText("This device already has a passkey here.")).toBeVisible();
+
+  // An earlier browser's run may have turned it off already.
+  const turnOff = page.getByRole("button", { name: "Turn off the password" });
+  if (await turnOff.isVisible()) await turnOff.click();
+  await expect(turnOff).toBeHidden();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.getByText("Use a password").click();
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("The password is turned off")).toBeVisible();
+});

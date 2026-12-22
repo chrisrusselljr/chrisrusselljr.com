@@ -40,8 +40,11 @@ body.studio {
   color: var(--bright);
   text-decoration: none;
 }
-.space {
+.pages {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  gap: inherit;
 }
 .bar .small-only {
   display: none;
@@ -118,4 +121,81 @@ body.studio {
 }
 .studio dialog::backdrop {
   background: rgb(0 0 0 / 60%);
+}
+
+/* The account and people pages: lists of who and what can get in, and forms to add more. */
+.lists h2 {
+  margin-top: 40px;
+  color: var(--quiet);
+  font: 500 15px/1.6 var(--sans);
+  letter-spacing: 0;
+}
+.lists .hint {
+  margin-top: 10px;
+  color: var(--quiet);
+}
+.lists code,
+.lists .hint strong {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.lists ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.lists li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lists li > div {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lists li li {
+  border-bottom: 0;
+  padding: 8px 0 0;
+}
+.lists small {
+  display: block;
+  color: var(--quiet);
+  font-size: 15px;
+}
+.lists form,
+.lists .made,
+.lists .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  margin-top: 16px;
+}
+.lists .made {
+  align-items: center;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.lists .made p {
+  flex-basis: 100%;
+}
+.lists .made input {
+  flex: 1 1 240px;
+}
+.lists form fieldset {
+  flex-basis: 100%;
+}
+.lists form > label {
+  flex: 1 1 150px;
+}
+.lists label select {
+  display: block;
+  width: 100%;
+  min-height: 46px;
 }

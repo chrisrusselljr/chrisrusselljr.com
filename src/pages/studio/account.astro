@@ -1,0 +1,121 @@
+---
+// Someone's own passkeys, and the apps that can act for them.
+import Studio from "../../layouts/Studio.astro";
+---
+
+<Studio title="Account">
+  <h1>Account</h1>
+  <p id="status" role="status">
+    Loading…
+  </p>
+
+  <div id="account" class="lists" hidden>
+    <p class="hint">
+      Signed in as <strong id="name"></strong>, <span id="role"></span>.
+    </p>
+
+    <h2>Passkeys</h2>
+    <p id="advice" class="hint"></p>
+    <ul id="passkeys"></ul>
+    <div class="actions">
+      <button type="button" id="add-passkey">
+        Add a passkey
+      </button>
+      <button type="button" id="sign-out-others" class="plain">
+        Sign out everywhere else
+      </button>
+    </div>
+
+    <div id="password" hidden>
+      <h2>Password</h2>
+      <p class="hint">
+        The site’s password still works. Once you’ve signed in with a passkey, turn it off, so that
+        nobody can use it if it leaks.
+      </p>
+      <div class="actions" id="password-actions"></div>
+    </div>
+
+    <h2>Connected apps</h2>
+    <p class="hint">
+      To connect Claude or another app that supports MCP, give it this address:{" "}
+      <code id="address"></code>
+    </p>
+    <ul id="connections"></ul>
+  </div>
+</Studio>
+
+<script>
+  import { showToast } from "../../scripts/toast";
+  import { call, find, make, timeAgo } from "../../studio/api";
+  import { type Connection, connectionRow } from "../../studio/connections";
+  import { type Account, addPasskey, type Passkey, passkeysHere } from "../../studio/passkeys";
+  import { attempt, removeButton } from "../../studio/rows";
+
+  const ROLES = { owner: "the owner", admin: "an admin", writer: "a writer" };
+
+  /** What to do next, by how many passkeys there are. */
+  const ADVICE = [
+    "Add one to sign in with your fingerprint or face, your phone, or a security key.",
+    "Add a second one, such as a YubiKey or your phone, so that losing this one doesn’t lock you out.",
+  ];
+
+  function passkeyRow({ id, label, createdAt, usedAt }: Passkey, isOnly: boolean) {
+    const used = usedAt ? `, last used ${timeAgo(usedAt)}` : "";
+    const about = make("small", {}, `Added ${timeAgo(createdAt)}${used}`);
+    const row = make("li", {}, make("div", {}, label, about));
+    if (!isOnly) {
+      row.append(
+        removeButton("Remove", {
+          question: "Remove this passkey? It stops working, and other browsers are signed out.",
+          path: "account/passkeys",
+          body: { id },
+          then: load,
+        }),
+      );
+    }
+    return row;
+  }
+
+  async function load() {
+    const [account, { connections }] = await Promise.all([
+      call<Account>("GET", "account"),
+      call<{ connections: Connection[] }>("GET", "connections"),
+    ]);
+    const { me } = account;
+    find("#name").textContent = me.name;
+    find("#role").textContent = ROLES[me.role];
+    const here = passkeysHere(account);
+    find("#passkeys").replaceChildren(...here.map((key) => passkeyRow(key, here.length === 1)));
+    find("#advice").textContent = ADVICE[here.length] ?? "";
+    find("#password").hidden = !account.password;
+    find("#password-actions").hidden = here.length === 0;
+    find("#password-actions").replaceChildren(
+      removeButton("Turn off the password", {
+        question: "Turn it off? You’ll need a passkey from now on.",
+        path: "account/password",
+        then: load,
+      }),
+    );
+    find("#connections").replaceChildren(...connections.map(connectionRow));
+    find("#address").textContent = `${location.origin}/mcp`;
+    find("#status").textContent = "";
+    find("#account").hidden = false;
+  }
+
+  find("#add-passkey").addEventListener("click", () =>
+    attempt(async () => {
+      await addPasskey();
+      await load();
+      showToast("Passkey added");
+    }),
+  );
+
+  find("#sign-out-others").addEventListener("click", () =>
+    attempt(async () => {
+      await call("DELETE", "account/sessions");
+      showToast("Signed out everywhere else");
+    }),
+  );
+
+  attempt(load);
+</script>

@@ -27,6 +27,8 @@
     "@netlify/blobs": "^11.1.15",
     "@netlify/cache": "^4.2.5",
     "@resvg/resvg-js": "^2.6.2",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-image": "^3.35.3",
     "@tiptap/extension-placeholder": "^3.35.3",

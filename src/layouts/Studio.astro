@@ -1,5 +1,5 @@
 ---
-// The shell around my private pages. Visitors never see these, so they get their own
+// The shell around the private pages. Visitors never see these, so they get their own
 // top bar and more room than the public site.
 import ExternalLink from "@lucide/astro/icons/external-link";
 import LogOut from "@lucide/astro/icons/log-out";
@@ -22,6 +22,7 @@ const links = [
   { href: "/studio/", label: "Posts" },
   { href: "/studio/replies/", label: "Replies" },
   { href: "/studio/stats/", label: "Readers" },
+  { href: "/studio/account/", label: "Account" },
 ];
 ---
 
@@ -38,12 +39,21 @@ const links = [
   <body class:list={["studio", { fills }]}>
     <header class="bar">
       <slot name="bar">
-        {links.map(({ href, label }) => (
-          <a href={href} aria-current={Astro.url.pathname === href ? "page" : undefined}>
-            {label}
+        <nav class="pages" aria-label="Studio">
+          {links.map(({ href, label }) => (
+            <a href={href} aria-current={Astro.url.pathname === href ? "page" : undefined}>
+              {label}
+            </a>
+          ))}
+          <a
+            href="/studio/people/"
+            id="people-link"
+            aria-current={Astro.url.pathname === "/studio/people/" ? "page" : undefined}
+            hidden
+          >
+            People
           </a>
-        ))}
-        <span class="space"></span>
+        </nav>
         <a href="/" aria-label="View site">
           <span class="label">View site</span>
           <ExternalLink size={15} aria-hidden="true" />
@@ -63,18 +73,22 @@ const links = [
 </html>
 
 <script>
-  import { isOwner, setOwner } from "../lib/owner";
+  import { canSignIn, isOwner, setRole } from "../lib/owner";
   import { showToast } from "../scripts/toast";
   import { call } from "../studio/api";
 
   const button = document.querySelector<HTMLButtonElement>("#sign-out");
   if (button) {
-    button.hidden = !isOwner();
-    addEventListener("signed-in", () => (button.hidden = false));
+    const showLinks = () => {
+      button.hidden = !canSignIn();
+      document.querySelector<HTMLElement>("#people-link")!.hidden = !isOwner();
+    };
+    showLinks();
+    addEventListener("signed-in", showLinks);
     button.addEventListener("click", async () => {
       try {
         await call("DELETE", "session");
-        setOwner(false);
+        setRole(null);
         location.assign("/studio/");
       } catch (error) {
         showToast((error as Error).message); // so I don't walk away still signed in

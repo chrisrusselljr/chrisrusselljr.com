@@ -34,7 +34,7 @@ import SendButton from "./SendButton.astro";
 </section>
 
 <script>
-  import { isOwner } from "../lib/owner";
+  import { canModerate, isOwner } from "../lib/owner";
   import { onSubmit, sendForm } from "../scripts/send";
   import { showToast } from "../scripts/toast";
 
@@ -66,7 +66,7 @@ import SendButton from "./SendButton.astro";
     const label = { person: "", agent: "AI agent", author: "Author" }[reply.kind];
     if (label) about.append(" ", el("span", label));
     item.append(el("p", reply.message), about);
-    if (isOwner()) item.append(deleteButton(reply, item));
+    if (canModerate()) item.append(deleteButton(reply, item));
     return item;
   }
 

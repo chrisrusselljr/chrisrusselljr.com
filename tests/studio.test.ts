@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { afterEach, beforeEach, test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 import type { Context } from "@netlify/functions";
 import mcp from "../netlify/functions/mcp.mts";
 import media from "../netlify/functions/media.mts";
@@ -16,6 +16,7 @@ import { openBlog } from "../netlify/lib/posts.ts";
 import { session } from "../netlify/lib/session.ts";
 import { openStore } from "../netlify/lib/store.ts";
 import { startBlobs } from "./blobs.ts";
+import { signInAs } from "./passkey.ts";
 
 const ORIGIN = "https://site.test";
 const PASSWORD = "only-used-in-these-tests";
@@ -36,6 +37,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  mock.restoreAll();
   await stopBlobs();
 });
 
@@ -68,10 +70,7 @@ async function call(handler: Handler, method: string, path: string, options: Cal
   return { status: response.status, headers: response.headers, data };
 }
 
-async function signIn() {
-  const { headers } = await call(session, "POST", "/", { body: { password: PASSWORD } });
-  return headers.get("set-cookie")!.split(";")[0];
-}
+const signIn = () => signInAs("owner", contextFor());
 
 /** Saves a draft that's ready to publish. */
 async function draft(cookie: string, changes: object = READY) {
@@ -95,7 +94,7 @@ async function connect(cookie: string, canPublish = true) {
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     code_challenge_method: "S256",
     state: "abc",
-    canPublish,
+    can: canPublish ? ["draft", "publish", "moderate"] : ["draft"],
   };
   const { data } = await call(connections, "POST", "/", { cookie, body });
   const url = new URL(data.url);
@@ -125,14 +124,6 @@ async function useTool(token: string, name: string, args: object = {}) {
   return { failed: data.result.isError === true, text, data: text[0] === "{" && JSON.parse(text) };
 }
 
-test("only the right password signs in", async () => {
-  assert.equal((await call(session, "POST", "/", { body: { password: "nope" } })).status, 401);
-  assert.equal((await call(session, "POST", "/", { body: {} })).status, 401);
-  const { status, headers } = await call(session, "POST", "/", { body: { password: PASSWORD } });
-  assert.equal(status, 200);
-  assert.match(headers.get("set-cookie")!, /HttpOnly; Secure; SameSite=Lax/);
-});
-
 test("a missing or short password locks the studio", async () => {
   for (const key of ["", "short"]) {
     process.env.GUESTBOOK_KEY = key;
@@ -150,13 +141,11 @@ test("the studio needs a sign-in, and ignores other sites", async () => {
   }
 });
 
-test("a sign-in stops working when changed, reused on the live site, or after a new password", async () => {
+test("a sign-in stops working when changed or reused on the live site", async () => {
   const cookie = await signIn();
   assert.equal((await call(posts, "GET", "/", { cookie })).status, 200);
   assert.equal((await call(posts, "GET", "/", { cookie: `${cookie}x` })).status, 401);
   assert.equal((await call(posts, "GET", "/", { cookie, deploy: "production" })).status, 401);
-  process.env.GUESTBOOK_KEY = "a-completely-new-password";
-  assert.equal((await call(posts, "GET", "/", { cookie })).status, 401);
 });
 
 test("a draft stays private until it's published, and again once it's unpublished", async () => {
@@ -324,7 +313,7 @@ test("a code works once, and only for whoever asked for it", async () => {
   assert.equal((await trade()).status, 400);
 });
 
-test("only Claude's own addresses can connect", async () => {
+test("an app that doesn't say who it is can only be Claude", async () => {
   const cookie = await signIn();
   for (const address of [
     "https://evil.test/api/mcp/auth_callback",
@@ -340,10 +329,126 @@ test("only Claude's own addresses can connect", async () => {
       redirect_uri: address,
       code_challenge: "a".repeat(43),
       code_challenge_method: "S256",
-      canPublish: true,
+      can: ["draft", "publish", "moderate"],
     };
     assert.equal((await call(connections, "POST", "/", { cookie, body })).status, 400);
   }
+});
+
+const APP = "https://app.test/oauth/client.json";
+const APP_CALLBACK = "https://app.test/callback";
+
+/** Stands in for an app's website. Everything else is fetched as usual. */
+function hostApp(metadata: object | string, address = APP) {
+  const realFetch = globalThis.fetch;
+  mock.method(globalThis, "fetch", async (url: string | URL, options?: RequestInit) => {
+    if (String(url) !== address) return realFetch(url, options);
+    assert.equal(options?.redirect, "error");
+    return new Response(typeof metadata === "string" ? metadata : JSON.stringify(metadata));
+  });
+}
+const APP_FILE = { client_id: APP, client_name: "Claude", redirect_uris: [APP_CALLBACK] };
+
+const asking = (changes: object = {}) => ({
+  response_type: "code",
+  client_id: APP,
+  redirect_uri: APP_CALLBACK,
+  code_challenge: createHash("sha256").update("secret").digest("base64url"),
+  code_challenge_method: "S256",
+  can: ["draft"],
+  ...changes,
+});
+
+test("another app connects by saying who it is, and only it can use the code", async () => {
+  hostApp(APP_FILE);
+  const cookie = await signIn();
+  const query = `?${new URLSearchParams({ client_id: APP, redirect_uri: APP_CALLBACK })}`;
+  const params = { id: "app" };
+  const { data: app } = await call(connections, "GET", `/${query}`, { cookie, params });
+  // It can call itself Claude, so the site it came from is always shown too.
+  assert.deepEqual([app.app, app.isClaude, app.host], ["Claude (app.test)", false, "app.test"]);
+
+  const resource = `${ORIGIN}/mcp`;
+  const { data } = await call(connections, "POST", "/", { cookie, body: asking({ resource }) });
+  const back = new URL(data.url).searchParams;
+  assert.equal(back.get("iss"), ORIGIN);
+  const form = {
+    grant_type: "authorization_code",
+    code: back.get("code")!,
+    redirect_uri: APP_CALLBACK,
+    code_verifier: "secret",
+    client_id: APP,
+    resource,
+  };
+  assert.equal((await trade({ ...form, client_id: "https://evil.test/x.json" })).status, 400);
+  assert.equal((await trade({ ...form, resource: "https://evil.test/mcp" })).status, 400);
+  const { data: tokens } = await trade(form);
+  assert.equal(tokens.scope, "read draft");
+  const { data: made } = await useTool(tokens.access_token, "create_draft", { title: "Hi" });
+  assert.equal(made.editedBy, "Claude (app.test)");
+
+  const renew = { grant_type: "refresh_token", refresh_token: tokens.refresh_token };
+  assert.equal((await trade(renew)).status, 400);
+  assert.equal((await trade({ ...renew, client_id: APP })).status, 200);
+});
+
+test("an app can't send anyone somewhere it didn't list, or be somewhere private", async () => {
+  hostApp(APP_FILE);
+  const cookie = await signIn();
+  const refused = async (changes: object) =>
+    assert.equal(
+      (await call(connections, "POST", "/", { cookie, body: asking(changes) })).status,
+      400,
+      JSON.stringify(changes),
+    );
+  await refused({ redirect_uri: "https://app.test/other" });
+  await refused({ redirect_uri: "http://localhost:3000/callback" });
+  await refused({ resource: "https://evil.test/mcp" });
+  for (const client_id of [
+    "https://localhost/x.json",
+    "https://127.0.0.1/x.json",
+    "https://[::1]/x.json",
+    "https://169.254.169.254/latest",
+    "https://db.internal/x.json",
+    "https://app.test:8443/oauth/client.json",
+    "https://user@app.test/oauth/client.json",
+    "https://app.test/a/../oauth/client.json",
+    "http://app.test/oauth/client.json",
+  ]) {
+    await refused({ client_id });
+  }
+});
+
+test("an app's file has to be right, and can't point at a script", async () => {
+  const cookie = await signIn();
+  for (const [file, redirect_uri] of [
+    ["not json", APP_CALLBACK],
+    ["x".repeat(30_000), APP_CALLBACK],
+    [{ ...APP_FILE, client_id: "https://other.test/x.json" }, APP_CALLBACK],
+    [{ ...APP_FILE, redirect_uris: ["javascript:alert(1)"] }, "javascript:alert(1)"],
+    [{ ...APP_FILE, redirect_uris: ["http://app.test/callback"] }, "http://app.test/callback"],
+  ] as const) {
+    hostApp(file);
+    const { status } = await call(connections, "POST", "/", {
+      cookie,
+      body: asking({ redirect_uri }),
+    });
+    assert.equal(status, 400);
+    mock.restoreAll();
+  }
+});
+
+test("a program on this computer can listen on any port", async () => {
+  const id = "https://claude.ai/oauth/claude-code-client-metadata";
+  hostApp(
+    { client_id: id, client_name: "Claude Code", redirect_uris: ["http://localhost/callback"] },
+    id,
+  );
+  const cookie = await signIn();
+  const ask = (redirect_uri: string) =>
+    call(connections, "POST", "/", { cookie, body: asking({ client_id: id, redirect_uri }) });
+  assert.equal((await ask("http://localhost:3118/callback")).status, 200);
+  assert.equal((await ask("http://localhost:3118/elsewhere")).status, 400);
 });
 
 test("Claude's tokens renew, and stop working once disconnected", async () => {

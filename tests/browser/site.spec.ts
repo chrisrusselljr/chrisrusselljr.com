@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { EMAIL } from "../../src/config.ts";
-import { caughtEmails, PASSWORD } from "./fixtures.ts";
+import { caughtEmails, signIn } from "./fixtures.ts";
 
 const PAGES = [
   "/",
@@ -94,14 +94,9 @@ test("a visitor signs the guestbook, and I delete the note", async ({ page }, { 
   await expect(note.getByRole("button")).toHaveCount(0);
   expect(caughtEmails().at(-1)).toMatchObject({ to: EMAIL, text: `${text}\n\nAda` });
 
-  await page.goto("/guestbook/manage/");
-  await page.getByLabel("Password").fill("not my password");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByText("That password isn’t right.")).toBeVisible();
-
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL("/guestbook/");
+  await page.goto("/guestbook/manage/"); // the address it used to have
+  await expect(page).toHaveURL("/studio/?next=/guestbook/");
+  await signIn(page, "/guestbook/");
   await note.getByRole("button", { name: "Delete" }).click();
   await expect(toast(page)).toContainText("Note deleted");
   await page.reload();
@@ -145,7 +140,7 @@ test("the footer has my way in, and the guide for AI agents", async ({ page, req
   expect(await (await request.get(guide!)).text()).toContain("/agents/mcp");
 
   await footer.getByRole("link", { name: "Sign in" }).click();
-  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
 
   for (const guess of ["/login", "/admin"]) {
     await page.goto(guess);

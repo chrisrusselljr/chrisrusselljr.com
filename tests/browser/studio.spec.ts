@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { PASSWORD, signIn } from "./fixtures.ts";
+import { signIn } from "./fixtures.ts";
 
 test("I write a draft, watch the preview, and publish it", async ({ page, browser }, testInfo) => {
   test.slow(); // the local server prepares each page the first time it's opened
@@ -8,12 +8,7 @@ test("I write a draft, watch the preview, and publish it", async ({ page, browse
   const title = `A post from ${name}`;
   const address = `/blog/a-post-from-${name}/`;
 
-  await page.goto("/studio/");
-  await page.getByLabel("Password").fill("not my password");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByText("That password isn’t right.")).toBeVisible();
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await signIn(page);
   await page.getByRole("button", { name: "New post" }).click();
 
   await page.getByRole("textbox", { name: "Title" }).fill(title);
