@@ -35,6 +35,8 @@ test("the menu can be skipped, and a note signed, with only a keyboard", async (
   await expect(page.getByLabel("Your name")).toBeFocused();
   await page.keyboard.type("Ada");
   await tab(page, browserName);
+  await expect(page.getByLabel("Your email (optional)")).toBeFocused();
+  await tab(page, browserName);
   await page.keyboard.type(text);
   await tab(page, browserName);
   await page.keyboard.press("Enter");
