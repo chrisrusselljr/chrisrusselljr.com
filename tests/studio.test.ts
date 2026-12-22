@@ -15,9 +15,9 @@ import media from "../netlify/functions/media.mts";
 import oauth from "../netlify/functions/oauth.mts";
 import connections from "../netlify/functions/studio-connections.mts";
 import posts from "../netlify/functions/studio-posts.mts";
-import session from "../netlify/functions/studio-session.mts";
 import { renderMarkdown } from "../netlify/lib/markdown.ts";
 import { openBlog } from "../netlify/lib/posts.ts";
+import { session } from "../netlify/lib/session.ts";
 import { openStore } from "../netlify/lib/store.ts";
 
 const ORIGIN = "https://site.test";

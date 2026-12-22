@@ -1,6 +1,7 @@
 /** Every public post: the older ones kept as files, and the ones published from the studio. */
 import type { Context } from "@netlify/functions";
 import type { MarkdownInstance } from "astro";
+import { cacheAs } from "../../netlify/lib/cache.ts";
 import { CACHE_TAG, openBlog } from "../../netlify/lib/posts.ts";
 
 export interface PostSummary {
@@ -56,12 +57,5 @@ export async function readPost(context: Context, slug: string) {
   return body === undefined ? null : { ...post, body: body.trim() };
 }
 
-/**
- * Lets Netlify answer from its cache, so readers rarely wait for a function to run.
- * Publishing clears the cache. The five minutes are only a fallback for when that fails.
- */
-export function cachePage(headers: Headers) {
-  headers.set("Cache-Control", "public, max-age=0, must-revalidate");
-  headers.set("Netlify-CDN-Cache-Control", "public, max-age=300, stale-while-revalidate=86400");
-  headers.set("Netlify-Cache-Tag", CACHE_TAG);
-}
+/** Readers rarely wait for a function to run, and publishing clears the cache. */
+export const cachePage = (headers: Headers) => cacheAs(CACHE_TAG, headers);

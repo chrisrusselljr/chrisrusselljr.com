@@ -5,6 +5,7 @@
 [build.environment]
   NODE_VERSION = "24"
 
+# Pages made on request get these from src/middleware.ts instead.
 [[headers]]
   for = "/*"
   [headers.values]

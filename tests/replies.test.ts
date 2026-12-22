@@ -138,7 +138,7 @@ test("links, swearing, my name and overlong text are turned away", async () => {
   assert.equal((await person("fuck this")).status, 422);
   assert.equal((await person("Hello", { name: "Chris Russell Jr." })).status, 422);
   assert.equal((await person("a".repeat(1501))).status, 400);
-  assert.equal((await person("a".repeat(30_000))).status, 413);
+  assert.equal((await person("a".repeat(30_000))).status, 400);
   assert.equal((await person("")).status, 400);
   assert.equal((await register("Chris-Russell")).status, 422);
   assert.equal((await register("!!!")).status, 400);
@@ -320,7 +320,7 @@ test("only I can look after replies", async () => {
 
 test("replies are cached, and extra words in the address can't get past that", async () => {
   const { headers } = await read();
-  assert.match(headers.get("Netlify-CDN-Cache-Control") ?? "", /max-age=60/);
+  assert.match(headers.get("Netlify-CDN-Cache-Control") ?? "", /max-age=300/);
   assert.equal(headers.get("Netlify-Vary"), "query=post");
 });
 
@@ -339,4 +339,11 @@ test("no network address is kept, and each day's limits are deleted afterwards",
     (await keys()).filter((key) => key.startsWith("daily/")),
     [],
   );
+});
+
+test("one person can't use up the day's replies for everyone", async () => {
+  for (let i = 0; i < 10; i++) assert.equal((await person(unique(i))).status, 201);
+  assert.equal((await person("One more")).status, 429);
+  const other = { post: POST, name: "Grace", message: "Hello" };
+  assert.equal((await send("/api/reply", other, "2.2.2.2")).status, 201);
 });
