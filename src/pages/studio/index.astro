@@ -123,7 +123,7 @@ import Studio from "../../layouts/Studio.astro";
     if (next) return location.replace(next);
 
     find("#no-passkey").hidden = passkeysHere(account).length > 0;
-    find("#no-apps").hidden = connections.length > 0;
+    find("#no-apps").hidden = connections.some(({ expires }) => !expires);
     showPosts(posts);
     status.textContent = "";
     find("#sign-in").hidden = true;
