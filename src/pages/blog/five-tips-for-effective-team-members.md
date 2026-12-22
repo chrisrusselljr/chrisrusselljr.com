@@ -1,7 +1,7 @@
 ---
 layout: "../../layouts/Post.astro"
 title: "Five Tips for Effective Team Members"
-description: "Don't block others, speak up, skip the drama, choose your battles, and commit. Five habits that make you a better teammate."
+description: "Speak up, skip the drama, choose your battles, and commit. What makes someone good to work with."
 pubDate: "June 24, 2021"
 updatedDate: "December 22, 2026"
 ---

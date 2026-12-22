@@ -1,7 +1,7 @@
 ---
 layout: "../../layouts/Post.astro"
 title: "Don't Ask for Feedback"
-description: "You're already awesome. Skip the general request for feedback, ask specific questions, and let people be honest about your work."
+description: "Good managers will tell you what to work on. For everything else, ask specific questions and let people be honest about your work."
 pubDate: "May 23, 2021"
 updatedDate: "December 22, 2026"
 ---
