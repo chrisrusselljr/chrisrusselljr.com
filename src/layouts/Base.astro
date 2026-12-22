@@ -9,7 +9,7 @@ import RememberMe from "../components/RememberMe.astro";
 import Theme from "../components/Theme.astro";
 import ThemeSwitch from "../components/ThemeSwitch.astro";
 import Toast from "../components/Toast.astro";
-import { NAME, TAGLINE, DESCRIPTION, LINKEDIN, GITHUB } from "../config";
+import { NAME, TAGLINE, DESCRIPTION, LINKEDIN, X, GITHUB } from "../config";
 
 interface Props {
   title?: string;
@@ -78,16 +78,22 @@ const isHome = Astro.url.pathname === "/";
         >
           Guestbook
         </a>
-        <a href={LINKEDIN} rel="me" target="_blank">
-          LinkedIn
-        </a>
-        <a href={GITHUB} rel="me" target="_blank">
-          GitHub
-        </a>
-        <CopyEmail />
-        <a href="/studio/" data-owner hidden>
-          Studio
-        </a>
+        {/* On phones the footer has these, so that the menu stays on one line. */}
+        <span class="roomy-only">
+          <a href={LINKEDIN} rel="me" target="_blank">
+            LinkedIn
+          </a>
+          <a href={X} rel="me" target="_blank">
+            X
+          </a>
+          <a href={GITHUB} rel="me" target="_blank">
+            GitHub
+          </a>
+          <CopyEmail />
+          <a href="/studio/" data-owner hidden>
+            Studio
+          </a>
+        </span>
       </div>
       <ThemeSwitch />
     </nav>
@@ -95,8 +101,28 @@ const isHome = Astro.url.pathname === "/";
       <slot />
     </main>
     <footer>
-      &copy; {new Date().getFullYear()} {NAME} &middot; <a href="/privacy/">Privacy</a> &middot;{" "}
-      <a href="/agents/">For AI agents</a> &middot; <a href="/studio/">Sign in</a>
+      <div class="phone-only">
+        <a href={LINKEDIN} rel="me" target="_blank">
+          LinkedIn
+        </a>
+        <a href={X} rel="me" target="_blank">
+          X
+        </a>
+        <a href={GITHUB} rel="me" target="_blank">
+          GitHub
+        </a>
+        <CopyEmail />
+      </div>
+      <div>
+        <span>
+          &copy; {new Date().getFullYear()} <span class="roomy-only">{NAME}</span>
+        </span>
+        <a href="/privacy/">Privacy</a>
+        <a href="/agents/">For AI agents</a>
+        <a href="/studio/" id="sign-in">
+          Sign in
+        </a>
+      </div>
     </footer>
     {!noindex && <RememberMe />}
     <Toast />
@@ -119,6 +145,7 @@ const isHome = Astro.url.pathname === "/";
         for (const link of document.querySelectorAll<HTMLElement>("[data-owner]")) {
           link.hidden = false;
         }
+        document.querySelector("#sign-in")!.textContent = "Studio";
       }
     </script>
     {!noindex && <script>
