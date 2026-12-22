@@ -10,6 +10,9 @@ type Input = Record<string, unknown>;
 const NOTE = { name: 60, message: 500, perDay: { each: 5, all: 50 } };
 const MESSAGE = { name: 60, email: 200, message: 3000, perDay: { each: 5, all: 30 } };
 
+/** Well under the daily limit for all messages, so agents can't use up the form for people. */
+const AGENT_MESSAGES_PER_DAY = 10;
+
 /**
  * How many are allowed in a day. `all` covers everyone together, in case a flood comes from many
  * addresses. `each` is for one address, so that nobody can use it all up for everyone else.
@@ -106,6 +109,20 @@ export async function sendMessage(input: Input, context: Context, via?: string) 
     throw new Rejected(502, "Your message didn't send. Please email me instead.");
   }
   return { ok: true };
+}
+
+/** Emails me a message from an AI agent, labeled as one, within the agents' own daily limit. */
+export async function sendAgentMessage(input: Input, context: Context) {
+  const slot = await openStore(context).takeSlot("messages-from-agents", AGENT_MESSAGES_PER_DAY);
+  if (!slot) {
+    throw new Rejected(503, "Agents have sent a lot of messages today. Please email me instead.");
+  }
+  try {
+    return await sendMessage(input, context, "an AI agent");
+  } catch (error) {
+    await slot.giveBack(); // Nothing was sent, so it doesn't count.
+    throw error;
+  }
 }
 
 /**

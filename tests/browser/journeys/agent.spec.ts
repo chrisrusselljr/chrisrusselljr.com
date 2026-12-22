@@ -60,7 +60,10 @@ test("an agent follows the guide: reads, gets a token, replies and sends a messa
   const message = { name: "Acme", email: "hello@example.com", message: "A project you may like." };
   const sent = await request.post(addressFor("Send Chris a message"), { data: message });
   expect(sent.ok()).toBe(true);
-  expect(caughtEmails().at(-1)).toMatchObject({ reply_to: message.email });
+  expect(caughtEmails().at(-1)).toMatchObject({
+    reply_to: message.email,
+    text: expect.stringContaining("Sent by an AI agent."),
+  });
 
   // And people can tell who wrote the reply.
   await page.goto(`/blog/${post}/`);

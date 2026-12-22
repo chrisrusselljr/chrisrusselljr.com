@@ -19,6 +19,7 @@ test("forms, sign-in and agents share a stricter limit", () => {
     "/api/guestbook/sign",
     "/api/message",
     "/api/reply",
+    "/api/agents/message",
     "/api/agents/token",
     "/api/agents/reply",
     "/api/studio/session",

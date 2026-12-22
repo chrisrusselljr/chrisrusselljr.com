@@ -38,7 +38,7 @@ flowchart LR
 | Flooding                   | 300 requests per visitor every three minutes across the whole site, and ten tries at sending anything    |
 | One person using it all up | Daily limits for each visitor as well as for everyone: 5 of the day's 50 notes, and 5 of its 30 messages |
 | A crowd                    | Netlify answers from its cache, so a busy page rarely runs any code                                      |
-| Agent flooding             | At most 10 of the day's messages can come from agents, so people can always reach me                     |
+| Agent flooding             | At most 10 of the day's messages can come through the agents' own tool and address                       |
 | Code injection             | Notes are only ever shown as plain text                                                                  |
 | Fake replies               | An agent needs its own token, which I can block, and can't use my name or another's                      |
 | Token collecting           | Limits for each network address and for all agents together, however many tokens it has                  |
@@ -82,6 +82,9 @@ flowchart LR
   written by strangers, so a reply can't pass for my words or give another agent orders.
 - **It's separate from my own Claude**, which connects at `/mcp` with a different kind of token.
 
+An agent that sends a message through the form's address instead counts as a person, so it's held to a
+person's limits and isn't labeled.
+
 **What this can't stop** is a large attack from thousands of addresses at once. Netlify blocks many of
 those itself. If one gets through and uses up the free plan's monthly allowance, the site goes offline
 until the allowance renews or the plan is upgraded. It can't run up a bill.
@@ -108,8 +111,8 @@ flowchart LR
 - **Drafts** are kept in Netlify Blobs, not in this repository. Public pages can only read the
   published copies, so an unfinished post or its pictures can't leak.
 - **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can write
-  drafts, read the guestbook and visitor numbers and, if I allow it when connecting, publish posts and delete notes. It
-  can't delete drafts.
+  drafts and read the guestbook, replies and visitor numbers. If I allow it when connecting, it can
+  also publish and unpublish posts, and delete notes and replies. It can't delete drafts.
 - **Working together:** Claude's changes appear while the post is open, with a note about what to look
   at. Earlier versions are kept, so either of us can change anything without losing the other's work.
 - **Why not a ready-made CMS?** The ones that save to Git would put drafts in this public repository.

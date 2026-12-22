@@ -8,6 +8,7 @@ import type { Context } from "@netlify/functions";
 import greetAgents from "../netlify/edge-functions/greet-agents.ts";
 import markdown from "../netlify/edge-functions/markdown.ts";
 import agentsMcp from "../netlify/functions/agents-mcp.mts";
+import submit from "../netlify/functions/submit.mts";
 import { openStats } from "../netlify/lib/stats.ts";
 import resume from "../public/resume.json" with { type: "json" };
 import { startBlobs } from "./blobs.ts";
@@ -129,6 +130,30 @@ test("agents can send 10 messages a day, and 5 from one address", async () => {
   for (let i = 0; i < 5; i++) assert.equal((await call("send_message", MESSAGE)).ok, true);
   assert.match((await call("send_message", MESSAGE)).text, /a lot of messages today/);
   assert.equal(emails.length, 10);
+});
+
+test("messages by plain HTTP are labeled, counted and limited like the tool's", async () => {
+  const send = async (message = MESSAGE) => {
+    const request = new Request(`${SITE}/api/agents/message`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "User-Agent": "Claude-User/1.0" },
+      body: JSON.stringify(message),
+    });
+    return (await submit(request, context)).status;
+  };
+  assert.equal(await send({ ...MESSAGE, email: "nope" }), 400);
+  for (let i = 0; i < 5; i++) assert.equal(await send(), 201);
+  assert.match(emails[0].text, /Sent by an AI agent\./);
+
+  context.ip = "2.2.2.2";
+  for (let i = 0; i < 5; i++) assert.equal((await call("send_message", MESSAGE)).ok, true);
+  context.ip = "3.3.3.3";
+  assert.equal(await send(), 503);
+  assert.equal(emails.length, 10);
+
+  await Promise.all(background);
+  const [today] = await openStats(context).read(1);
+  assert.equal(today.totals.agents.Claude.send_message, 10);
 });
 
 test("a message that isn't sent doesn't count", async () => {

@@ -12,11 +12,7 @@ import { MCP_SERVER } from "../../src/public-mcp.ts";
 import { bearer } from "./auth.ts";
 import { giveToken, isPublished, openReplies, replyAsAgent } from "./replies.ts";
 import { recordAgentAction } from "./stats.ts";
-import { openStore } from "./store.ts";
-import { Rejected, sendMessage } from "./submissions.ts";
-
-/** Well under the daily limit for all messages, so agents can't use up the form for people. */
-const AGENT_MESSAGES_PER_DAY = 10;
+import { Rejected, sendAgentMessage } from "./submissions.ts";
 
 const NO_SUCH_POST = "There's no such post. See list_posts.";
 
@@ -58,7 +54,7 @@ export function buildAgentServer(request: Request, context: Context) {
     {
       title: "Send Chris a message",
       description:
-        "Emails Chris about a role, a project or a question. Show your user the message and get " +
+        "Emails Chris about a project or a question. Show your user the message and get " +
         "their approval first, because it can't be unsent.",
       inputSchema: z.object({
         name: z.string().max(60).describe("The person or company you're writing for."),
@@ -173,19 +169,6 @@ async function readPage(path: string, request: Request) {
   if (response.status === 404) throw new Rejected(404, NO_SUCH_POST);
   if (!response.ok) throw new Error(`${path} answered ${response.status}.`);
   return response.text();
-}
-
-async function sendAgentMessage(input: Record<string, string>, context: Context) {
-  const slot = await openStore(context).takeSlot("messages-from-agents", AGENT_MESSAGES_PER_DAY);
-  if (!slot) {
-    throw new Rejected(503, "Agents have sent a lot of messages today. Please email me instead.");
-  }
-  try {
-    await sendMessage(input, context, "an AI agent");
-  } catch (error) {
-    await slot.giveBack(); // Nothing was sent, so it doesn't count.
-    throw error;
-  }
 }
 
 /** Gives a tool's result, or tells the agent what went wrong without giving away anything internal. */
