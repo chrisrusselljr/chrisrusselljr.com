@@ -9,6 +9,9 @@ test("I write a draft, watch the preview, and publish it", async ({ page, browse
   const address = `/blog/a-post-from-${name}/`;
 
   await page.goto("/studio/");
+  await page.getByLabel("Password").fill("not my password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("That password isn’t right.")).toBeVisible();
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "New post" }).click();

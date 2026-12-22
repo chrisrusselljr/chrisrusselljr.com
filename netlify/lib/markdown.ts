@@ -23,11 +23,21 @@ const processor = unified()
   .use(rehypeSanitize, { ...defaultSchema, clobberPrefix: "" })
   .use(rehypeSlug)
   .use(rehypeHighlight)
+  .use(scrollableCode)
   .use(figures)
   .use(rehypeStringify);
 
 export async function renderMarkdown(markdown: string) {
   return String(await processor.process(markdown));
+}
+
+/** Lets people scroll wide code with the keyboard. */
+function scrollableCode() {
+  return (tree: Root) => {
+    visit(tree, { tagName: "pre" }, (node: Element) => {
+      node.properties.tabIndex = 0;
+    });
+  };
 }
 
 /** Gives images their size, and turns one with a caption into a figure. */

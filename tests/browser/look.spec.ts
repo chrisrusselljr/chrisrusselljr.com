@@ -70,3 +70,13 @@ test("every page tells search engines and link previews what it is", async ({ pa
     expect((await page.request.get(href!)).ok(), href!).toBe(true);
   }
 });
+
+test("a post ends with who wrote it and what to read next", async ({ page }) => {
+  await page.goto(POST);
+  const next = page.getByRole("region", { name: "Read next" });
+  await expect(next.getByRole("link", { name: "Chris Russell Jr." })).toHaveAttribute("href", "/");
+  await expect(next.getByRole("listitem")).toHaveCount(2);
+  await next.getByRole("listitem").getByRole("link").first().click();
+  await expect(page).not.toHaveURL(POST);
+  await expect(page.getByRole("region", { name: "Read next" })).toBeVisible();
+});
