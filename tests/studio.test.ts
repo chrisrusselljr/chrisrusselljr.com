@@ -282,6 +282,7 @@ test("Claude can write, preview and publish once connected", async () => {
   const token = (await trade()).data.access_token;
 
   const { data: created } = await useTool(token, "create_draft", { title: "From Claude" });
+  assert.equal(created.slug, "from-claude");
   assert.match(created.previewUrl, /^https:\/\/site\.test\/studio\/preview\//);
   const { id, version } = created;
   assert.equal((await useTool(token, "publish_post", { id, version })).failed, true);
@@ -300,6 +301,9 @@ test("Claude can read the guestbook and delete a note", async () => {
   const [found] = JSON.parse((await useTool(token, "list_guestbook_notes")).text);
   assert.equal(found.message, "Hello!");
   await useTool(token, "delete_guestbook_note", { id: found.id });
+  // Asking twice has to say so, or Claude would tell me it deleted something it didn't.
+  assert.equal((await useTool(token, "delete_guestbook_note", { id: found.id })).failed, true);
+  assert.equal((await useTool(token, "delete_reply", { id: "no/such/reply" })).failed, true);
   assert.deepEqual(await openStore(contextFor()).list(10), []);
 });
 

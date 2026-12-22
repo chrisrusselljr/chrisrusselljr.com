@@ -55,9 +55,12 @@ export function openStore(context: Context) {
       return { id, ...note };
     },
 
+    /** Says whether there was a note to delete. */
     async remove(id: string) {
+      const exists = (await store.getMetadata(PREFIX + id)) !== null;
       await store.delete(PREFIX + id);
       await refreshCache(GUESTBOOK_TAG);
+      return exists;
     },
 
     ...openLimits(store),

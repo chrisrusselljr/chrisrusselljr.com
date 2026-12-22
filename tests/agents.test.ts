@@ -197,7 +197,12 @@ test("an agent that builds a search index gets the page, and Markdown names the 
 
 test("an agent reads a post, gets a token and replies", async () => {
   assert.equal((await call("read_post", { post: "empowerment" })).text, "# Empowerment");
-  assert.match((await call("read_post", { post: "nope" })).text, /no such post/);
+  for (const post of ["/blog/empowerment/", `${SITE}/blog/empowerment.md`, "empowerment#replies"]) {
+    assert.equal((await call("read_post", { post })).text, "# Empowerment", post);
+  }
+  for (const post of ["nope", "", "../resume.json?"]) {
+    assert.match((await call("read_post", { post })).text, /no such post/, post);
+  }
 
   const reply = { post: "empowerment", message: "What about teams?" };
   assert.match((await call("reply_to_post", reply)).text, /get_token/);

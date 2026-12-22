@@ -1,7 +1,7 @@
 /** Runs the edit page: loads a post, saves it as I type, and publishes it. */
 import type { Editor } from "@tiptap/core";
 import { showToast } from "../scripts/toast";
-import { countWords, readingTime } from "../lib/text";
+import { countWords, readingTime, slugify } from "../lib/text";
 import { askClaude, call, type Draft, find, make, type PostState, timeAgo } from "./api";
 import { createEditor } from "./editor";
 import { uploadImage } from "./images";
@@ -37,15 +37,6 @@ let busy = false;
 let slugFollowsTitle = false;
 /** Set while there's a newer version that I haven't dealt with. */
 let clash = false;
-
-const slugify = (text: string) =>
-  text
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f'’]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .slice(0, 80)
-    .replace(/^-|-$/g, "");
 
 const onScreen = (): Text => ({
   title: title.value.trim(),

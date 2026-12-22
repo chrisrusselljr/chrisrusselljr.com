@@ -135,9 +135,12 @@ export function openReplies(context: Pick<Context, "deploy">) {
       return { id, ...reply };
     },
 
+    /** Says whether there was a reply to delete. */
     async remove(id: string) {
+      const exists = (await store.getMetadata(`replies/${id}`)) !== null;
       await store.delete(`replies/${id}`);
       await refreshCache(REPLIES_TAG);
+      return exists;
     },
 
     async whoMayReply(): Promise<WhoMayReply> {
