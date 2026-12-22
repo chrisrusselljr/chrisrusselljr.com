@@ -14,6 +14,7 @@ import { FILE_POSTS } from "../src/file-posts.ts";
 import { openReplies, type StoredReply } from "../netlify/lib/replies.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
+import { usesName } from "../netlify/lib/moderation.ts";
 import { ALSO_KNOWN_AS, NAME } from "../src/config.ts";
 import { FIRST_POST, POST } from "./posts.ts";
 
@@ -338,4 +339,14 @@ test("one person can't use up the day's replies for everyone", async () => {
   assert.equal((await person("One more")).status, 429);
   const other = { post: POST, name: "Grace", message: "Hello" };
   assert.equal((await send("/api/reply", other, "2.2.2.2")).status, 201);
+});
+
+test("my name is caught however it's written, without catching other people's", () => {
+  for (const name of ["Grace Hopper", "grace_hopper", "GraceHopperJr", "The Real Grace-Hopper"]) {
+    assert.equal(usesName(name, "Grace Hopper"), true, name);
+  }
+  assert.equal(usesName("Grace Lee", "Grace Hopper"), false);
+  assert.equal(usesName("ann.lee", "Ann Lee"), true);
+  assert.equal(usesName("Joann Leeds", "Ann Lee"), false);
+  assert.equal(usesName("Fred Smith", "Ed"), false);
 });

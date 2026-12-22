@@ -41,9 +41,16 @@ it online.
 git clone https://github.com/chrisrusselljr/chrisrusselljr.com my-site
 cd my-site
 npm install
-npm run setup               # asks who you are, then fills it in
-rm -rf .git && git init     # starts a history of your own
-npm run dev                 # your site, on your computer
+npm run setup
+```
+
+Setup asks who you are and fills it in. Once you're happy with the result, start a history of your own
+and see your site:
+
+```sh
+rm -rf .git
+git init
+npm run dev
 ```
 
 Then write over the starters, and [put it online](docs/make-it-yours.md#put-it-online).

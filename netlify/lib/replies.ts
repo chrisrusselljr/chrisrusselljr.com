@@ -23,7 +23,7 @@ import { openAddresses } from "./addresses.ts";
 import { isLive } from "./auth.ts";
 import { refreshCache } from "./cache.ts";
 import { emailMe } from "./email.ts";
-import { findProblem, tidy } from "./moderation.ts";
+import { findProblem, tidy, usesName } from "./moderation.ts";
 import { openBlog } from "./posts.ts";
 import { openLimits } from "./slots.ts";
 import {
@@ -415,19 +415,13 @@ function checkMessage(value: unknown) {
   return message;
 }
 
-/** However it's spaced or punctuated, and whatever is around it. */
-const MY_NAME = new RegExp(
-  (ALSO_KNOWN_AS.match(/[\p{L}\p{N}]+/gu) ?? []).join("[^\\p{L}\\p{N}]*"),
-  "iu",
-);
-
 function checkName(value: unknown) {
   const name = tidyLine(value);
   if (!nameKey(name)) throw new Rejected(400, "Please add a name, using letters or numbers.");
   checkLength(name, MAX_NAME);
   const problem = findProblem(name);
   if (problem) throw new Rejected(422, problem);
-  if (MY_NAME.test(name)) throw new Rejected(422, "That's my name. Please use yours.");
+  if (usesName(name, ALSO_KNOWN_AS)) throw new Rejected(422, "That's my name. Please use yours.");
   return name;
 }
 

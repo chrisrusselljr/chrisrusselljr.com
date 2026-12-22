@@ -33,7 +33,7 @@ const QUESTIONS: Record<string, Question> = {
   "first-name": { ask: "What the site should call you", or: ({ name }) => name.split(" ")[0] },
   site: {
     ask: "Your site's address, such as www.example.com or my-site.netlify.app",
-    tidy: (text) => new URL(withHttps(text)).origin,
+    tidy: (text) => `https://${new URL(withHttps(text)).host}`,
     isRight: (text) => isAddress(withHttps(text)),
   },
   email: {
@@ -116,7 +116,7 @@ function writeConfig(answers: Record<string, string>) {
     SITE: answers.site,
     NAME: name,
     OWNER: answers["first-name"],
-    ALSO_KNOWN_AS: name,
+    ALSO_KNOWN_AS: name.replace(/,?\s+(jr|sr)\.?$/i, ""),
     JOB: { title: job, company, url: answers["company-site"] },
     EMAIL: answers.email,
     LINKEDIN: answers.linkedin,
@@ -126,7 +126,9 @@ function writeConfig(answers: Record<string, string>) {
     SUMMARY: `${work} Read about my work, see my resume, and get in touch.`,
     TOPICS: [job],
     BLOG_TITLE: "Notes on work and what I’m learning",
-    BLOG_DESCRIPTION: `Notes on work and what I’m learning, by ${name}.`,
+    BLOG_DESCRIPTION: `Notes on work and what I’m learning, by ${name.replace(/\.$/, "")}.`,
+    MESSAGE_DESCRIPTION:
+      "Send me a message about work, or anything else. It goes straight to my inbox.",
     RESUME_TITLE: "Resume",
     RESUME_DESCRIPTION: `${work} What I’ve worked on, role by role, and what I know.`,
   };

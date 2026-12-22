@@ -33,7 +33,7 @@ jobs:
           --job "Software engineer" --company "Analytical Engines" --company-site example.org
           --linkedin linkedin.com/in/example --github github.com/example
       - name: Nothing of mine is left
-        run: "! grep -rnIiE 'chris|russell|spacex' src public netlify tests package.json"
+        run: "! grep -rnIiE 'chris|russell|spacex|procure|supply chain' src public netlify tests package.json"
       - name: Formatting and types
         run: npm run check
       - name: Tests
@@ -41,7 +41,7 @@ jobs:
       - name: Build
         run: npm run build
       - name: Nothing of mine is in the built site
-        run: "! grep -rnIiE 'chris|russell|spacex' dist"
+        run: "! grep -rnIiE 'chris|russell|spacex|procure|supply chain' dist"
       - name: Install a browser
         run: npx playwright install --with-deps --only-shell chromium
       - name: Browser tests
