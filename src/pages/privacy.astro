@@ -116,9 +116,7 @@ import Base from "../layouts/Base.astro";
     return remembered ? "I remember you in this browser." : "You’re counted, but not remembered.";
   }
 
-  /** Goes by what's really kept. A browser can lose someone's answer and still have their cookie. */
-  async function show() {
-    remembered = await isRemembered();
+  function show() {
     find("copy").hidden = !remembered;
     remember.textContent = remembered ? "Forget me" : "Remember me";
     remember.hidden = !remembered && (browserSaysNo() || hasOptedOut());
@@ -138,18 +136,26 @@ import Base from "../layouts/Base.astro";
   remember.addEventListener("click", () =>
     attempt(async () => {
       await sendAnswer(remembered ? "no" : "yes");
-      await show();
+      remembered = !remembered;
+      show();
     }),
   );
   count.addEventListener("click", () =>
     attempt(async () => {
       // Someone who doesn't want to be counted doesn't want to be remembered either.
-      if (!hasOptedOut() && remembered) await sendAnswer("no");
+      if (!hasOptedOut() && remembered) {
+        await sendAnswer("no");
+        remembered = false;
+      }
       setOptedOut(!hasOptedOut());
-      await show();
+      show();
     }),
   );
-  attempt(show);
+  // Goes by what's really kept. A browser can lose someone's answer and still have their cookie.
+  attempt(async () => {
+    remembered = await isRemembered();
+    show();
+  });
 </script>
 
 <style>

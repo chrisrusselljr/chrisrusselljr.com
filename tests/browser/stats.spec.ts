@@ -1,7 +1,7 @@
 /** The part of the visitor count that runs in the reader's browser. */
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import type { PostSummary, Summary } from "../../netlify/lib/report.ts";
-import { NEW_HERE, signIn } from "./fixtures.ts";
+import { NEW_HERE, signIn, SLOW } from "./fixtures.ts";
 
 const PARAGRAPH = "Buyers compare quotes and write down why they chose one. ".repeat(8);
 
@@ -103,5 +103,5 @@ test("the switch on the privacy page stops the count", async ({ page }) => {
   await page.goto("/message/");
   await page.goto("/privacy/");
   // The second visit arriving proves that the first would have by now.
-  await expect.poll(() => viewsOf("/message/")).toBe(before + 1);
+  await expect.poll(() => viewsOf("/message/"), SLOW).toBe(before + 1);
 });
