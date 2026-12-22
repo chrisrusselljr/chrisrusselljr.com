@@ -1,0 +1,79 @@
+---
+// The email addresses people left with a note or a reply. Only I can see them.
+import Studio from "../../layouts/Studio.astro";
+---
+
+<Studio title="Contacts">
+  <h1>Contacts</h1>
+  <p id="status" class="status" role="status">
+    Loading…
+  </p>
+
+  <div id="contacts" hidden>
+    <p class="hint">
+      People who left an email address with a note or a reply. It’s optional, and only you can see
+      it.
+    </p>
+    <p id="nobody" class="hint">
+      Nobody has yet.
+    </p>
+    <ul class="rows"></ul>
+  </div>
+</Studio>
+
+<script>
+  import { call, find, make, timeAgo } from "../../studio/api";
+  import { attempt, removeButton } from "../../studio/rows";
+
+  interface Contact {
+    source: "guestbook" | "replies";
+    id: string;
+    email: string;
+    name?: string;
+    message?: string;
+    createdAt?: string;
+    post?: string;
+  }
+
+  function row({ source, id, email, name = "Someone", message = "", createdAt, post }: Contact) {
+    const where = post
+      ? make("a", { href: `/blog/${post}/#replies` }, "In a reply")
+      : make("a", { href: "/guestbook/" }, "In the guestbook");
+    return make(
+      "li",
+      {},
+      make(
+        "div",
+        {},
+        make("strong", {}, name),
+        " ",
+        make("a", { href: `mailto:${encodeURIComponent(email).replace("%40", "@")}` }, email),
+        make("p", {}, message),
+        make("small", {}, where, createdAt ? `, ${timeAgo(createdAt)}` : ""),
+      ),
+      removeButton("Forget", {
+        question: `Delete ${email} for good? What ${name} wrote stays up.`,
+        path: "contacts",
+        body: { source, id },
+        then: load,
+      }),
+    );
+  }
+
+  async function load() {
+    const { contacts } = await call<{ contacts: Contact[] }>("GET", "contacts");
+    find("#contacts ul").replaceChildren(...contacts.map(row));
+    find("#nobody").hidden = contacts.length > 0;
+    find("#status").textContent = "";
+    find("#contacts").hidden = false;
+  }
+
+  attempt(load);
+</script>
+
+<style>
+  .hint {
+    margin-top: 10px;
+    color: var(--quiet);
+  }
+</style>
