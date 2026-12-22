@@ -43,7 +43,7 @@ export function buildAgentServer(request: Request, context: Context) {
     {
       title: "Read Chris's resume",
       description:
-        "Chris's full work history, skills and links, in the JSON Resume format. People can read " +
+        "Chris's full work history, education, skills and links, in the JSON Resume format. People can read " +
         "it at /resume/.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

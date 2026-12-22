@@ -16,6 +16,12 @@ const jobs = resume.work
   })
   .join("\n");
 
+const education = resume.education
+  .map(({ institution, studyType, area, startDate, endDate }) => {
+    return `- ${startDate} to ${endDate}: ${area ? `${studyType}, ${area}` : studyType}, ${institution}`;
+  })
+  .join("\n");
+
 const skills = resume.skills
   .map(({ name, keywords }) => `- ${name}: ${keywords.join(", ")}`)
   .join("\n");
@@ -84,6 +90,10 @@ ${skills}
 ### Work history
 
 ${jobs}
+
+### Education
+
+${education}
 
 ## Posts
 
