@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import Purchase from "../components/Purchase.astro";
+import { EMAIL } from "../config";
 ---
 
 <Base>
@@ -20,23 +21,23 @@ import Purchase from "../components/Purchase.astro";
     </div>
   </header>
 
-  <p class="belief">I think AI agents should run most of a supply chain.</p>
+  <p class="belief">I think business software should be agent-first.</p>
   <p>
-    I don't say that from the outside. I've been the buyer, and now I build the software buyers use. I've worked at
-    SpaceX since 2020.
+    That means the agent does the work, and a person makes the calls that matter. Software companies, and software teams
+    inside bigger ones, should be racing to get there. The ones that do will have a real edge.
   </p>
   <p>
-    The everyday work goes first. Then the hard parts, like advanced sourcing, where I suspect an agent will end up better
-    than a person. Here's a small version of what I mean:
+    It won't stop at one company, either. A supplier's agent should be able to work directly with yours. Here's a small
+    version of what I mean:
   </p>
 
   <div class="demo"><Purchase /></div>
 
-  <p>I started out as a mechanical engineer, and worked at Volvo and Textron before SpaceX.</p>
-  <p class="quiet">
-    Outside work I'm at Orangetheory, making <a href="https://soundcloud.com/crussell">house music</a>, reading, or out with
-    a camera.
+  <p>
+    I've been the buyer, and now I build the software buyers use. I've worked at SpaceX since 2020. Before that I was at
+    Volvo and Textron, and I started out as a mechanical engineer.
   </p>
+  <p>Thinking about this too? <a href={`mailto:${EMAIL}`}>Send me an email</a>.</p>
 </Base>
 
 <style>
@@ -46,5 +47,4 @@ import Purchase from "../components/Purchase.astro";
   p + p { margin-top: 22px; }
   .belief { color: var(--bright); font-size: 27px; line-height: 1.35; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
   .demo { margin: 28px 0 36px; }
-  .quiet { color: var(--quiet); }
 </style>

@@ -3,7 +3,7 @@
 // legwork and leaves the person one clear choice.
 const steps = [
   "Read the drawing and the request",
-  "Asked four suppliers for quotes",
+  "Got quotes from four suppliers' agents",
   "Dropped two that can't make Friday",
 ];
 const quotes = [
@@ -63,7 +63,7 @@ const saving = quotes[0].price - quotes[1].price;
   root.querySelectorAll<HTMLButtonElement>("[data-supplier]").forEach((button) =>
     button.addEventListener("click", () => {
       const { supplier, day } = button.dataset;
-      result.textContent = `Ordered. ${supplier} delivers on ${day}. I'll track it, and I'll only bother you if something changes.`;
+      result.textContent = `Ordered. ${supplier}'s agent confirmed ${day}. I'll only bother you if something changes.`;
       choice.hidden = true;
       done.hidden = false;
       result.focus();
