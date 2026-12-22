@@ -3,7 +3,16 @@ import { expect, type Page, test } from "@playwright/test";
 import { EMAIL } from "../../src/config.ts";
 import { caughtEmails, PASSWORD } from "./fixtures.ts";
 
-const PAGES = ["/", "/guestbook/", "/message/", "/blog/", "/blog/empowerment/"];
+const PAGES = [
+  "/",
+  "/guestbook/",
+  "/message/",
+  "/privacy/",
+  "/agents/",
+  "/nowhere/",
+  "/blog/",
+  "/blog/empowerment/",
+];
 
 const toast = (page: Page) => page.locator("#toast");
 
@@ -113,7 +122,9 @@ test("a message reaches my inbox, and I can reply to it", async ({ page }) => {
 test("the footer has my way in, and the guide for AI agents", async ({ page, request }) => {
   await page.goto("/");
   const footer = page.getByRole("contentinfo");
-  const guide = await footer.getByRole("link", { name: "For AI agents" }).getAttribute("href");
+  await footer.getByRole("link", { name: "For AI agents" }).click();
+  await expect(page.getByRole("heading", { name: "What you can do here" })).toBeVisible();
+  const guide = await page.getByRole("link", { name: "plain text" }).getAttribute("href");
   expect(await (await request.get(guide!)).text()).toContain("/agents/mcp");
 
   await footer.getByRole("link", { name: "Sign in" }).click();

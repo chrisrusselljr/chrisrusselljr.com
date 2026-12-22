@@ -1,0 +1,55 @@
+---
+// The end of a post: who wrote it, and what to read next.
+import { DESCRIPTION, NAME } from "../config";
+import { readNext } from "../lib/posts";
+import { curlQuotes } from "../lib/text";
+
+interface Props {
+  /** The post being read, like /blog/a-post/. */
+  path: string;
+}
+
+const posts = await readNext(Astro.props.path, Astro.locals.netlify?.context);
+---
+
+<section aria-labelledby="read-next">
+  <p>
+    Written by <a href="/">{NAME}</a> {DESCRIPTION}
+  </p>
+  <h2 id="read-next">Read next</h2>
+  <ul>
+    {posts.map(({ title, description, url }) => (
+      <li>
+        <a href={url}>{curlQuotes(title)}</a>
+        <p>{curlQuotes(description)}</p>
+      </li>
+    ))}
+  </ul>
+  <a href="/blog/">All writing</a>
+</section>
+
+<style>
+  section {
+    margin-top: 56px;
+    padding-top: 28px;
+    border-top: 1px solid var(--line);
+  }
+  p {
+    color: var(--quiet);
+  }
+  h2 {
+    margin-top: 40px;
+  }
+  ul {
+    margin: 0 0 20px;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    margin-top: 16px;
+  }
+  li a {
+    color: var(--bright);
+    font-weight: 500;
+  }
+</style>

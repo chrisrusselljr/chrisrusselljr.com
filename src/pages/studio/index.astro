@@ -16,6 +16,7 @@ import Studio from "../../layouts/Studio.astro";
       Password <input id="password" type="password" autocomplete="current-password" required />
     </label>
     <button>Sign in</button>
+    <p id="sign-in-status" role="status"></p>
   </form>
 
   <div id="studio" hidden>
@@ -52,7 +53,8 @@ import Studio from "../../layouts/Studio.astro";
 </Studio>
 
 <script>
-  import { askClaude, call, type Draft, find, make, timeAgo } from "../../studio/api";
+  import { curlQuotes } from "../../lib/text";
+  import { askClaude, call, type Draft, find, make, SignedOut, timeAgo } from "../../studio/api";
   import { attempt, removeButton } from "../../studio/rows";
 
   type Summary = Omit<Draft, "body"> & { edited: boolean };
@@ -67,8 +69,8 @@ import Studio from "../../layouts/Studio.astro";
     const link = make(
       "a",
       { href: `/studio/edit/?id=${id}` },
-      make("strong", {}, title || "Untitled"),
-      description,
+      make("strong", {}, curlQuotes(title) || "Untitled"),
+      curlQuotes(description),
       make("small", {}, about.join(", ")),
     );
     const row = make("li", {}, link);
@@ -126,17 +128,20 @@ import Studio from "../../layouts/Studio.astro";
     dispatchEvent(new Event("signed-in")); // shows "Sign out" in the bar
   }
 
-  find("#sign-in").addEventListener("submit", (event) => {
+  find("#sign-in").addEventListener("submit", async (event) => {
     event.preventDefault();
-    attempt(async () => {
+    const problem = find("#sign-in-status");
+    try {
       const password = find<HTMLInputElement>("#password");
       await call("POST", "session", { password: password.value });
       password.value = "";
-      status.textContent = ""; // an earlier wrong password
+      problem.textContent = "";
       const next = nextPage();
       if (next) location.replace(next);
       else await load();
-    });
+    } catch (error) {
+      problem.textContent = (error as Error).message;
+    }
   });
 
   find("#new").addEventListener("click", () =>
@@ -154,8 +159,9 @@ import Studio from "../../layouts/Studio.astro";
     try {
       await load();
     } catch (error) {
+      if (!(error instanceof SignedOut)) throw error;
+      status.textContent = "";
       find("#sign-in").hidden = false;
-      throw error;
     }
   });
 </script>

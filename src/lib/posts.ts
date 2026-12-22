@@ -22,15 +22,17 @@ const files = import.meta.glob<MarkdownInstance<Frontmatter>>("../pages/blog/*.m
   eager: true,
 });
 
+/** The posts kept as files, which are the only ones known when the site is built. */
+const older: PostSummary[] = Object.values(files).map(({ frontmatter, url }) => ({
+  title: frontmatter.title,
+  description: frontmatter.description,
+  url: `${url}/`,
+  publishedAt: new Date(frontmatter.pubDate),
+  updatedAt: frontmatter.updatedDate ? new Date(frontmatter.updatedDate) : undefined,
+}));
+
 /** Newest first. If storage is down, the older posts still show and so does the page. */
 export async function listPosts(context: Context): Promise<PostSummary[]> {
-  const older = Object.values(files).map(({ frontmatter, url }) => ({
-    title: frontmatter.title,
-    description: frontmatter.description,
-    url: `${url}/`,
-    publishedAt: new Date(frontmatter.pubDate),
-    updatedAt: frontmatter.updatedDate ? new Date(frontmatter.updatedDate) : undefined,
-  }));
   const stored = await openBlog(context)
     .list()
     .catch((error: Error) => {
@@ -44,7 +46,16 @@ export async function listPosts(context: Context): Promise<PostSummary[]> {
     publishedAt: new Date(post.publishedAt),
     updatedAt: new Date(post.updatedAt),
   }));
-  return [...published, ...older].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+  return newestFirst([...published, ...older]);
+}
+
+const newestFirst = (posts: PostSummary[]) =>
+  posts.toSorted((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+
+/** Two other posts to read after the one at `path`. Pages built ahead of time have no context. */
+export async function readNext(path: string, context?: Context) {
+  const posts = context ? await listPosts(context) : newestFirst(older);
+  return posts.filter(({ url }) => url !== path).slice(0, 2);
 }
 
 /** One post with its text in Markdown, or null if there's no such post. */

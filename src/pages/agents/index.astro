@@ -1,0 +1,33 @@
+---
+// The guide for AI agents, set like a post so that people can read it too. The words are the same
+// ones agents get from /llms.txt.
+import { renderMarkdown } from "../../../netlify/lib/markdown";
+import Base from "../../layouts/Base.astro";
+import { cachePage } from "../../lib/posts";
+import { GET as getGuide } from "../llms.txt";
+
+export const prerender = false;
+
+const guide = await (await getGuide(Astro)).text();
+const text = await renderMarkdown(guide.replace(/^# .*\n/, ""));
+cachePage(Astro.response.headers);
+---
+
+<Base
+  title="For AI agents"
+  image="/cards/agents.png"
+  description="What AI agents can do on this site, and how."
+>
+  <h1>For AI agents</h1>
+  <p class="intro">
+    This is what an agent reads when it visits. It’s also here as <a href="/llms.txt">plain text</a>
+    .
+  </p>
+  <div class="prose" set:html={text} />
+</Base>
+
+<style>
+  .prose {
+    margin-top: 40px;
+  }
+</style>

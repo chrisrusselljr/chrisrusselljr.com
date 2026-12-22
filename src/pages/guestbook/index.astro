@@ -23,7 +23,7 @@ import BotTrap from "../../components/BotTrap.astro";
 
   <section aria-label="Notes">
     <p id="owner" hidden>
-      You're signed in, so you can delete notes.{" "}
+      You’re signed in, so you can delete notes.{" "}
       <button type="button" class="plain">
         Sign out
       </button>
@@ -70,7 +70,7 @@ import BotTrap from "../../components/BotTrap.astro";
         item.remove();
         showToast("Note deleted");
       } else {
-        button.textContent = "Didn't delete. Try again";
+        button.textContent = "Didn’t delete. Try again";
       }
     });
     return button;
@@ -86,7 +86,7 @@ import BotTrap from "../../components/BotTrap.astro";
       owner.hidden = !isOwner;
       list.replaceChildren(...notes.map((note: Note) => render(note, isOwner)));
     } catch {
-      empty.textContent = "The notes didn't load. Please refresh the page to try again.";
+      empty.textContent = "The notes didn’t load. Please refresh the page to try again.";
     }
   }
 

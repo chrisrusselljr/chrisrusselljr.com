@@ -62,6 +62,6 @@ export function findSuggestions(post: Fields) {
   if (/^# /m.test(post.body))
     tips.push("The title is already the main heading. Start headings in the post at ##.");
   if (imageAltsIn(post.body).some((alt) => !alt))
-    tips.push("Describe each image, for people who can't see it and for image search.");
+    tips.push("Describe each image, for people who can’t see it and for image search.");
   return tips;
 }

@@ -51,7 +51,7 @@ test("a post can be shared, and has its own preview picture", async ({ page, con
 
 test("every page tells search engines and link previews what it is", async ({ page }) => {
   const content = (selector: string) => page.locator(selector).getAttribute("content");
-  for (const path of ["/", "/blog/", "/guestbook/", "/message/", POST]) {
+  for (const path of ["/", "/blog/", "/guestbook/", "/message/", "/agents/", POST]) {
     await page.goto(path);
     const canonical = await page.locator("link[rel=canonical]").getAttribute("href");
     expect(canonical).toBe(`https://www.chrisrusselljr.com${path}`);
