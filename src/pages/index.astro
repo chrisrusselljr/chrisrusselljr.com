@@ -2,7 +2,9 @@
 import Base from "../layouts/Base.astro";
 import { cachePage, listPosts } from "../lib/posts";
 import { curlQuotes } from "../lib/text";
-import { NAME, DESCRIPTION, LINKEDIN, GITHUB } from "../config";
+import { person, SUMMARY } from "../lib/person";
+import { NAME } from "../config";
+import resume from "../../public/resume.json";
 
 export const prerender = false;
 
@@ -50,23 +52,11 @@ const path = [
   },
 ];
 
-// Longer than the line under my name, because search results have room for it.
-const summary = `${DESCRIPTION} What interests me most is agent-first software, where AI agents do the work.`;
-
-// Tells search engines that this site, LinkedIn and GitHub all belong to the same person.
 const profile = {
   "@context": "https://schema.org",
   "@type": "ProfilePage",
-  mainEntity: {
-    "@type": "Person",
-    name: NAME,
-    description: DESCRIPTION,
-    url: Astro.site,
-    image: new URL("/images/chris.webp", Astro.site),
-    jobTitle: "Senior Software Engineer",
-    worksFor: { "@type": "Organization", name: "SpaceX" },
-    sameAs: [LINKEDIN, GITHUB],
-  },
+  dateModified: resume.meta.lastModified,
+  mainEntity: person(Astro.site!),
 };
 
 // The name search engines should show for the site itself.
@@ -78,7 +68,7 @@ const website = {
 };
 ---
 
-<Base description={summary}>
+<Base description={SUMMARY}>
   <script
     slot="head"
     type="application/ld+json"
@@ -99,7 +89,7 @@ const website = {
       src="/images/chris-small.webp"
       width="168"
       height="168"
-      alt="Chris smiling at the camera in a white shirt, with a marsh behind"
+      alt="Chris Russell Jr. smiling at the camera in a white shirt, with a marsh behind"
       fetchpriority="high"
     />
   </header>
