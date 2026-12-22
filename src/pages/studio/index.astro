@@ -2,6 +2,7 @@
 // Every post, and where people sign in. netlify/lib/passkeys.ts explains how.
 import KeyRound from "@lucide/astro/icons/key-round";
 import Plus from "@lucide/astro/icons/plus";
+import { OWNER } from "../../config";
 import Studio from "../../layouts/Studio.astro";
 ---
 
@@ -20,7 +21,7 @@ import Studio from "../../layouts/Studio.astro";
     <details>
       <summary>Use a password</summary>
       <form id="with-password">
-        <p class="hint">For Chris, until it’s turned off.</p>
+        <p class="hint">For {OWNER}, until it’s turned off.</p>
         <input type="text" value="Studio" autocomplete="username" hidden />
         <label>
           Password <input id="password" type="password" autocomplete="current-password" required />
@@ -62,6 +63,7 @@ import Studio from "../../layouts/Studio.astro";
 </Studio>
 
 <script>
+  import { DOMAIN } from "../../config";
   import { setRole } from "../../lib/owner";
   import { curlQuotes } from "../../lib/text";
   import { askClaude, call, type Draft, find, make, SignedOut, timeAgo } from "../../studio/api";
@@ -160,7 +162,7 @@ import Studio from "../../layouts/Studio.astro";
   );
 
   find<HTMLAnchorElement>("#with-claude").href = askClaude(
-    "Let's write a post for chrisrusselljr.com. Ask me what it's about, then save a first draft to my site with create_draft and give me the link to edit it.",
+    `Let's write a post for ${DOMAIN}. Ask me what it's about, then save a first draft to my site with create_draft and give me the link to edit it.`,
   );
 
   attempt(async () => {

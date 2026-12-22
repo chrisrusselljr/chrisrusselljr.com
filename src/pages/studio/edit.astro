@@ -22,6 +22,7 @@ import SquareCode from "@lucide/astro/icons/square-code";
 import Table from "@lucide/astro/icons/table";
 import Undo2 from "@lucide/astro/icons/undo-2";
 import X from "@lucide/astro/icons/x";
+import { DOMAIN, OWNER } from "../../config";
 import Studio from "../../layouts/Studio.astro";
 import { BLOCKS } from "../../studio/blocks";
 
@@ -186,12 +187,12 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
       <textarea id="description" rows="3" maxlength="300"></textarea>
     </label>
     <label>
-      Address, after chrisrusselljr.com/blog/
+      Address, after {DOMAIN}/blog/
       <input id="slug" maxlength="80" autocapitalize="off" spellcheck="false" />
     </label>
     <p id="problem" role="alert"></p>
     <p id="cannot-publish" hidden>
-      Only Chris or an admin can publish. Your draft is saved for them.
+      Only {OWNER} or an admin can publish. Your draft is saved for them.
     </p>
     <ul id="blockers"></ul>
     <ul id="suggestions"></ul>

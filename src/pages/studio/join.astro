@@ -1,6 +1,7 @@
 ---
 // Where an invite link leads. The secret is after the # in the address, which browsers don't send.
 import KeyRound from "@lucide/astro/icons/key-round";
+import { OWNER } from "../../config";
 import Studio from "../../layouts/Studio.astro";
 ---
 
@@ -11,8 +12,8 @@ import Studio from "../../layouts/Studio.astro";
   </p>
   <div id="invite" hidden>
     <p>
-      Chris invited you to help with this site as <strong id="role"></strong>. There’s no password.
-      You’ll use this device’s fingerprint, face or PIN, or a security key.
+      {OWNER} invited you to help with this site as <strong id="role"></strong>. There’s no
+      password. You’ll use this device’s fingerprint, face or PIN, or a security key.
     </p>
     <button type="button" id="join">
       <KeyRound size={17} aria-hidden="true" />

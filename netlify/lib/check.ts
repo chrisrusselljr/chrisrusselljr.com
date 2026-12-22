@@ -1,13 +1,8 @@
 /** The parts of a post a writer can change, and what to check before publishing. */
 import { z } from "zod";
+import { OWNER } from "../../src/config.ts";
+import { FILE_POSTS } from "../../src/file-posts.ts";
 import { imageAltsIn } from "./images.ts";
-
-/** Posts written as files in src/pages/blog. Their addresses are taken. */
-export const FILE_POSTS: Record<string, string> = {
-  "dont-ask-for-feedback": "Don't Ask for Feedback",
-  empowerment: "Empowerment",
-  "five-tips-for-effective-team-members": "Five Tips for Effective Team Members",
-};
 
 export const Fields = z.object({
   title: z.string().trim().max(150).describe("The headline."),
@@ -36,7 +31,7 @@ export const Note = z
   .trim()
   .max(1000)
   .describe(
-    "A short private note shown to Chris above the draft, never published. Say what to check, " +
+    `A short private note shown to ${OWNER} above the draft, never published. Say what to check, ` +
       "what you weren't sure of, and where a picture or a personal detail would help.",
   );
 

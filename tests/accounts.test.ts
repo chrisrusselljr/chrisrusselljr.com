@@ -19,6 +19,7 @@ import replies from "../netlify/functions/studio-replies.mts";
 import { session } from "../netlify/lib/session.ts";
 import { startBlobs } from "./blobs.ts";
 import { makeKey, signInAs } from "./passkey.ts";
+import { DOMAIN, OWNER } from "../src/config.ts";
 
 const ORIGIN = "https://site.test";
 const PASSWORD = "only-used-in-these-tests";
@@ -287,7 +288,7 @@ test("the live site works with and without www, and nowhere else", async () => {
   assert.equal((await askForPasskey(other)).status, 403);
   assert.equal((await other.call(session, "POST", SESSION, { password: PASSWORD })).status, 403);
 
-  const [www, bare] = ["https://www.chrisrusselljr.com", "https://chrisrusselljr.com"];
+  const [www, bare] = [`https://www.${DOMAIN}`, `https://${DOMAIN}`];
   const me = browser(www, "production");
   const key = makeKey(www);
   assert.equal(await usePassword(me), 200);
@@ -351,10 +352,10 @@ test("only I can decide who gets in", async () => {
   assert.equal((await sam.call(people, "PUT", "/", { role: "admin" }, me)).status, 403);
 
   // And nobody can become a second owner, or change me.
-  const { me: chris } = await owner();
+  const { me: mine } = await owner();
   const second = { name: "Eve", role: "owner" };
-  assert.equal((await chris.call(people, "POST", "/api/studio/people", second)).status, 400);
-  assert.equal((await chris.call(people, "DELETE", "/", undefined, { id: "owner" })).status, 404);
+  assert.equal((await mine.call(people, "POST", "/api/studio/people", second)).status, 400);
+  assert.equal((await mine.call(people, "DELETE", "/", undefined, { id: "owner" })).status, 404);
 });
 
 test("a writer can write, but not change the public site", async () => {
@@ -605,10 +606,10 @@ test("I can see who did what", async () => {
     data.activity.map(({ who, did }: { who: string; did: string }) => `${who} ${did}`),
     [
       "Sam joined as an admin",
-      "Chris invited Sam as an admin",
-      "Chris turned off the password",
-      "Chris added a passkey",
-      "Chris signed in with the password",
+      `${OWNER} invited Sam as an admin`,
+      `${OWNER} turned off the password`,
+      `${OWNER} added a passkey`,
+      `${OWNER} signed in with the password`,
     ],
   );
 });

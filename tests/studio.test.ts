@@ -17,6 +17,8 @@ import { session } from "../netlify/lib/session.ts";
 import { openStore } from "../netlify/lib/store.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
+import { OWNER } from "../src/config.ts";
+import { POST } from "./posts.ts";
 
 const ORIGIN = "https://site.test";
 const PASSWORD = "only-used-in-these-tests";
@@ -197,7 +199,7 @@ test("an earlier version can be brought back, and so can what it replaced", asyn
   assert.deepEqual([theirs.post.editedBy, theirs.post.note], ["Claude", note]);
 
   const [mine] = await history();
-  assert.equal(mine.editedBy, "Chris");
+  assert.equal(mine.editedBy, OWNER);
   const { data: restored } = await call(posts, "POST", "/", {
     cookie,
     params: { ...params, action: "restore" },
@@ -221,7 +223,7 @@ test("a post needs its details and an address of its own", async () => {
     (await act(cookie, await draft(cookie, { title: "Only this" }), "publish")).status,
     409,
   );
-  const taken = await draft(cookie, { ...READY, slug: "empowerment" });
+  const taken = await draft(cookie, { ...READY, slug: POST });
   assert.equal((await act(cookie, taken, "publish")).status, 409);
   await act(cookie, await draft(cookie), "publish");
   assert.equal((await act(cookie, await draft(cookie), "publish")).status, 409);

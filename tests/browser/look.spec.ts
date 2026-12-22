@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
+import { NAME, SITE } from "../../src/config.ts";
+import { FIRST_POST } from "../posts.ts";
 
-const POST = "/blog/dont-ask-for-feedback/";
+const POST = `/blog/${FIRST_POST}/`;
 
 const background = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -30,7 +32,7 @@ test("light or dark follows the device until someone chooses", async ({ page }) 
 test("a post can be shared, and has its own preview picture", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(POST);
-  const address = `https://www.chrisrusselljr.com${POST}`;
+  const address = `${SITE}${POST}`;
 
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page.locator("#toast")).toContainText("Link copied");
@@ -54,7 +56,7 @@ test("every page tells search engines and link previews what it is", async ({ pa
   for (const path of ["/", "/blog/", "/guestbook/", "/message/", "/agents/", POST]) {
     await page.goto(path);
     const canonical = await page.locator("link[rel=canonical]").getAttribute("href");
-    expect(canonical).toBe(`https://www.chrisrusselljr.com${path}`);
+    expect(canonical).toBe(`${SITE}${path}`);
     expect(await content('meta[property="og:url"]')).toBe(canonical);
     expect((await content("meta[name=description]"))?.length).toBeGreaterThan(10);
 
@@ -74,7 +76,7 @@ test("every page tells search engines and link previews what it is", async ({ pa
 test("a post ends with who wrote it and what to read next", async ({ page }) => {
   await page.goto(POST);
   const next = page.getByRole("region", { name: "Read next" });
-  await expect(next.getByRole("link", { name: "Chris Russell Jr." })).toHaveAttribute("href", "/");
+  await expect(next.getByRole("link", { name: NAME })).toHaveAttribute("href", "/");
   await expect(next.getByRole("listitem")).toHaveCount(2);
   await next.getByRole("listitem").getByRole("link").first().click();
   await expect(page).not.toHaveURL(POST);

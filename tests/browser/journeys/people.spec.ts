@@ -2,6 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { forgetLimits, PASSWORD, signIn, SLOW } from "../fixtures.ts";
+import { OWNER } from "../../../src/config.ts";
 
 test.skip(({ browserName }) => browserName === "webkit", "Safari can't sign in to a local copy");
 
@@ -52,7 +53,7 @@ test("I invite a writer, who joins and drafts, and then I remove them", async ({
   await expect(sam.getByRole("status").first()).toHaveText("Draft saved");
   await sam.getByRole("button", { name: "Publish…" }).click();
   const dialog = sam.getByRole("dialog", { name: "Publish" });
-  await expect(dialog.getByText("Only Chris or an admin can publish")).toBeVisible();
+  await expect(dialog.getByText(`Only ${OWNER} or an admin can publish`)).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Publish" })).toBeDisabled();
 
   await page.goto("/studio/");

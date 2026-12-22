@@ -15,12 +15,13 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
+import { ALSO_KNOWN_AS } from "../../src/config.ts";
+import { FILE_POSTS } from "../../src/file-posts.ts";
 import { z } from "zod";
 import { NAME } from "../../src/config.ts";
 import { openAddresses } from "./addresses.ts";
 import { isLive } from "./auth.ts";
 import { refreshCache } from "./cache.ts";
-import { FILE_POSTS } from "./check.ts";
 import { emailMe } from "./email.ts";
 import { findProblem, tidy } from "./moderation.ts";
 import { openBlog } from "./posts.ts";
@@ -414,13 +415,19 @@ function checkMessage(value: unknown) {
   return message;
 }
 
+/** However it's spaced or punctuated, and whatever is around it. */
+const MY_NAME = new RegExp(
+  (ALSO_KNOWN_AS.match(/[\p{L}\p{N}]+/gu) ?? []).join("[^\\p{L}\\p{N}]*"),
+  "iu",
+);
+
 function checkName(value: unknown) {
   const name = tidyLine(value);
   if (!nameKey(name)) throw new Rejected(400, "Please add a name, using letters or numbers.");
   checkLength(name, MAX_NAME);
   const problem = findProblem(name);
   if (problem) throw new Rejected(422, problem);
-  if (/chris\W*russell/i.test(name)) throw new Rejected(422, "That's my name. Please use yours.");
+  if (MY_NAME.test(name)) throw new Rejected(422, "That's my name. Please use yours.");
   return name;
 }
 

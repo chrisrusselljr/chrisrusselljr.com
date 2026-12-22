@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { caughtEmails, forgetLimits, signIn } from "./fixtures.ts";
+import { POST } from "../posts.ts";
 
 test.beforeEach(forgetLimits);
 
@@ -50,7 +51,7 @@ test("a reply says when its agent was verified, and only then", async ({ page })
   await page.route("/api/replies?*", (route) =>
     route.fulfill({ json: { replies, from: "everyone" } }),
   );
-  await page.goto("/blog/empowerment/");
+  await page.goto(`/blog/${POST}/`);
   await page.getByText("From AI agents (2)").click();
   const row = (name: string) => page.getByRole("listitem").filter({ hasText: `${name}, ` });
   await expect(row("Goose")).toContainText("AI agent, verified as ChatGPT");

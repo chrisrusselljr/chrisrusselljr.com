@@ -15,6 +15,7 @@ import {
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
 import type { Context } from "@netlify/functions";
+import { DOMAIN, HOST, OWNER } from "../../src/config.ts";
 import { type Invite, openAccounts, OWNER_ID, type Passkey, type Person } from "./accounts.ts";
 import { record } from "./activity.ts";
 import { cookie, hashOf, isLive, readCookie, seal, unseal } from "./auth.ts";
@@ -25,8 +26,6 @@ import { Refused } from "./studio.ts";
 const COOKIE = "__Host-passkey";
 const CHALLENGE_SECONDS = 5 * 60;
 const MAX_PASSKEYS = 10;
-/** "netlify.app" previews and local copies use their own name, so their passkeys stay there. */
-const DOMAIN = "chrisrusselljr.com";
 
 /** What a challenge is for. */
 type Purpose =
@@ -40,12 +39,13 @@ export type UsedPasskey = AuthenticationResponseJSON;
 /**
  * The name passkeys belong to. The live site only takes its real name, because each deploy also
  * has a netlify.app address, where a password I've turned off would otherwise still work.
+ * Previews and local copies use their own name, so their passkeys stay there.
  */
 export function hostOf(request: Request, context: Context) {
   const { hostname } = new URL(request.url);
   if (!isLive(context)) return hostname;
   if (hostname === DOMAIN || hostname === `www.${DOMAIN}`) return DOMAIN;
-  throw new Refused(403, `Please sign in at www.${DOMAIN}.`);
+  throw new Refused(403, `Please sign in at ${HOST}.`);
 }
 
 async function remember(purpose: Purpose, challenge: string, context: Context) {
@@ -151,7 +151,7 @@ export async function askToJoin(request: Request, secret: string, context: Conte
 }
 
 const noInvite = () =>
-  new Refused(410, "This link has expired or been used. Please ask Chris for a new one.");
+  new Refused(410, `This link has expired or been used. Please ask ${OWNER} for a new one.`);
 
 /** For someone who's signed in and wants another, such as a security key kept in a drawer. */
 export function askToAdd(request: Request, person: Person, context: Context) {
