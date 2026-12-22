@@ -63,7 +63,7 @@ import Studio from "../../layouts/Studio.astro";
         make("small", {}, "On ", link, `, ${timeAgo(createdAt)}`),
       ),
       removeButton("Delete", {
-        question: `Delete this reply from ${name} for good?`,
+        question: `Delete this reply from ${name}? Claude can bring it back for 30 days.`,
         path: "/api/replies",
         body: { id },
       }),
@@ -82,7 +82,7 @@ import Studio from "../../layouts/Studio.astro";
     if (!blocked) {
       row.append(
         removeButton("Block", {
-          question: `Block ${name} and delete everything it wrote? This can’t be undone.`,
+          question: `Block ${name} and take down everything it wrote? Claude can undo this for 30 days.`,
           path: `replies/agents/${id}`,
           then: load,
         }),
