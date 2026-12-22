@@ -55,16 +55,13 @@ import Studio from "../../layouts/Studio.astro";
   import type { Role } from "../../../netlify/lib/accounts";
   import { showToast } from "../../scripts/toast";
   import { call, find, make, timeAgo } from "../../studio/api";
-  import { type Connection, connectionRow } from "../../studio/connections";
+  import { type Connection, connectionRow, shortDate } from "../../studio/connections";
   import { attempt, removeButton } from "../../studio/rows";
 
   type Person = { id: string; name: string; role: Role; usedAt: string; apps: Connection[] };
   type Invite = { id: string; name: string; role: Role; isReset: boolean; expires: number };
   type People = { people: Person[]; invites: Invite[]; activity: Activity[] };
   type Link = { url: string; name: string };
-
-  const shortDate = (date: number) =>
-    new Date(date).toLocaleDateString("en-US", { dateStyle: "medium" });
 
   function showLink({ url, name }: Link) {
     find("#made-for").textContent = name;
