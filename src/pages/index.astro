@@ -8,6 +8,14 @@ export const prerender = false;
 
 const latestPosts = (await listPosts(Astro.locals.netlify.context)).slice(0, 3);
 cachePage(Astro.response.headers);
+// Points agents that only look at the headers to their guide.
+Astro.response.headers.set(
+  "Link",
+  '</llms.txt>; rel="alternate"; type="text/markdown"; title="For AI agents"',
+);
+
+// Longer than the line under my name, because search results have room for it.
+const summary = `${DESCRIPTION} What interests me most is agent-first software, where AI agents do the work.`;
 
 // Tells search engines that this site, LinkedIn and GitHub all belong to the same person.
 const profile = {
@@ -34,7 +42,7 @@ const website = {
 };
 ---
 
-<Base>
+<Base description={summary}>
   <script
     slot="head"
     type="application/ld+json"

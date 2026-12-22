@@ -7,6 +7,7 @@ const TITLES = {
   guestbook: "Stop by and sign the guestbook",
   message: "Send me a message",
   agents: "AI agents are welcome here",
+  privacy: "What this site counts, and what it never keeps",
 };
 
 export const getStaticPaths = (() =>

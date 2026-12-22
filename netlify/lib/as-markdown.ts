@@ -8,6 +8,11 @@ export async function asMarkdown(request: Request) {
   const page = await fetch(new URL(path, request.url));
   if (!page.ok) return;
   return new Response(page.body, {
-    headers: { "Content-Type": "text/markdown; charset=utf-8", Vary: "Accept" },
+    headers: {
+      "Content-Type": "text/markdown; charset=utf-8",
+      // Search engines should list the page itself, not this copy.
+      Link: `<${new URL(post ? `/blog/${post}/` : "/", request.url)}>; rel="canonical"`,
+      Vary: "Accept",
+    },
   });
 }

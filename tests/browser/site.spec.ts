@@ -80,7 +80,7 @@ test("a visitor signs the guestbook, and I delete the note", async ({ page }, { 
   await page.goto("/guestbook/manage/");
   await page.getByLabel("Password").fill("not my password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByText("That password isn't right.")).toBeVisible();
+  await expect(page.getByText("That password isn’t right.")).toBeVisible();
 
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -100,7 +100,7 @@ test("a note with a link is turned away, and keeps what was typed", async ({ pag
   await page.getByLabel("Your name").fill("Ada");
   await page.getByLabel("Your note").fill("Buy now at spam.com");
   await page.getByRole("button", { name: "Sign the guestbook" }).click();
-  await expect(page.getByText("Links and email addresses aren't allowed")).toBeVisible();
+  await expect(page.getByText("Links and email addresses aren’t allowed")).toBeVisible();
   await expect(page.getByLabel("Your note")).toHaveValue("Buy now at spam.com");
 });
 

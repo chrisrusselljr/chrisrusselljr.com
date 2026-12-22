@@ -45,7 +45,7 @@ test("I write a draft, watch the preview, and publish it", async ({ page, browse
     expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
   }
   await dialog.getByRole("button", { name: "Publish" }).click();
-  await expect(page.locator("#toast")).toContainText("It's on your site.");
+  await expect(page.locator("#toast")).toContainText("It’s on your site.");
 
   await visitor.goto("/blog/");
   await visitor.getByRole("link", { name: title }).click();

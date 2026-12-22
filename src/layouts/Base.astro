@@ -34,7 +34,7 @@ const isHome = Astro.url.pathname === "/";
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <meta name="robots" content={noindex ? "noindex" : "max-image-preview:large"} />
-    <link rel="canonical" href={url} />
+    {!noindex && <link rel="canonical" href={url} />}
     <Icons />
     <link rel="alternate" type="application/rss+xml" title={NAME} href="/rss.xml" />
     {isHome && (
