@@ -5,7 +5,7 @@
 [build.environment]
   NODE_VERSION = "24"
 
-# Pages made on request get these from src/middleware.ts instead.
+# These only reach files. Pages made on demand get the same ones from src/middleware.ts.
 [[headers]]
   for = "/*"
   [headers.values]
@@ -19,12 +19,6 @@
     Cache-Control = "public, max-age=31536000, immutable"
 
 # What AI agents read. Other sites' pages may read these too, since they're public.
-# Points agents that only look at the home page's headers to their guide.
-[[headers]]
-  for = "/"
-  [headers.values]
-    Link = '</llms.txt>; rel="alternate"; type="text/markdown"; title="For AI agents"'
-
 [[headers]]
   for = "/resume.json"
   [headers.values]

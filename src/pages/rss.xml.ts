@@ -9,7 +9,7 @@ export async function GET({ site, locals }: APIContext) {
   const posts = await listPosts(locals.netlify.context);
   const response = await rss({
     title: NAME,
-    description: "Posts by Chris Russell Jr.",
+    description: "Notes on work, teams and building software.",
     site: site!,
     items: posts.map(({ title, description, url, publishedAt }) => ({
       title,
