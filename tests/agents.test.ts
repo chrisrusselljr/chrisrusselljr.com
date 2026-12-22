@@ -38,6 +38,7 @@ beforeEach(async () => {
   process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify(settings)).toString("base64");
   process.env.RESEND_API_KEY = "test";
 
+  context.ip = "1.1.1.1";
   background = [];
   emails = [];
   emailWorks = true;
@@ -129,8 +130,11 @@ test("a message is emailed, and says an agent sent it", async () => {
 });
 
 // One at a time, because the local copy of Netlify Blobs doesn't guard against simultaneous writes.
-test("agents can send 10 messages a day", async () => {
-  for (let i = 0; i < 10; i++) assert.equal((await call("send_message", MESSAGE)).ok, true);
+test("agents can send 10 messages a day, and 5 from one address", async () => {
+  for (let i = 0; i < 5; i++) assert.equal((await call("send_message", MESSAGE)).ok, true);
+  assert.match((await call("send_message", MESSAGE)).text, /all you can send today/);
+  context.ip = "2.2.2.2";
+  for (let i = 0; i < 5; i++) assert.equal((await call("send_message", MESSAGE)).ok, true);
   assert.match((await call("send_message", MESSAGE)).text, /a lot of messages today/);
   assert.equal(emails.length, 10);
 });

@@ -171,8 +171,7 @@ async function readPage(path: string, request: Request) {
 }
 
 async function sendAgentMessage(input: Record<string, string>, context: Context) {
-  const today = new Date().toISOString().slice(0, 10);
-  const slot = await openStore(context).takeAgentSlot(today, AGENT_MESSAGES_PER_DAY);
+  const slot = await openStore(context).takeSlot("messages-from-agents", AGENT_MESSAGES_PER_DAY);
   if (!slot) {
     throw new Rejected(503, "Agents have sent a lot of messages today. Please email me instead.");
   }

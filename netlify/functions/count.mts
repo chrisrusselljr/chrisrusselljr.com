@@ -7,9 +7,10 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { isSameOrigin, isSignedIn } from "../lib/auth.ts";
+import { readJson } from "../lib/body.ts";
 import { openStats, View } from "../lib/stats.ts";
 
-const MAX_BYTES = 4000;
+const MAX_LENGTH = 4000;
 
 export const config: Config = { path: "/api/count", method: "POST" };
 
@@ -21,17 +22,7 @@ export default async function count(request: Request, context: Context): Promise
     return done;
   }
 
-  const text = await request.text();
-  if (text.length > MAX_BYTES) return done;
-  const view = View.safeParse(parse(text));
+  const view = View.safeParse(await readJson(request, MAX_LENGTH));
   if (view.success) await openStats(context).addView(view.data);
   return done;
-}
-
-function parse(text: string) {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
 }

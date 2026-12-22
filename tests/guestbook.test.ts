@@ -7,16 +7,21 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, mock, test } from "node:test";
+import { getStore } from "@netlify/blobs";
 import { BlobsServer } from "@netlify/blobs/server";
 import type { Context } from "@netlify/functions";
 import guestbook from "../netlify/functions/guestbook.mts";
-import session from "../netlify/functions/studio-session.mts";
 import submit from "../netlify/functions/submit.mts";
+import { session } from "../netlify/lib/session.ts";
+import { openStore } from "../netlify/lib/store.ts";
 import { sendMessage } from "../netlify/lib/submissions.ts";
 
 const PASSWORD = "only-ever-used-in-these-tests";
 const SITE = "http://localhost";
-const context = { deploy: { context: "deploy-preview" } } as Context;
+/** What Netlify says about a request, as seen from one network address. */
+const from = (ip: string) => ({ deploy: { context: "deploy-preview" }, ip }) as Context;
+const context = from("1.1.1.1");
+const crowd = (person: number) => `2.2.2.${person}`;
 
 let directory: string;
 let emails: { to: string; subject: string; text: string; reply_to?: string }[];
@@ -35,6 +40,7 @@ beforeEach(async () => {
 
   emails = [];
   emailWorks = true;
+  mock.method(console, "warn", () => {}); // There's no cache to clear here.
   const realFetch = globalThis.fetch;
   mock.method(globalThis, "fetch", async (url: string | URL, options?: RequestInit) => {
     if (!String(url).startsWith("https://api.resend.com/")) return realFetch(url, options);
@@ -44,30 +50,37 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  mock.timers.reset();
   mock.restoreAll();
   await server.stop();
   await rm(directory, { recursive: true });
 });
 
-async function post(path: string, body: object, contentType = "application/json") {
+async function post(
+  path: string,
+  body: object,
+  { ip = "1.1.1.1", contentType = "application/json" } = {},
+) {
   const request = new Request(SITE + path, {
     method: "POST",
     headers: { "Content-Type": contentType },
     body: JSON.stringify(body),
   });
-  return (await submit(request, context)).status;
+  return (await submit(request, from(ip))).status;
 }
 
-const sign = (note: object) => post("/api/guestbook/sign", note);
-const message = (details: object) =>
-  post("/api/message", { name: "Ada", email: "ada@example.com", message: "Hello!", ...details });
+const sign = (note: object, ip?: string) => post("/api/guestbook/sign", note, { ip });
+const message = (details: object, ip?: string) =>
+  post(
+    "/api/message",
+    { name: "Ada", email: "ada@example.com", message: "Hello!", ...details },
+    { ip },
+  );
 
-async function read(cookie = "") {
-  const request = new Request(`${SITE}/api/guestbook`, { headers: { Cookie: cookie } });
-  return (await guestbook(request, context)).json();
+async function readNotes() {
+  const response = await guestbook(new Request(`${SITE}/api/guestbook`), context);
+  return (await response.json()).notes;
 }
-
-const readNotes = async () => (await read()).notes;
 
 async function signIn(password: string) {
   const request = new Request(`${SITE}/api/studio/session`, {
@@ -96,22 +109,32 @@ test("a note shows right away, newest first", async () => {
   assert.deepEqual(names, ["Grace", "Ada"]);
 });
 
-test("only the owner is recognized and can delete a note", async () => {
+test("only the owner can delete a note", async () => {
   await sign({ name: "Ada", message: "Hello!" });
   const [note] = await readNotes();
 
   assert.equal(await signIn("wrong"), "");
   for (const cookie of ["", "__Host-studio=made.up"]) {
-    assert.equal((await read(cookie)).isOwner, false);
     assert.equal(await remove(note.id, cookie), 401);
   }
 
   const cookie = await signIn(PASSWORD);
-  assert.equal((await read(cookie)).isOwner, true);
   assert.equal(await remove(note.id, cookie, "https://elsewhere.example"), 403);
   assert.equal((await readNotes()).length, 1);
 
   assert.equal(await remove(note.id, cookie), 200);
+  assert.deepEqual(await readNotes(), []);
+});
+
+test("the notes come from Netlify's cache, whatever follows the address", async () => {
+  const { headers } = await guestbook(new Request(`${SITE}/api/guestbook?1`), context);
+  assert.match(headers.get("Netlify-CDN-Cache-Control")!, /public.*max-age/);
+  assert.equal(headers.get("Netlify-Vary"), "query=none");
+  assert.equal(headers.get("Netlify-Cache-Tag"), "guestbook");
+});
+
+test("an oversized request is dropped before anything reads it", async () => {
+  assert.equal(await sign({ name: "Ada", message: "Hi", extra: "x".repeat(20_000) }), 400);
   assert.deepEqual(await readNotes(), []);
 });
 
@@ -155,13 +178,44 @@ test("a filled-in trap field looks successful but saves nothing", async () => {
 
 test("other sites can't post on a visitor's behalf", async () => {
   const note = { name: "Ada", message: "Hi" };
-  assert.equal(await post("/api/guestbook/sign", note, "text/plain"), 400);
+  assert.equal(await post("/api/guestbook/sign", note, { contentType: "text/plain" }), 400);
   assert.deepEqual(await readNotes(), []);
 });
 
-test("the guestbook stops taking notes after 50 in a day", async () => {
-  for (let i = 0; i < 50; i++) assert.equal(await sign({ name: "Ada", message: `Note ${i}` }), 201);
-  assert.equal(await sign({ name: "Ada", message: "One more" }), 503);
+test("one visitor can't use up the day's notes for everyone", async () => {
+  const note = { name: "Ada", message: "Hi" };
+  for (let i = 0; i < 5; i++) assert.equal(await sign(note, "2001:db8:1:2::1"), 201);
+  assert.equal(await sign(note, "2001:db8:1:2::1"), 429);
+  assert.equal(await sign(note, "2001:db8:1:2:ffff::9"), 429, "another address in one home");
+  assert.equal(await sign(note, "2001:db8:1:3::1"), 201, "somebody else");
+});
+
+test("a crowd can leave 50 notes a day and no more", async () => {
+  for (let i = 0; i < 50; i++) {
+    assert.equal(await sign({ name: "Ada", message: `Note ${i}` }, crowd(i)), 201);
+  }
+  assert.equal(await sign({ name: "Ada", message: "One more" }, crowd(50)), 503);
+  assert.ok(emails.length <= 50);
+});
+
+test("deleting spam doesn't make room for more of it", async () => {
+  const note = { name: "Ada", message: "Hi" };
+  for (let i = 0; i < 5; i++) await sign(note);
+  const cookie = await signIn(PASSWORD);
+  for (const { id } of await readNotes()) await remove(id, cookie);
+  assert.equal(await sign(note), 429);
+});
+
+test("no address is kept, and each night the day's limits are deleted", async () => {
+  await sign({ name: "Ada", message: "Hi" });
+  const stored = () => getStore("guestbook-preview").list();
+  assert.doesNotMatch(JSON.stringify(await stored()), /1\.1\.1\.1/);
+
+  mock.timers.enable({ apis: ["Date"], now: Date.now() + 24 * 60 * 60 * 1000 });
+  await openStore(context).clearOldDays();
+  mock.timers.reset();
+  const keys = (await stored()).blobs.map(({ key }) => key.split("/")[0]);
+  assert.deepEqual(keys, ["notes"]);
 });
 
 test("I'm emailed about each note, and a note still posts if that fails", async () => {
@@ -201,7 +255,9 @@ test("a message can't be sent to anyone else", async () => {
 
 test("the sender is told when a message doesn't go through", async () => {
   emailWorks = false;
-  assert.equal(await message({}), 502);
+  for (let i = 0; i < 6; i++) assert.equal(await message({}), 502);
+  emailWorks = true;
+  assert.equal(await message({}), 201, "failed ones didn't count");
 });
 
 test("bots, blanks and floods don't reach my inbox", async () => {
@@ -210,7 +266,9 @@ test("bots, blanks and floods don't reach my inbox", async () => {
   assert.equal(await message({ message: "x".repeat(3001) }), 400);
   assert.equal(emails.length, 0);
 
-  for (let i = 0; i < 30; i++) assert.equal(await message({}), 201);
-  assert.equal(await message({}), 503);
+  for (let i = 0; i < 5; i++) assert.equal(await message({}), 201);
+  assert.equal(await message({}), 429);
+  for (let i = 5; i < 30; i++) assert.equal(await message({}, crowd(i)), 201);
+  assert.equal(await message({}, crowd(30)), 503);
   assert.equal(emails.length, 30);
 });

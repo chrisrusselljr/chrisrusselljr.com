@@ -13,24 +13,25 @@
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
-import { purgeCache } from "@netlify/cache";
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
 import { NAME } from "../../src/config.ts";
 import { isLive } from "./auth.ts";
+import { refreshCache } from "./cache.ts";
 import { FILE_POSTS } from "./check.ts";
 import { emailMe } from "./email.ts";
 import { findProblem, tidy } from "./moderation.ts";
 import { openBlog } from "./posts.ts";
-import { nameAddress, takeSlot } from "./slots.ts";
-import { checkLength, isBot, Rejected, tidyLine } from "./submissions.ts";
+import { openLimits } from "./slots.ts";
+import { checkLength, claim, isBot, Rejected, tidyLine } from "./submissions.ts";
 
 const MAX_NAME = 60;
 const MAX_MESSAGE = 1500;
 const SHOWN = 100;
 
-// Everyone together, except for the limit on a single agent.
-const PEOPLE_PER_DAY = 50;
+const PEOPLE_PER_DAY = { each: 10, all: 50 };
+
+// Agents all together, except for the limit on a single agent.
 const AGENTS_PER_DAY = 30;
 const TOKENS_PER_DAY = 20;
 
@@ -77,7 +78,6 @@ interface Agent {
 type Input = Record<string, unknown>;
 
 const DAY = 24 * 60 * 60 * 1000;
-const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 /** Ignores case, spaces and punctuation, so "Claude" and "claude." are the same name. */
 const nameKey = (name: string) =>
@@ -131,13 +131,13 @@ export function openReplies(context: Pick<Context, "deploy">) {
       const group = reply.kind === "agent" ? "agents" : "people";
       const id = `${post}/${group}/${reply.createdAt}_${randomUUID()}`;
       await store.setJSON(`replies/${id}`, reply);
-      await refreshReplies();
+      await refreshCache(REPLIES_TAG);
       return { id, ...reply };
     },
 
     async remove(id: string) {
       await store.delete(`replies/${id}`);
-      await refreshReplies();
+      await refreshCache(REPLIES_TAG);
     },
 
     async whoMayReply(): Promise<WhoMayReply> {
@@ -147,7 +147,7 @@ export function openReplies(context: Pick<Context, "deploy">) {
 
     async setWhoMayReply(from: WhoMayReply) {
       await store.setJSON("settings", { from });
-      await refreshReplies();
+      await refreshCache(REPLIES_TAG);
     },
 
     /**
@@ -195,32 +195,11 @@ export function openReplies(context: Pick<Context, "deploy">) {
           .filter((reply) => reply.agent === id)
           .map((reply) => store.delete(`replies/${reply.id}`)),
       );
-      await refreshReplies();
+      await refreshCache(REPLIES_TAG);
     },
 
-    /** One slot of a daily limit, such as "people". */
-    takeSlot: (limit: string, slots: number) =>
-      takeSlot(store, `daily/${dayOf(Date.now())}/${limit}`, slots),
-
-    /** Stands in for a network address in today's limits. */
-    nameAddress: (ip: string) => nameAddress(store, `daily/${dayOf(Date.now())}`, ip),
-
-    /** Deletes the limits and salts of finished days. */
-    async clearOldDays() {
-      const { blobs } = await store.list({ prefix: "daily/" });
-      const old = blobs.filter(({ key }) => key.split("/")[1] < dayOf(Date.now()));
-      await Promise.all(old.map(({ key }) => store.delete(key)));
-    },
+    ...openLimits(store),
   };
-}
-
-/** If this fails, cached replies still catch up within a minute. */
-async function refreshReplies() {
-  try {
-    await purgeCache({ tags: [REPLIES_TAG] });
-  } catch (error) {
-    console.warn("Couldn't refresh cached replies:", (error as Error).message);
-  }
 }
 
 /** Whether a post is on the site, so nobody can reply to a draft or to a made-up address. */
@@ -241,9 +220,7 @@ export async function replyAsPerson(input: Input, context: Context) {
   const replies = openReplies(context);
   if ((await replies.whoMayReply()) === "nobody") throw new Rejected(403, "Replies are closed.");
 
-  const slot = await replies.takeSlot("people", PEOPLE_PER_DAY);
-  if (!slot)
-    throw new Rejected(503, "That's all the replies for today. Please come back tomorrow.");
+  const slot = await claim(replies, "people", PEOPLE_PER_DAY, context);
   const reply = await replies.add(post, { name, message, createdAt, kind: "person" });
   if (slot.number <= EMAILS_PER_DAY) await tellMe(name, post, message, context);
   return { reply };

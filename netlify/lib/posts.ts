@@ -11,9 +11,9 @@
  */
 import { randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
-import { purgeCache } from "@netlify/cache";
 import type { Context } from "@netlify/functions";
 import { isLive } from "./auth.ts";
+import { refreshCache } from "./cache.ts";
 import { type Fields, findBlockers } from "./check.ts";
 import { imagesIn } from "./images.ts";
 
@@ -150,7 +150,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     for (const name of existing) {
       if (!wanted.has(name)) await blobs.delete(`published-images/${name}`);
     }
-    await refreshCache();
+    await refreshCache(CACHE_TAG);
   }
 
   return {
@@ -252,13 +252,4 @@ async function readAll<T>(blobs: Blobs, prefix: string): Promise<T[]> {
     entries.map(({ key }): Promise<T | null> => blobs.get(key, { type: "json" })),
   );
   return items.filter((item) => item !== null);
-}
-
-/** If this fails the post is still published. Cached pages catch up within minutes. */
-async function refreshCache() {
-  try {
-    await purgeCache({ tags: [CACHE_TAG] });
-  } catch (error) {
-    console.warn("Couldn't refresh cached pages:", (error as Error).message);
-  }
 }
