@@ -39,7 +39,7 @@ for (const path of PAGES) {
 }
 
 test("pages made on request have the site's security headers", async ({ request }) => {
-  for (const path of ["/", "/blog/", "/blog/nothing-here/"]) {
+  for (const path of ["/", "/blog/", "/nothing-here/", "/blog/nothing-here/"]) {
     const headers = (await request.get(path)).headers();
     expect(headers["x-frame-options"], path).toBe("SAMEORIGIN");
     expect(headers["x-content-type-options"], path).toBe("nosniff");

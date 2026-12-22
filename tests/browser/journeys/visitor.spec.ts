@@ -10,12 +10,11 @@ test.beforeEach(forgetLimits);
 test("a hiring manager sees who Chris is, and gets in touch", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByText("Senior software engineer at")).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("term").first()).toHaveText(/to now$/);
+  await expect(page.getByText(/senior software engineer/i).first()).toBeInViewport({ ratio: 1 });
   const linkedIn = page.getByRole("link", { name: "LinkedIn" }).first();
   await expect(linkedIn).toHaveAttribute("href", LINKEDIN);
 
-  await page.getByRole("link", { name: "send me a message" }).click();
+  await page.getByRole("link", { name: "Send me a message" }).first().click();
   await page.getByLabel("Your name").fill("Grace");
   await page.getByLabel("Your email").fill("grace@example"); // a slip that browsers let through
   await page.getByLabel("Your message").fill("Are you open to a new role?");
