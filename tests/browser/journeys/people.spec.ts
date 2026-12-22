@@ -1,7 +1,7 @@
 /** Letting someone else in: I send a link, they make their own passkey, and I can take it back. */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { forgetLimits, PASSWORD, signIn } from "../fixtures.ts";
+import { forgetLimits, PASSWORD, signIn, SLOW } from "../fixtures.ts";
 
 test.skip(({ browserName }) => browserName === "webkit", "Safari can't sign in to a local copy");
 
@@ -40,11 +40,11 @@ test("I invite a writer, who joins and drafts, and then I remove them", async ({
   const sam = await theirs.newPage();
   await theirs.credentials.install(); // their own device, with nothing on it yet
   await sam.goto(link);
-  await expect(sam.getByRole("heading", { name: `Hi ${name}` })).toBeVisible({ timeout: 20_000 });
+  await expect(sam.getByRole("heading", { name: `Hi ${name}` })).toBeVisible(SLOW);
   await expect(sam.getByText("a writer")).toBeVisible();
   await check(sam);
   await sam.getByRole("button", { name: "Make my passkey" }).click();
-  await expect(sam.getByRole("heading", { name: "Posts" })).toBeVisible();
+  await expect(sam.getByRole("heading", { name: "Posts" })).toBeVisible(SLOW);
   await expect(sam.getByRole("link", { name: "People" })).toBeHidden();
 
   await sam.getByRole("button", { name: "New post" }).click();
@@ -62,7 +62,7 @@ test("I invite a writer, who joins and drafts, and then I remove them", async ({
   await page.goto("/studio/people/");
   await expect(page.getByText(`${name} joined as a writer`)).toBeVisible();
   await page.getByLabel(`What ${name} can do`).selectOption("Admin");
-  await expect(page.locator("#toast")).toContainText("is now an admin");
+  await expect(page.locator("#toast")).toContainText("is now an admin", SLOW);
   await check(page);
   const row = page.locator("#everyone > li").filter({ hasText: name });
   await row.getByRole("button", { name: "Remove" }).click();
@@ -70,7 +70,7 @@ test("I invite a writer, who joins and drafts, and then I remove them", async ({
 
   await sam.goto("/studio/");
   await sam.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await expect(sam.getByText("That passkey doesn’t work here")).toBeVisible();
+  await expect(sam.getByText("That passkey doesn’t work here")).toBeVisible(SLOW);
   await theirs.close();
 
   const visitor = await browser.newPage({ baseURL });
@@ -98,15 +98,15 @@ test("once I've used a passkey I can turn my password off", async ({ page }) => 
   const again = page.waitForRequest("**/api/studio/challenge");
   await page.getByRole("button", { name: "Add a passkey" }).click();
   await again;
-  await expect(page.getByText("This device already has a passkey here.")).toBeVisible();
+  await expect(page.getByText("This device already has a passkey here.")).toBeVisible(SLOW);
 
   // An earlier browser's run may have turned it off already.
   const turnOff = page.getByRole("button", { name: "Turn off the password" });
   if (await turnOff.isVisible()) await turnOff.click();
-  await expect(turnOff).toBeHidden();
+  await expect(turnOff).toBeHidden(SLOW);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByText("Use a password").click();
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByText("The password is turned off")).toBeVisible();
+  await expect(page.getByText("The password is turned off")).toBeVisible(SLOW);
 });

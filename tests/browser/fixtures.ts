@@ -29,8 +29,8 @@ export function forgetLimits() {
   for (const day of days) rmSync(day, { recursive: true });
 }
 
-/** The local server prepares each page and function the first time it's asked for. */
-const SLOW = { timeout: 20_000 };
+/** Signing in takes several requests, and the local server is slow to answer each one. */
+export const SLOW = { timeout: 20_000 };
 
 /** Signs me in with a make-believe passkey. The password lets me add it once, and later tests reuse it. */
 export async function signIn(page: Page, next = "/studio/") {
