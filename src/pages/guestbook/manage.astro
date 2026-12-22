@@ -1,0 +1,106 @@
+---
+// Where I delete a note. The API checks the password on each delete, and the page never stores it.
+import Base from "../../layouts/Base.astro";
+---
+
+<Base title="Manage notes" description="For Chris." noindex>
+  <h1>Manage notes</h1>
+  <p class="intro">Notes post on their own. This page is for taking one down.</p>
+  <form>
+    <label>
+      Password <input id="key" type="password" autocomplete="current-password" />
+    </label>
+  </form>
+  <p id="status" role="status">
+    Loading notes…
+  </p>
+  <ul id="notes"></ul>
+</Base>
+
+<script>
+  const form = document.querySelector("form")!;
+  const key = document.querySelector<HTMLInputElement>("#key")!;
+  const status = document.querySelector<HTMLElement>("#status")!;
+  const list = document.querySelector<HTMLElement>("#notes")!;
+
+  const el = (tag: string, text: string) =>
+    Object.assign(document.createElement(tag), { textContent: text });
+
+  async function call(method: string, body?: object) {
+    const res = await fetch("/api/guestbook", {
+      method,
+      headers: { Authorization: `Bearer ${key.value}` },
+      body: body && JSON.stringify(body),
+    });
+    if (res.status === 429) throw new Error("Too many tries. Please wait a minute.");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    return data;
+  }
+
+  /** Runs a request and shows what went wrong if it fails. */
+  async function attempt(action: () => Promise<void>) {
+    try {
+      await action();
+    } catch (error) {
+      status.textContent = (error as Error).message;
+    }
+  }
+
+  function render(note: { id: string; name: string; message: string; createdAt: string }) {
+    const item = document.createElement("li");
+    const button = el("button", "Delete");
+    button.addEventListener("click", () =>
+      attempt(async () => {
+        await call("DELETE", { id: note.id });
+        item.remove();
+        status.textContent = "Deleted.";
+      }),
+    );
+    const date = new Date(note.createdAt).toLocaleString();
+    item.append(el("p", note.message), el("small", `${note.name}, ${date}`), button);
+    return item;
+  }
+
+  form.addEventListener("submit", (event) => event.preventDefault());
+
+  attempt(async () => {
+    const { notes } = await call("GET");
+    list.append(...notes.map(render));
+    status.textContent = notes.length ? "" : "No notes yet.";
+  });
+</script>
+
+<style>
+  .intro {
+    margin-top: 14px;
+    color: var(--quiet);
+  }
+  form {
+    margin-top: 28px;
+    max-width: 360px;
+  }
+  #status {
+    min-height: 1.65em;
+    margin: 16px 0;
+    color: var(--quiet);
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  ul :global(li) {
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+  }
+  ul :global(p) {
+    white-space: pre-line;
+  }
+  ul :global(small) {
+    display: block;
+    margin-bottom: 10px;
+    color: var(--quiet);
+    font-size: 15px;
+  }
+</style>

@@ -1,0 +1,55 @@
+/** Where notes are kept: one JSON entry per note in Netlify Blobs. */
+import { randomUUID } from "node:crypto";
+import { getStore } from "@netlify/blobs";
+import type { Context } from "@netlify/functions";
+
+export interface Note {
+  name: string;
+  message: string;
+  createdAt: string;
+}
+
+const PREFIX = "notes/";
+
+/** Previews get their own store, so testing never touches the live notes. */
+export function openStore(context: Context) {
+  const isLive = context.deploy?.context === "production";
+  const store = getStore({
+    name: isLive ? "guestbook" : "guestbook-preview",
+    consistency: "strong",
+  });
+
+  return {
+    /** Newest first. Ids start with an ISO date, so sorting them sorts by time. */
+    async list(limit: number) {
+      const { blobs } = await store.list({ prefix: PREFIX });
+      const keys = blobs
+        .map((blob) => blob.key)
+        .sort()
+        .reverse()
+        .slice(0, limit);
+
+      const notes = await Promise.all(
+        keys.map(async (key) => {
+          const note: Note | null = await store.get(key, { type: "json" });
+          return note && { id: key.slice(PREFIX.length), ...note };
+        }),
+      );
+      return notes.filter((note) => note !== null);
+    },
+
+    /** How many notes were left on a day, given as YYYY-MM-DD. */
+    async countOn(day: string) {
+      const { blobs } = await store.list({ prefix: PREFIX + day });
+      return blobs.length;
+    },
+
+    async add(note: Note) {
+      await store.setJSON(`${PREFIX}${note.createdAt}_${randomUUID()}`, note);
+    },
+
+    async remove(id: string) {
+      await store.delete(PREFIX + id);
+    },
+  };
+}
