@@ -64,11 +64,13 @@ import Studio from "../../layouts/Studio.astro";
   function visitRow(visit: Visit) {
     const { path, source, campaign, reading, clicks, at, city, place, device, browser } = visit;
     const seconds = Math.round(reading?.seconds.reduce((total, part) => total + part, 0) ?? 0);
-    const time = seconds < 60 ? `${seconds} seconds` : `${Math.round(seconds / 60)} min`;
+    const time = seconds < 60 ? `${seconds} sec` : `${Math.round(seconds / 60)} min`;
     return row(
       make("a", { href: path }, path),
       list(moment(at), city, place, device, browser),
-      source && `Came from ${source}${campaign ? `, campaign ${campaign}` : ""}`,
+      source &&
+        source !== "direct" &&
+        `Came from ${source}${campaign ? `, campaign ${campaign}` : ""}`,
       reading && `Got ${reading.reached * 10}% of the way down, in ${time}`,
       clicks.length > 0 && `Clicked ${clicks.join(", ")}`,
     );
@@ -84,7 +86,10 @@ import Studio from "../../layouts/Studio.astro";
         ["Email", emails.map(({ email, from }) => `${email} (from ${from})`).join(", ")],
         ["Where", list(city, place)],
         ["Uses", list(device, browser, system)],
-        ["First came from", first],
+        [
+          "First came from",
+          first === "direct" ? "A direct visit, or an app that doesn’t say" : first,
+        ],
         ["Said yes", moment(agreedAt)],
         ["Last here", visits[0] && timeAgo(visits[0].at)],
       ],
@@ -115,7 +120,7 @@ import Studio from "../../layouts/Studio.astro";
     show(
       agent,
       [
-        ["Runs on", runsOn],
+        ["Runs on", runsOn === "Other" ? undefined : runsOn],
         ["Identity", proof],
         ["Why it came", purpose === "unknown" ? undefined : purpose],
         ["Requests", requests.toLocaleString()],

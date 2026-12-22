@@ -257,7 +257,9 @@ import Studio from "../../layouts/Studio.astro";
       ["Agent", "Why it came", "Last here", "Requests"],
       stats.agents.map(({ id, agent, runsOn, identity, purpose, lastAt, requests }) => {
         const query = new URLSearchParams({ agent: id, days: range.value });
-        const about = [runsOn && `on ${runsOn}`, identity].filter(Boolean).join(", ");
+        const about = [runsOn && runsOn !== "Other" && `on ${runsOn}`, identity]
+          .filter(Boolean)
+          .join(", ");
         return [
           make(
             "div",
