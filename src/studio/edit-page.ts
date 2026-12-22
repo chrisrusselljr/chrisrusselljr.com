@@ -59,8 +59,14 @@ function changes(): Partial<Text> {
 }
 const hasChanges = () => Object.keys(changes()).length > 0;
 
+/** The line in the bar, with a dot: hollow until the post is on the site, and filled in once it is. */
+function say(text: string, dot: "busy" | "waiting" | "live" | "none" = "none") {
+  status.textContent = text;
+  status.dataset.dot = dot;
+}
+
 const showError = (error: unknown) => {
-  status.textContent = (error as Error).message;
+  say((error as Error).message);
   find("#problem").textContent = (error as Error).message; // the bar is hard to see behind a dialog
 };
 
@@ -74,7 +80,7 @@ function save() {
     .then(async () => {
       const changed = changes();
       if (clash || !Object.keys(changed).length) return;
-      status.textContent = "Saving…";
+      say("Saving…", "busy");
       busy = true;
       try {
         show(await call<PostState>("PUT", path, { version: state.version, changes: changed }));
@@ -94,7 +100,7 @@ function changed() {
   showSearchResult();
   preview.update();
   if (clash) return;
-  status.textContent = "Typing…";
+  say("Typing…", "busy");
   clearTimeout(timer);
   timer = window.setTimeout(save, SAVE_DELAY);
 }
@@ -103,7 +109,7 @@ async function findClash() {
   const newer = await call<PostState>("GET", path);
   clash = newer.version !== state.version;
   find("#clash").hidden = !clash;
-  if (clash) status.textContent = "Not saved";
+  if (clash) say("Not saved");
   return clash;
 }
 
@@ -124,11 +130,9 @@ function show(next: PostState) {
   state = next;
   find("#problem").textContent = "";
   const { live, note } = state.post;
-  status.textContent = !live
-    ? "Draft saved"
-    : state.edited
-      ? "Saved, not on the site yet"
-      : "On the site";
+  if (!live) say("Draft saved", "waiting");
+  else if (state.edited) say("Saved, not on the site yet", "waiting");
+  else say("On the site", "live");
   publish.textContent = live ? "Publish changes" : "Publish";
   publish.disabled = !mayPublish || state.blockers.length > 0 || (live !== null && !state.edited);
   slug.readOnly = live !== null;
@@ -190,7 +194,7 @@ async function checkForChanges() {
 async function addImages(files: File[]) {
   try {
     for (const file of files) {
-      status.textContent = "Uploading image…";
+      say("Uploading image…", "busy");
       const src = await uploadImage(file);
       editor.chain().focus().setImage({ src }).run();
     }
@@ -300,7 +304,10 @@ function connectButtons() {
         throw error;
       }
       publishing.close();
-      showToast("It’s on your site.", { text: "View it", href: `/blog/${state.post.slug}/` });
+      status.classList.add("just-published");
+      showToast("It’s on your site.", {
+        link: { text: "View it", href: `/blog/${state.post.slug}/` },
+      });
     }),
   );
   find("#unpublish").addEventListener("click", () =>

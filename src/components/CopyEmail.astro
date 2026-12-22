@@ -11,18 +11,20 @@ import { EMAIL } from "../config";
 <script>
   import { showToast } from "../scripts/toast";
 
-  for (const link of document.querySelectorAll<HTMLElement>(".copy-email")) {
-    link.addEventListener("click", async (event) => {
+  for (const anchor of document.querySelectorAll<HTMLElement>(".copy-email")) {
+    const email = anchor.dataset.email!;
+    anchor.addEventListener("click", async (event) => {
       event.preventDefault();
-      const other =
+      const link =
         location.pathname === "/message/"
           ? undefined
           : { text: "Or write to me here", href: "/message/" };
       try {
-        await navigator.clipboard.writeText(link.dataset.email!);
-        showToast("Email copied", other);
+        await navigator.clipboard.writeText(email);
+        showToast("Email copied", { link });
       } catch {
-        showToast(link.dataset.email!, other); // Copying was blocked, so show it instead.
+        // Copying was blocked, so show it instead.
+        showToast(email, { link, isProblem: true });
       }
     });
   }

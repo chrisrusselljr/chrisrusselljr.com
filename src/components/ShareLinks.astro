@@ -1,5 +1,6 @@
 ---
 // Ways to pass a post on. These are plain links, so no other company's script runs here.
+import Check from "@lucide/astro/icons/check";
 import Link from "@lucide/astro/icons/link";
 
 interface Props {
@@ -27,7 +28,8 @@ const email = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComp
 <div id="share" role="group" aria-label="Share this post" data-title={title} data-url={url}>
   <span aria-hidden="true">Share</span>
   <button type="button" id="copy-link" data-count="copy-link">
-    <Link size={17} aria-hidden="true" /> Copy link
+    <Link size={17} aria-hidden="true" />
+    <Check size={17} aria-hidden="true" /> Copy link
   </button>
   <a href={linkedIn} target="_blank" rel="noopener" aria-label="Share on LinkedIn">
     LinkedIn
@@ -50,12 +52,17 @@ const email = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComp
   const share = document.querySelector<HTMLElement>("#share")!;
   const { title, url } = share.dataset as { title: string; url: string };
 
-  share.querySelector("#copy-link")!.addEventListener("click", async () => {
+  const copy = share.querySelector<HTMLButtonElement>("#copy-link")!;
+  let timer: number;
+  copy.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(url);
       showToast("Link copied");
+      copy.classList.add("copied");
+      clearTimeout(timer);
+      timer = window.setTimeout(() => copy.classList.remove("copied"), 2000);
     } catch {
-      showToast(url); // Copying was blocked, so show it instead.
+      showToast(url, { isProblem: true }); // Copying was blocked, so show it instead.
     }
   });
 
@@ -98,6 +105,19 @@ const email = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComp
     border: 0;
     background: none;
     font-weight: 400;
+  }
+  /* The link icon turns into a tick for a moment. */
+  #copy-link:not(.copied) :global(.lucide-check),
+  .copied :global(.lucide-link) {
+    display: none;
+  }
+  .copied :global(.lucide-check) {
+    color: var(--link);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .copied :global(.lucide-check) {
+      animation: pop 0.3s cubic-bezier(0.3, 1.5, 0.6, 1);
+    }
   }
   button[hidden] {
     display: none;

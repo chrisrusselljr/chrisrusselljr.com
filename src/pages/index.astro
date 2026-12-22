@@ -1,4 +1,5 @@
 ---
+import Craft, { type Name } from "../components/Craft.astro";
 import Base from "../layouts/Base.astro";
 import { cachePage, listPosts } from "../lib/posts";
 import { curlQuotes } from "../lib/text";
@@ -22,32 +23,37 @@ Astro.response.headers.set(
 const topLine =
   "I put AI agents to work in the messy parts of a business, starting with how companies buy things.";
 
-// One step per role. The resume page has the details.
-const path = [
+// One step per role, each with something that flies a little higher. The resume page has the details.
+const path: { years: string; role: string; craft: Name; about: string }[] = [
   {
     years: "2023 to now",
     role: "Software engineer",
+    craft: "Saucer",
     about:
       "SpaceX. Procurement and finance systems, then the AI Platform team, and now AI agents for purchasing.",
   },
   {
     years: "2021 to 2023",
     role: "Supply chain systems analyst",
+    craft: "Rocket",
     about: "SpaceX. Python and SQL that kept production milestones and part data in sync.",
   },
   {
     years: "2019 to 2021",
     role: "Buyer",
+    craft: "Airliner",
     about: "Volvo Cars, then SpaceX. Steel, paint and stampings, then machined parts for Dragon.",
   },
   {
     years: "2017 to 2019",
     role: "Supply chain analyst",
+    craft: "Balloon",
     about: "TRU Simulation + Training. Connected engineering and operations on procurement.",
   },
   {
     years: "2015 to 2017",
     role: "Mechanical engineer",
+    craft: "PaperPlane",
     about: "TRU Simulation + Training. Upgrades and repairs for C-17 training systems.",
   },
 ];
@@ -120,11 +126,14 @@ const website = {
 
   <h2>How I got here</h2>
   <dl>
-    {path.map(({ years, role, about }) => (
+    {path.map(({ years, role, craft, about }) => (
       <div>
         <dt>{years}</dt>
         <dd>
           <strong>{role}</strong> {about}
+          <span class="flying">
+            <Craft name={craft} />
+          </span>
         </dd>
       </div>
     ))}
@@ -134,7 +143,9 @@ const website = {
   <ul>
     {latestPosts.map((post) => (
       <li>
-        <a href={post.url}>{curlQuotes(post.title)}</a>
+        <a class="title-link" href={post.url}>
+          {curlQuotes(post.title)}
+        </a>
         <time datetime={post.publishedAt.toISOString().slice(0, 10)}>
           {monthOf(post.publishedAt)}
         </time>
@@ -220,6 +231,34 @@ const website = {
     background: var(--edge);
     opacity: 0.5;
   }
+  /* The line draws itself as it scrolls into view, and pointing at a role picks out its dot. */
+  @media (prefers-reduced-motion: no-preference) {
+    dl div::before {
+      transition: border-color var(--quick);
+    }
+    .flying {
+      transition: translate var(--settle);
+    }
+    dl div:hover .flying {
+      translate: 4px -5px;
+    }
+    @supports (animation-timeline: view()) {
+      dl div:not(:last-child)::after {
+        transform-origin: top;
+        animation: draw linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry calc(100% + 120px);
+      }
+    }
+  }
+  dl div:hover::before {
+    border-color: var(--link);
+  }
+  @keyframes draw {
+    from {
+      transform: scaleY(0);
+    }
+  }
   dt,
   time {
     color: var(--quiet);
@@ -229,6 +268,12 @@ const website = {
   }
   dd {
     margin: 0;
+    padding-right: 68px;
+  }
+  .flying {
+    position: absolute;
+    top: 6px;
+    right: 0;
   }
   strong {
     display: block;
@@ -269,6 +314,12 @@ const website = {
       --line-at: 0px;
       grid-template-columns: 1fr;
       padding-left: 30px;
+    }
+    dd {
+      padding-right: 56px;
+    }
+    .flying {
+      top: 28px;
     }
     li {
       padding: 0;
