@@ -1,0 +1,53 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { PASSWORD } from "./fixtures.ts";
+
+test("I write a draft, watch the preview, and publish it", async ({ page, browser }, testInfo) => {
+  test.slow(); // the local server prepares each page the first time it's opened
+  const { name } = testInfo.project; // both sizes share one blog, so each needs its own post
+  const title = `A post from ${name}`;
+  const address = `/blog/a-post-from-${name}/`;
+
+  await page.goto("/studio/");
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "New post" }).click();
+
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+  await page.getByRole("textbox", { name: "Title" }).press("Enter");
+  await expect(page.getByRole("textbox", { name: "Post" })).toBeFocused();
+  await page.keyboard.type("/head");
+  await page.getByRole("option", { name: "Heading", exact: true }).click();
+  await page.keyboard.type("Why");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Because.");
+  await expect(page.getByRole("status").first()).toHaveText("Draft saved");
+
+  // The preview is the real page, and only I can see it.
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  const preview = page.frameLocator("#frame");
+  await expect(preview.getByRole("heading", { name: title })).toBeVisible();
+  await expect(preview.getByRole("heading", { name: "Why" })).toBeVisible();
+  const visitor = await (await browser.newContext()).newPage();
+  expect((await visitor.goto(address))?.status()).toBe(404);
+
+  await page.getByRole("button", { name: "Publish…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Publish" });
+  await expect(dialog.getByRole("button", { name: "Publish" })).toBeDisabled();
+  await dialog.getByLabel("Description").fill("A short test.");
+  const { violations } = await new AxeBuilder({ page }).exclude("#frame").analyze();
+  expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
+  await dialog.getByRole("button", { name: "Publish" }).click();
+  await expect(page.locator("#toast")).toContainText("It's on your site.");
+
+  await visitor.goto("/blog/");
+  await visitor.getByRole("link", { name: title }).click();
+  await expect(visitor).toHaveURL(address);
+  await expect(visitor.getByText("Because.")).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Edit this post" })).toBeHidden();
+  await visitor.context().close();
+
+  await page.goto(address);
+  await page.getByRole("link", { name: "Edit this post" }).click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(title);
+});

@@ -52,7 +52,7 @@
     "@modelcontextprotocol/client": "^2.6.0",
     "@netlify/edge-functions": "^5.1.1",
     "@netlify/functions": "^7.1.1",
-    "@playwright/test": "^1.63.0",
+    "@playwright/test": "^1.66.1",
     "@types/hast": "^3.0.5",
     "@types/node": "^24.19.5",
     "prettier": "^3.10.3",
