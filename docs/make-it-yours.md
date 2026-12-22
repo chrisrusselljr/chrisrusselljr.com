@@ -1,9 +1,6 @@
 # Make it yours
 
-Start with the [three steps in the README](../README.md#make-it-yours). This page has the rest.
-
-If you'd rather not use GitHub's template button, clone this repository, run `npm install` and
-`npm run setup`, then delete the `.git` folder and run `git init` to start a history of your own.
+Start with [the commands in the README](../README.md#make-it-yours). This page has the rest.
 
 ## What setup does
 
@@ -16,7 +13,7 @@ It asks for your name, your site's address, email, job, employer, LinkedIn and G
 - deletes itself, these docs, and everything else that only makes sense here
 
 Nothing is sent anywhere, and it won't start if you have changes that aren't committed. To undo it, run
-`git restore . && git clean -fd` before you commit.
+`git restore . && git clean -fd` before you delete `.git`.
 
 To skip the questions, give the answers up front:
 
@@ -46,7 +43,7 @@ open them, so keep three there if you want to run the tests. New posts are easie
 
 ## Put it online
 
-1. Push your copy to a GitHub repository of your own.
+1. Commit your copy, and push it to a GitHub repository of your own.
 2. In Netlify, choose **Add new project > Import an existing project** and pick the repository. The build
    settings are already in `netlify.toml`.
 3. Under **Project configuration > Environment variables**, add `GUESTBOOK_KEY`: a long password that you

@@ -37,16 +37,16 @@ abusing it.
 You need [Node](https://nodejs.org) 22.23 or later, and a free Netlify account when you're ready to put
 it online.
 
-1. Press **Use this template** at the top of this page on GitHub, and make a repository of your own.
-2. Clone your new repository, then run this inside it:
+```sh
+git clone https://github.com/chrisrusselljr/chrisrusselljr.com my-site
+cd my-site
+npm install
+npm run setup               # asks who you are, then fills it in
+rm -rf .git && git init     # starts a history of your own
+npm run dev                 # your site, on your computer
+```
 
-   ```sh
-   npm install
-   npm run setup    # asks who you are, then fills it in
-   npm run dev      # your site, on your computer
-   ```
-
-3. Write over the starters, and [put it online](docs/make-it-yours.md#put-it-online).
+Then write over the starters, and [put it online](docs/make-it-yours.md#put-it-online).
 
 [Make it yours](docs/make-it-yours.md) has the details: what setup changes, where everything is, and
 which parts are optional.
