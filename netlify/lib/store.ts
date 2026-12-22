@@ -10,6 +10,7 @@ export interface Note {
 }
 
 const PREFIX = "notes/";
+const SENT = "messages-sent/";
 
 /** Previews get their own store, so testing never touches the live notes. */
 export function openStore(context: Context) {
@@ -50,6 +51,16 @@ export function openStore(context: Context) {
 
     async remove(id: string) {
       await store.delete(PREFIX + id);
+    },
+
+    /** Private messages are only counted here. What they say goes to my inbox and nowhere else. */
+    async countMessage(sentAt: string) {
+      await store.set(`${SENT}${sentAt}_${randomUUID()}`, "");
+    },
+
+    async countMessagesOn(day: string) {
+      const { blobs } = await store.list({ prefix: SENT + day });
+      return blobs.length;
     },
   };
 }

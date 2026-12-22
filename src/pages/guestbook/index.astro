@@ -1,6 +1,8 @@
 ---
 // Visitors read notes here and leave their own, which show up right away.
+// When I'm signed in, each note also has a Delete button.
 import Base from "../../layouts/Base.astro";
+import BotTrap from "../../components/BotTrap.astro";
 ---
 
 <Base title="Guestbook" description="Stop by and say hi.">
@@ -9,29 +11,36 @@ import Base from "../../layouts/Base.astro";
 
   <form id="sign">
     <label>
-      Your name <input id="name" name="name" maxlength="60" autocomplete="name" required />
+      Your name <input name="name" maxlength="60" autocomplete="name" required />
     </label>
     <label>
-      Your note <textarea id="message" name="message" rows="3" maxlength="500" required></textarea>
+      Your note <textarea name="message" rows="3" maxlength="500" required></textarea>
     </label>
-    {/* Hidden from people. Bots that fill it in are ignored by the API. */}
-    <label class="trap" aria-hidden="true">
-      Website <input name="website" tabindex="-1" autocomplete="off" />
-    </label>
+    <BotTrap />
     <button>Sign the guestbook</button>
-    <p id="status" role="status"></p>
+    <p role="status"></p>
   </form>
 
   <section aria-label="Notes">
+    <p id="owner" hidden>
+      You're signed in, so you can delete notes.{" "}
+      <button type="button" class="plain">
+        Sign out
+      </button>
+    </p>
     <p id="empty">Loading notes…</p>
     <ul id="notes"></ul>
   </section>
 </Base>
 
 <script>
+  import { onSubmit, sendForm } from "../../scripts/send";
+  import { showToast } from "../../scripts/toast";
+
+  type Note = { id: string; name: string; message: string; createdAt: string };
+
   const form = document.querySelector<HTMLFormElement>("#sign")!;
-  const button = form.querySelector("button")!;
-  const status = document.querySelector<HTMLElement>("#status")!;
+  const owner = document.querySelector<HTMLElement>("#owner")!;
   const empty = document.querySelector<HTMLElement>("#empty")!;
   const list = document.querySelector<HTMLElement>("#notes")!;
 
@@ -39,78 +48,69 @@ import Base from "../../layouts/Base.astro";
   const el = (tag: string, text: string) =>
     Object.assign(document.createElement(tag), { textContent: text });
 
-  function render(note: { name: string; message: string; createdAt: string }) {
+  function render(note: Note, isOwner: boolean) {
     const item = document.createElement("li");
     const date = new Date(note.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" });
     item.append(el("p", note.message), el("small", `${note.name}, ${date}`));
+    if (isOwner) item.append(deleteButton(note, item));
     return item;
+  }
+
+  function deleteButton(note: Note, item: HTMLElement) {
+    const button = el("button", "Delete");
+    button.className = "plain";
+    button.ariaLabel = `Delete the note from ${note.name}`;
+    button.addEventListener("click", async () => {
+      const res = await fetch("/api/guestbook", {
+        method: "DELETE",
+        body: JSON.stringify({ id: note.id }),
+      }).catch(() => null);
+      if (res?.ok) {
+        item.remove();
+        showToast("Note deleted");
+      } else {
+        button.textContent = "Didn't delete. Try again";
+      }
+    });
+    return button;
   }
 
   async function showNotes() {
     try {
       const res = await fetch("/api/guestbook");
       if (!res.ok) throw new Error(String(res.status));
-      const { notes } = await res.json();
+      const { notes, isOwner } = await res.json();
       empty.textContent = "No notes yet. Yours could be the first.";
       empty.hidden = notes.length > 0;
-      list.replaceChildren(...notes.map(render));
+      owner.hidden = !isOwner;
+      list.replaceChildren(...notes.map((note: Note) => render(note, isOwner)));
     } catch {
       empty.textContent = "The notes didn't load. Please refresh the page to try again.";
     }
   }
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    button.disabled = true;
-    status.textContent = "Sending…";
-    try {
-      const res = await fetch("/api/guestbook/sign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.fromEntries(new FormData(form))),
-      });
-      if (res.ok) {
-        const { note } = await res.json();
-        list.prepend(render(note));
-        empty.hidden = true;
-        form.reset();
-        status.textContent = "Thanks for stopping by. Your note is up.";
-      } else if (res.status === 429) {
-        status.textContent =
-          "That was a lot of tries. Please wait a few minutes and send it again.";
-      } else {
-        status.textContent = (await res.json()).error;
-      }
-    } catch {
-      status.textContent = "Your note didn't send. Please try again.";
-    }
-    button.disabled = false;
+  onSubmit(form, async () => {
+    await sendForm(form, "/api/guestbook/sign");
+    form.reset();
+    showToast("Your note is up. Thanks for stopping by.");
+    await showNotes();
+  });
+
+  owner.querySelector("button")!.addEventListener("click", async () => {
+    await fetch("/api/studio/session", { method: "DELETE" });
+    await showNotes();
   });
 
   showNotes();
 </script>
 
 <style>
-  .intro {
-    margin-top: 14px;
-    color: var(--quiet);
-  }
-  form {
-    display: grid;
-    gap: 16px;
-    margin: 32px 0 44px;
-  }
-  .trap {
-    position: absolute;
-    left: -9999px;
-  }
-  #status {
-    min-height: 1.65em;
-    color: var(--quiet);
-    font-size: 16px;
-  }
+  #owner,
   #empty {
     color: var(--quiet);
+  }
+  #owner {
+    margin-bottom: 20px;
   }
   ul {
     list-style: none;
@@ -129,5 +129,8 @@ import Base from "../../layouts/Base.astro";
     margin-top: 6px;
     color: var(--quiet);
     font-size: 15px;
+  }
+  ul :global(button) {
+    margin-top: 10px;
   }
 </style>

@@ -7,42 +7,45 @@ hosted on [Netlify](https://www.netlify.com).
 
 ## How it works
 
-- **Pages** are plain HTML and CSS, built ahead of time. Only the guestbook uses JavaScript.
-- **The guestbook** is two small serverless functions that keep each note as a JSON entry in
+- **Pages** are plain HTML and CSS, built ahead of time. Only the forms use JavaScript.
+- **The guestbook** keeps each note as a JSON entry in
   [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/). A guestbook has a
   handful of small notes and no queries, so it doesn't need a database to run or pay for.
-- **Notes post right away.** There's no sign-in and nothing for me to approve. Each note goes through
-  a few checks first, and I can delete one later if I need to.
+- **Notes post right away.** There's no account to make and nothing for me to approve. I get an email
+  about each one, and when I'm signed in the guestbook shows me a Delete button.
+- **Messages** come to my inbox through [Resend](https://resend.com) and aren't kept on the site.
 
 ```mermaid
 flowchart LR
-  visitor([Visitor]) -- signs --> rate{Too many tries?}
-  rate -- no --> checks{Link, profanity<br/>or bot?}
-  checks -- no --> notes[(Notes)]
-  notes -- shown on --> page[Guestbook page]
-  rate -- yes --> stop[Not posted]
-  checks -- yes --> stop
-  me([Chris]) -. can delete .-> notes
+  visitor([Visitor]) -- note or message --> limits{Too many?}
+  limits -- no --> checks{Looks right?}
+  checks -- note --> notes[(Notes)] --> page[Guestbook page]
+  checks -- note or message --> inbox[My inbox]
+  limits -- yes --> stop[Turned away]
+  checks -- no --> stop
 ```
 
-| Risk           | What stops it                                                                  |
-| -------------- | ------------------------------------------------------------------------------ |
-| Spam           | No links or email addresses, and a hidden field that only bots fill in         |
-| Profanity      | A word filter that sees through swaps like `$` for `s` and spaced-out letters  |
-| Flooding       | Five tries per visitor every three minutes, and 50 notes a day across everyone |
-| Code injection | Notes are only ever shown as plain text                                        |
-| Tampering      | Deleting needs a password, which is checked on the server                      |
+| Risk             | What stops it                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| Spam             | A hidden field that only bots fill in, and no links or email addresses in notes         |
+| Profanity        | A word filter for notes that sees through swaps like `$` for `s` and spaced-out letters |
+| Flooding         | Five tries per visitor every three minutes, 50 notes and 30 messages a day in total     |
+| Code injection   | Notes are only ever shown as plain text                                                 |
+| Email abuse      | Email only ever goes to me, whatever a visitor sends                                    |
+| Password guesses | Ten tries a minute for each visitor, and short passwords are refused                    |
+| Stolen sign-ins  | A signed cookie that scripts can't read, and deletes only work from this site's pages   |
 
 ## Where things are
 
 ```
-netlify/functions/                guestbook API: one function reads and deletes, one adds
-netlify/lib/                      note storage and moderation
+netlify/functions/                the API: read and delete notes, take notes and messages, sign in
+netlify/lib/                      the rules behind it: checks, storage, email and sign-in
 src/config.ts                     name, description and links
+src/components/                   small pieces shared by pages, such as the pop-up message
 src/layouts/                      page shell and blog post layout
 src/pages/                        one file per page, posts in blog/
 src/styles/global.css             colors, type and form styles
-tests/                            guestbook tests
+tests/                            guestbook, message and sign-in tests
 ```
 
 ## Run it
@@ -61,9 +64,13 @@ To run the guestbook locally too, use `npx netlify dev`.
 
 ## Settings
 
-| Variable        | What it does                                         |
-| --------------- | ---------------------------------------------------- |
-| `GUESTBOOK_KEY` | Password for deleting notes at `/guestbook/manage/`. |
+| Variable         | What it does                                                                     |
+| ---------------- | -------------------------------------------------------------------------------- |
+| `GUESTBOOK_KEY`  | My password, at `/guestbook/manage/`. It needs at least 12 characters.           |
+| `RESEND_API_KEY` | Lets the site email me. Without it, notes still post but messages can't be sent. |
 
-Set it in Netlify under **Project configuration > Environment variables**. A new value takes effect on
+Set them in Netlify under **Project configuration > Environment variables**. New values take effect on
 the next deploy.
+
+The Resend account must use the address in `src/config.ts`, because its free sender can only write to
+the account's owner. Give the key sending access only.

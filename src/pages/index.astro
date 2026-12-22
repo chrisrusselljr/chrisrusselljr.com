@@ -21,7 +21,7 @@ const profile = {
     name: NAME,
     description: DESCRIPTION,
     url: Astro.site,
-    image: new URL("/images/chris-528.webp", Astro.site),
+    image: new URL("/images/chris-600.webp", Astro.site),
     jobTitle: "Senior Software Engineer",
     worksFor: { "@type": "Organization", name: "SpaceX" },
     sameAs: [LINKEDIN, GITHUB],
@@ -46,20 +46,21 @@ const website = {
   />
   <header>
     <img
-      src="/images/chris-264.webp"
-      srcset="/images/chris-264.webp 264w, /images/chris-528.webp 528w"
-      sizes="132px"
-      width="132"
-      height="132"
-      alt="Chris laughing and looking up, outdoors by a marsh"
+      src="/images/chris-380.webp"
+      srcset="/images/chris-380.webp 380w, /images/chris-600.webp 600w"
+      sizes="(max-width: 555px) 75vw, 380px"
+      width="380"
+      height="380"
+      alt="Chris smiling in a white shirt, with beach dunes behind"
       fetchpriority="high"
     />
-    <div>
-      <h1>Hi, I'm {NAME}</h1>
-      <p>
-        Senior software engineer at <a href="https://www.spacex.com/">SpaceX</a>
-      </p>
-    </div>
+    <h1>Hi, I'm {NAME}</h1>
+    <p>
+      Senior software engineer at{" "}
+      <a href="https://www.spacex.com/" target="_blank">
+        SpaceX
+      </a>
+    </p>
   </header>
 
   <p>
@@ -110,17 +111,14 @@ const website = {
   </section>
 
   <p>
-    Passing through? <a href="/guestbook/">Sign the guestbook</a>.
+    Passing through? <a href="/guestbook/">Sign the guestbook</a>, or{" "}
+    <a href="/message/">send me a message</a>.
   </p>
 </Base>
 
 <style>
   header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 20px 28px;
-    margin-bottom: 32px;
+    margin-bottom: 28px;
   }
   header p {
     margin-top: 8px;
@@ -128,6 +126,9 @@ const website = {
   }
   img {
     display: block;
+    width: min(75%, 380px);
+    height: auto;
+    margin: 0 auto 32px;
     border-radius: 50%;
   }
   p + p {

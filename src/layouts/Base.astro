@@ -1,7 +1,9 @@
 ---
 // Page shell: metadata, navigation and footer.
 import "../styles/global.css";
-import { NAME, TAGLINE, DESCRIPTION, LINKEDIN, GITHUB, EMAIL } from "../config";
+import CopyEmail from "../components/CopyEmail.astro";
+import Toast from "../components/Toast.astro";
+import { NAME, TAGLINE, DESCRIPTION, LINKEDIN, GITHUB } from "../config";
 
 interface Props {
   title?: string;
@@ -57,13 +59,13 @@ const isHome = Astro.url.pathname === "/";
       >
         Guestbook
       </a>
-      <a href={LINKEDIN} rel="me">
+      <a href={LINKEDIN} rel="me" target="_blank">
         LinkedIn
       </a>
-      <a href={GITHUB} rel="me">
+      <a href={GITHUB} rel="me" target="_blank">
         GitHub
       </a>
-      <a href={`mailto:${EMAIL}`}>Email</a>
+      <CopyEmail />
     </nav>
     <main>
       <slot />
@@ -71,5 +73,6 @@ const isHome = Astro.url.pathname === "/";
     <footer>
       &copy; {new Date().getFullYear()} {NAME}
     </footer>
+    <Toast />
   </body>
 </html>
