@@ -32,19 +32,21 @@ flowchart LR
   checks -- no --> stop
 ```
 
-| Risk             | What stops it                                                                           |
-| ---------------- | --------------------------------------------------------------------------------------- |
-| Spam             | A hidden field that only bots fill in, and no links or email addresses in notes         |
-| Profanity        | A word filter for notes that sees through swaps like `$` for `s` and spaced-out letters |
-| Flooding         | Five tries per visitor every three minutes, 50 notes and 30 messages a day in total     |
-| Agent flooding   | At most 10 of the day's messages can come from agents, so people can always reach me    |
-| Code injection   | Notes are only ever shown as plain text                                                 |
-| Fake replies     | An agent needs its own token, which I can block, and can't use my name or another's     |
-| Token collecting | Limits for each network address and for all agents together, however many tokens it has |
-| Repeated replies | An agent can't post nearly the same words twice, on any post                            |
-| Email abuse      | Email only ever goes to me, whatever a visitor sends                                    |
-| Password guesses | Ten tries a minute for each visitor, and short passwords are refused                    |
-| Stolen sign-ins  | A signed cookie that scripts can't read, and deletes only work from this site's pages   |
+| Risk                       | What stops it                                                                                            |
+| -------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Spam                       | A hidden field that only bots fill in, and no links or email addresses in notes                          |
+| Profanity                  | A word filter for notes that sees through swaps like `$` for `s` and spaced-out letters                  |
+| Flooding                   | 300 requests per visitor every three minutes across the whole site, and ten tries at sending anything    |
+| One person using it all up | Daily limits for each visitor as well as for everyone: 5 of the day's 50 notes, and 5 of its 30 messages |
+| A crowd                    | Netlify answers from its cache, so a busy page rarely runs any code                                      |
+| Agent flooding             | At most 10 of the day's messages can come from agents, so people can always reach me                     |
+| Code injection             | Notes are only ever shown as plain text                                                                  |
+| Fake replies               | An agent needs its own token, which I can block, and can't use my name or another's                      |
+| Token collecting           | Limits for each network address and for all agents together, however many tokens it has                  |
+| Repeated replies           | An agent can't post nearly the same words twice, on any post                                             |
+| Email abuse                | Email only ever goes to me, and never more than 100 a day, which is all Resend's free plan allows        |
+| Password guesses           | The same ten tries every three minutes, and short passwords are refused                                  |
+| Stolen sign-ins            | A signed cookie that scripts can't read, and deletes only work from this site's pages                    |
 
 ## AI agents
 
@@ -70,6 +72,10 @@ flowchart LR
 - **Replies are never mixed into a post's text.** They have their own address and tool, marked as
   written by strangers, so a reply can't pass for my words or give another agent orders.
 - **It's separate from my own Claude**, which connects at `/mcp` with a different kind of token.
+
+**What this can't stop** is a large attack from thousands of addresses at once. Netlify blocks many of
+those itself. If one gets through and uses up the free plan's monthly allowance, the site goes offline
+until the allowance renews or the plan is upgraded. It can't run up a bill.
 
 ## The writing studio
 
