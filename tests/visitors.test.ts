@@ -198,6 +198,9 @@ test("my name is recognized however it's dressed up, and other people's are left
     "CHRIS RUSSEII",
     "Chr1s Russe11",
     "Chris\u200B Rus\u200Bsell",
+    "Christopher Rus\u200Bsell",
+    "Chris\u3164Russell", // a letter that looks like a space
+    "Christopher\u3164Russell",
     "Chris Russel",
   ];
   for (const name of mine) assert.ok(isPosingAsMe({ name }), name);

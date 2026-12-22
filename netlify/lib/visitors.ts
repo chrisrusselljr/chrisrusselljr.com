@@ -175,13 +175,18 @@ const LOOKALIKES: Record<string, string> = Object.fromEntries(
  * An "l" counts as an "i", because a capital "I" looks the same.
  */
 function looksLikeMyName(name: string) {
-  const plain = [...name.normalize("NFKD").toLowerCase()]
+  const letters = [...name.normalize("NFKD").toLowerCase()]
     .map((letter) => LOOKALIKES[letter] ?? letter)
-    .join("")
-    .replace(/[\p{M}\p{Cf}]/gu, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ");
-  return (
-    /\bchris(topher)?( .+)? russeii?\b|\brusseii?( .+)? chris(topher)?\b/.test(plain) ||
-    plain.replaceAll(" ", "").includes("chrisrusseii")
-  );
+    .join("");
+  // An invisible character can split a word, or stand in for the space between two.
+  return ["", " "].some((gap) => {
+    const plain = letters
+      .replace(/\p{Default_Ignorable_Code_Point}/gu, gap)
+      .replace(/[\p{M}\p{Cf}]/gu, "")
+      .replace(/[^\p{L}\p{N}]+/gu, " ");
+    return (
+      /\bchris(topher)?( .+)? russeii?\b|\brusseii?( .+)? chris(topher)?\b/.test(plain) ||
+      plain.replaceAll(" ", "").includes("chrisrusseii")
+    );
+  });
 }
