@@ -22,7 +22,7 @@ function render(svg: string, width: number) {
 
 /** Initials on green. `corner` rounds it, and `size` is the height of the letters. */
 const badge = (initials: string, corner: number, size: number) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="${corner}" fill="${GREEN}"/><text x="50" y="${50 + size * 0.34}" fill="#fff" font-family="Newsreader, Georgia, serif" font-size="${size}" text-anchor="middle">${escape(initials)}</text></svg>\n`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="${corner}" fill="${GREEN}"/><text x="50" y="${50 + size * 0.34}" fill="#fff" font-family="Newsreader 16pt, Georgia, serif" font-size="${size}" text-anchor="middle">${escape(initials)}</text></svg>\n`;
 
 /** An .ico file is a short header in front of a PNG. */
 function toIco(png: Buffer, size: number) {
@@ -52,7 +52,7 @@ export function drawPictures(name: string, line: string) {
 
   const card = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
     <rect width="1200" height="630" fill="#fbfbfa"/>
-    <text x="88" y="320" fill="#1a1c1e" font-family="Newsreader" font-size="${name.length > 20 ? 76 : 104}">${escape(name)}</text>
+    <text x="88" y="320" fill="#1a1c1e" font-family="Newsreader 16pt" font-size="${name.length > 20 ? 76 : 104}">${escape(name)}</text>
     <text x="92" y="396" fill="#66696d" font-family="Inter" font-size="34">${escape(line)}</text>
   </svg>`;
   writeFileSync("public/images/share.png", render(card, 1200));
