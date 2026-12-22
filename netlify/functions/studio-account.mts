@@ -5,6 +5,7 @@
  *   GET    /api/studio/account                who I am here, how I signed in, and my passkeys
  *   POST   /api/studio/account/passkeys       start adding a passkey, or { newPasskey } to finish
  *   DELETE /api/studio/account/passkeys       { id }, removes one
+ *   PUT    /api/studio/account/password       turn my password back on
  *   DELETE /api/studio/account/password       turn my password off, now that I have a passkey
  *   DELETE /api/studio/account/sessions       sign out everywhere else
  *
