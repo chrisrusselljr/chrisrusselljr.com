@@ -10,8 +10,8 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import { BlobsServer } from "@netlify/blobs/server";
 import type { Context } from "@netlify/functions";
 import guestbook from "../netlify/functions/guestbook.mts";
-import session from "../netlify/functions/studio-session.mts";
 import submit from "../netlify/functions/submit.mts";
+import { session } from "../netlify/lib/session.ts";
 import { sendMessage } from "../netlify/lib/submissions.ts";
 
 const PASSWORD = "only-ever-used-in-these-tests";
@@ -62,12 +62,10 @@ const sign = (note: object) => post("/api/guestbook/sign", note);
 const message = (details: object) =>
   post("/api/message", { name: "Ada", email: "ada@example.com", message: "Hello!", ...details });
 
-async function read(cookie = "") {
-  const request = new Request(`${SITE}/api/guestbook`, { headers: { Cookie: cookie } });
-  return (await guestbook(request, context)).json();
+async function readNotes() {
+  const response = await guestbook(new Request(`${SITE}/api/guestbook`), context);
+  return (await response.json()).notes;
 }
-
-const readNotes = async () => (await read()).notes;
 
 async function signIn(password: string) {
   const request = new Request(`${SITE}/api/studio/session`, {
@@ -96,22 +94,32 @@ test("a note shows right away, newest first", async () => {
   assert.deepEqual(names, ["Grace", "Ada"]);
 });
 
-test("only the owner is recognized and can delete a note", async () => {
+test("only the owner can delete a note", async () => {
   await sign({ name: "Ada", message: "Hello!" });
   const [note] = await readNotes();
 
   assert.equal(await signIn("wrong"), "");
   for (const cookie of ["", "__Host-studio=made.up"]) {
-    assert.equal((await read(cookie)).isOwner, false);
     assert.equal(await remove(note.id, cookie), 401);
   }
 
   const cookie = await signIn(PASSWORD);
-  assert.equal((await read(cookie)).isOwner, true);
   assert.equal(await remove(note.id, cookie, "https://elsewhere.example"), 403);
   assert.equal((await readNotes()).length, 1);
 
   assert.equal(await remove(note.id, cookie), 200);
+  assert.deepEqual(await readNotes(), []);
+});
+
+test("the notes come from Netlify's cache, whatever follows the address", async () => {
+  const { headers } = await guestbook(new Request(`${SITE}/api/guestbook?1`), context);
+  assert.match(headers.get("Netlify-CDN-Cache-Control")!, /public.*max-age/);
+  assert.equal(headers.get("Netlify-Vary"), "query=none");
+  assert.equal(headers.get("Netlify-Cache-Tag"), "guestbook");
+});
+
+test("an oversized request is dropped before anything reads it", async () => {
+  assert.equal(await sign({ name: "Ada", message: "Hi", extra: "x".repeat(20_000) }), 400);
   assert.deepEqual(await readNotes(), []);
 });
 
