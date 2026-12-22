@@ -1,0 +1,161 @@
+---
+// How a post looks, wherever its text comes from.
+import Base from "./Base.astro";
+import ReadNext from "../components/ReadNext.astro";
+import ShareLinks from "../components/ShareLinks.astro";
+import { NAME } from "../config";
+import { curlQuotes, readingTime } from "../lib/text";
+
+interface Props {
+  title: string;
+  description: string;
+  /** The text in Markdown, to work out how long it takes to read. */
+  body: string;
+  /** Where readers find it, like /blog/a-post/. A draft is shown somewhere else. */
+  path: string;
+  publishedAt: Date;
+  updatedAt?: Date;
+  noindex?: boolean;
+}
+
+const { title, description, body, path, publishedAt, updatedAt, noindex } = Astro.props;
+const image = `${path}card.png`;
+
+const day = (date: Date) => date.toISOString().slice(0, 10);
+const longDate = (date: Date) =>
+  date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+const wasUpdated = updatedAt && day(updatedAt) !== day(publishedAt);
+
+// Tells search engines who wrote this and when.
+const details = {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  headline: title,
+  description,
+  datePublished: publishedAt.toISOString(),
+  dateModified: (updatedAt ?? publishedAt).toISOString(),
+  mainEntityOfPage: new URL(path, Astro.site).href,
+  image: new URL(image, Astro.site).href,
+  author: { "@type": "Person", name: NAME, url: new URL("/", Astro.site).href },
+};
+// "<" is escaped so that no title can close the script tag early.
+const structuredData = JSON.stringify(details).replaceAll("<", "\\u003c");
+---
+
+<Base {title} {description} {image} {noindex} type="article">
+  <script is:inline type="application/ld+json" set:html={structuredData} slot="head" />
+  <meta property="article:published_time" content={publishedAt.toISOString()} slot="head" />
+  <meta
+    property="article:modified_time"
+    content={(updatedAt ?? publishedAt).toISOString()}
+    slot="head"
+  />
+  <meta property="article:author" content={new URL("/", Astro.site)} slot="head" />
+  {!noindex && (
+    <link rel="alternate" type="text/markdown" href={path.replace(/\/$/, ".md")} slot="head" />
+  )}
+  <slot name="before" />
+  <article>
+    <header>
+      <h1>{curlQuotes(title)}</h1>
+      <p class="description">{curlQuotes(description)}</p>
+    </header>
+    <ul>
+      <li>
+        <a href="/" rel="author">
+          {NAME}
+        </a>
+      </li>
+      <li>
+        <time datetime={day(publishedAt)}>{longDate(publishedAt)}</time>
+      </li>
+      {wasUpdated && (
+        <li>
+          Updated <time datetime={day(updatedAt)}>{longDate(updatedAt)}</time>
+        </li>
+      )}
+      <li class="reading-time">{readingTime(body)}</li>
+    </ul>
+    <div class="prose" data-reading>
+      <slot />
+    </div>
+    <ShareLinks
+      title={curlQuotes(title)}
+      url={new URL(path, Astro.site)}
+      hasReplies={Astro.slots.has("after")}
+    />
+  </article>
+  <ReadNext {path} />
+  {/* Replies go here. They have to be in an element with the id "replies". */}
+  <slot name="after" />
+</Base>
+
+<style>
+  .description {
+    margin-top: 16px;
+    color: var(--quiet);
+    font: calc(var(--reading-size) + 1px) / 1.5 var(--serif);
+  }
+  article > ul {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 22px 0 0;
+    padding: 0;
+    color: var(--quiet);
+    font: 14px/22px var(--sans);
+    list-style: none;
+  }
+  article > ul a {
+    color: inherit;
+  }
+  article > .prose {
+    margin-top: 48px;
+  }
+  @media (max-width: 480px) {
+    article > .prose {
+      margin-top: 36px;
+    }
+  }
+
+  @media (max-width: 1175px) {
+    li:not(:last-child)::after {
+      content: "\00b7";
+      margin: 0 6px;
+    }
+  }
+  /* With room to spare, the details and share links sit in the margin. The text stays where it is
+     on every other page, and the share links follow along while it scrolls. */
+  @media (min-width: 1176px) {
+    article {
+      display: grid;
+      grid-template: auto auto 1fr / 204px minmax(0, 1fr);
+      column-gap: 40px;
+      margin-left: -244px;
+    }
+    header {
+      grid-column: 2;
+    }
+    article > .prose {
+      grid-row: 2 / span 2;
+      grid-column: 2;
+    }
+    article > ul {
+      display: block;
+      margin-top: 54px;
+    }
+    article > :global(#share) {
+      position: sticky;
+      top: 32px;
+      flex-direction: column;
+      align-items: flex-start;
+      align-self: start;
+      gap: 0;
+      margin-top: 24px;
+    }
+  }
+</style>

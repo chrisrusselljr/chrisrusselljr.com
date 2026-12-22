@@ -1,0 +1,152 @@
+/* The text of a post. The editor uses this too, so writing looks like reading. */
+.prose {
+  font: 400 var(--reading-size) / 1.6 var(--serif);
+}
+.prose :is(h2, h3) {
+  font: 500 27px/1.25 var(--serif);
+}
+/* Pages that explain something, rather than posts, keep the type of the rest of the site. */
+.prose.sans {
+  font: inherit;
+}
+.prose.sans :is(h2, h3) {
+  font: 600 19px/1.4 var(--sans);
+}
+.prose.sans blockquote {
+  font-style: normal;
+}
+.prose > * {
+  margin: 22px 0 0;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose > :is(h2, h3) {
+  margin-top: 46px;
+}
+/* A heading sits close to the text it introduces. */
+.prose > :is(h2, h3) + * {
+  margin-top: 8px;
+}
+.prose h3 {
+  font-size: 22px;
+}
+.prose strong {
+  font-weight: 600;
+}
+.prose a {
+  text-decoration-line: underline;
+}
+.prose :is(ul, ol) {
+  padding-left: 26px;
+}
+.prose li + li {
+  margin-top: 6px;
+}
+.prose li > :is(ul, ol) {
+  margin-top: 6px;
+}
+.prose blockquote {
+  padding-left: 20px;
+  border-left: 2px solid var(--line);
+  color: var(--quiet);
+  font-style: italic;
+}
+.prose hr {
+  margin: 40px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+.prose figure {
+  margin: 32px 0;
+}
+.prose figcaption {
+  margin-top: 10px;
+  color: var(--quiet);
+  font: 14px/1.5 var(--sans);
+}
+
+.prose code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--panel);
+  font:
+    0.8em/1.6 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+}
+.prose pre {
+  overflow-x: auto;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.prose pre code {
+  padding: 0;
+}
+
+.prose table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font: 15px/1.6 var(--sans);
+}
+.prose :is(th, td) {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.prose th {
+  background: var(--panel);
+  color: var(--bright);
+  font-weight: 500;
+}
+
+/* The heading above footnotes, which is only for screen readers. */
+.prose .sr-only {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+/* Code colors */
+.hljs-comment {
+  color: var(--quiet);
+}
+.hljs-keyword,
+.hljs-literal,
+.hljs-tag,
+.hljs-name {
+  color: light-dark(#1f5fbf, #94b8f0);
+}
+.hljs-string,
+.hljs-attr {
+  color: light-dark(#2a6b38, #9fd6a4);
+}
+.hljs-number,
+.hljs-built_in,
+.hljs-type {
+  color: light-dark(#855600, #f0c078);
+}
+.hljs-title {
+  color: light-dark(#7440a8, #d3b4f5);
+}
+
+@media (max-width: 480px) {
+  .prose h2 {
+    font-size: 24px;
+  }
+}

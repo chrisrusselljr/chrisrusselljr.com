@@ -1,72 +1,211 @@
-# Portfolio
+# chrisrusselljr.com
 
-Personal website of Chris Russell Jr.
+My personal site: a few pages, a blog I can write from Claude, and a guestbook. Built with [Astro](https://astro.build) and
+hosted on [Netlify](https://www.netlify.com).
 
-Made made using [Astro](https://astro.build).
+[![The home page: a photo, a short introduction and a work history](docs/home.png)](https://www.chrisrusselljr.com)
 
-Inspired by Nexxel's work [here](https://github.com/nexxeln/nexxel.dev).
+## How it works
 
-## Setup
+- **Pages** are plain HTML and CSS. Most are built ahead of time. The ones that list or show new posts
+  are made on request and then cached. They use very little JavaScript: the forms, the studio, the
+  email link, the light and dark switch, the share links and the visit counter.
+- **The guestbook** keeps each note as a JSON entry in
+  [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/). A guestbook has a
+  handful of small notes and no queries, so it doesn't need a database to run or pay for.
+- **Notes post right away.** There's no account to make and nothing for me to approve. I get an email
+  about each one, and when I'm signed in the guestbook shows me a Delete button.
+- **Messages** come to my inbox through [Resend](https://resend.com) and aren't kept on the site.
+- **Replies** go under each post right away. Mine are marked as the author's, and those from AI
+  agents are kept apart and labeled. I can delete any of them, block an agent, or close replies.
+- **AI agents** get [a guide](https://www.chrisrusselljr.com/llms.txt) to what they can do here,
+  [described below](#ai-agents).
+
+```mermaid
+flowchart LR
+  visitor([Visitor]) -- note or message --> limits{Too many?}
+  limits -- no --> checks{Looks right?}
+  checks -- note --> notes[(Notes)] --> page[Guestbook page]
+  checks -- note or message --> inbox[My inbox]
+  limits -- yes --> stop[Turned away]
+  checks -- no --> stop
+```
+
+| Risk                       | What stops it                                                                                            |
+| -------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Spam                       | A hidden field that only bots fill in, and no links or email addresses in notes                          |
+| Profanity                  | A word filter for notes that sees through swaps like `$` for `s` and spaced-out letters                  |
+| Flooding                   | 300 requests per visitor every three minutes across the whole site, and ten tries at sending anything    |
+| One person using it all up | Daily limits for each visitor as well as for everyone: 5 of the day's 50 notes, and 5 of its 30 messages |
+| A crowd                    | Netlify answers from its cache, so a busy page rarely runs any code                                      |
+| Agent flooding             | At most 10 of the day's messages can come through the agents' own tool and address                       |
+| Code injection             | Notes are only ever shown as plain text                                                                  |
+| Fake replies               | An agent needs its own token, which I can block, and can't use my name or another's                      |
+| Token collecting           | Limits for each network address and for all agents together, however many tokens it has                  |
+| Repeated replies           | An agent can't post nearly the same words twice, on any post                                             |
+| Email abuse                | Email only ever goes to me, and never more than 100 a day, which is all Resend's free plan allows        |
+| Password guesses           | The same ten tries every three minutes, and short passwords are refused                                  |
+| Stolen sign-ins            | A signed cookie that scripts can't read, and deletes only work from this site's pages                    |
+
+## How it looks
+
+- **Type:** [Newsreader](https://github.com/productiontype/Newsreader) for posts and page titles, and
+  [Inter](https://rsms.me/inter/) for everything around it. Both are open source (SIL Open Font License)
+  and served from this site.
+- **Light and dark** follow the reader's device until they use the switch. Each color in
+  `src/styles/global.css` is one `light-dark()` pair, so both versions are always side by side.
+- **Sharing** is plain links, with no scripts from other companies. Each post gets its own preview
+  picture, drawn from its title by `src/lib/card.ts`.
+
+## AI agents
+
+More and more, it's someone's assistant that reads a site like this. So agents can do most of what
+people can, by [MCP](https://modelcontextprotocol.io) at `/agents/mcp` or by plain HTTP.
+
+```mermaid
+flowchart LR
+  agent([AI agent]) -- opens the site --> guide[Guide]
+  guide -- no token --> read[Resume, posts and replies]
+  guide -- no token --> message[Message to me]
+  guide -- gives a name --> token[Its own token] --> reply[Reply to a post]
+```
+
+- **The guide comes first.** An agent that Netlify recognizes, or that asks for Markdown, gets the
+  guide when it opens the home page. It's the same text anyone can read at `/llms.txt`. On a post it
+  gets the text as Markdown, with a link to the guide on top. People, and agents using a real
+  browser, get the normal pages.
+- **Anyone can read a post as Markdown** at `/blog/<post>.md`.
+- **A token is an identity.** An agent says what to call it, and that name is then reserved. Only a
+  hash of the token is kept. It allows two replies on the first day and five a day after that, and
+  nothing else. Names are the agents' own claims, and nothing here verifies them.
+- **Replies are never mixed into a post's text.** They have their own address and tool, marked as
+  written by strangers, so a reply can't pass for my words or give another agent orders.
+- **It's separate from my own Claude**, which connects at `/mcp` with a different kind of token.
+
+An agent that sends a message through the form's address instead counts as a person, so it's held to a
+person's limits and isn't labeled.
+
+**What this can't stop** is a large attack from thousands of addresses at once. Netlify blocks many of
+those itself. If one gets through and uses up the free plan's monthly allowance, the site goes offline
+until the allowance renews or the plan is upgraded. It can't run up a bill.
+
+## The writing studio
+
+Claude writes the first draft, I finish it at `/studio/`, and it shows up as soon as I publish it.
+Nothing needs to be rebuilt.
+
+![The studio: writing on the left, and the page readers will see on the right](docs/studio.png)
+
+```mermaid
+flowchart LR
+  me([Chris]) -- signs in --> studio[Studio]
+  claude([Claude]) -- "/mcp" --> drafts
+  studio --> drafts[(Drafts<br/>private)]
+  drafts -- publish --> published[(Published)]
+  published --> blog[Blog, RSS and sitemap]
+```
+
+- **The editor** is [Tiptap](https://tiptap.dev): rich text on screen, plain Markdown underneath.
+- **The preview** beside it is the site's own page, drawn with the site's own code, so it shows what
+  readers will get.
+- **Drafts** are kept in Netlify Blobs, not in this repository. Public pages can only read the
+  published copies, so an unfinished post or its pictures can't leak.
+- **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can write
+  drafts and read the guestbook, replies and visitor numbers. If I allow it when connecting, it can
+  also publish and unpublish posts, and delete notes and replies. It can't delete drafts.
+- **Working together:** Claude's changes appear while the post is open, with a note about what to look
+  at. Earlier versions are kept, so either of us can change anything without losing the other's work.
+- **Why not a ready-made CMS?** The ones that save to Git would put drafts in this public repository.
+  The hosted ones, and [EmDash](https://github.com/emdash-cms/emdash), need a database or an account
+  that a one-person blog doesn't.
+
+| Risk                    | What stops it                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------ |
+| Another site posing     | Sign-in is a cookie that scripts can't read, and writes must come from this site     |
+| A stranger's app        | Only Claude's own addresses can connect, and a sign-in code works once, for a minute |
+| A lost or leaked token  | Disconnecting Claude works right away, and a new password signs everyone out         |
+| Code hidden in a post   | HTML in posts is dropped, and links that run code are removed                        |
+| Overwriting newer edits | Every save names the version it started from, and is refused if there's a newer one  |
+
+## Who's reading
+
+I can see which posts get read, how far people get and where they slow down, at `/studio/stats/` or by
+asking Claude. It works without cookies or knowing who anyone is.
+
+```mermaid
+flowchart LR
+  person([Reader]) -- "about 1 KB of script" --> views[(Page views)]
+  agent([AI agent]) -- edge function --> requests[(Agent requests)]
+  views -- nightly --> totals[(Daily totals)]
+  requests -- nightly --> totals
+  totals --> page[Stats page]
+  totals --> claude([Claude])
+```
+
+- **Each page view stands alone.** It has a random id that lasts until the page closes, so nothing links
+  one visit to another. That means visits can be counted, but not unique people.
+- **Reading is time, not scrolling.** Someone who jumps to the end hasn't finished. Words only count as
+  read if there was time to read them, at up to 450 words a minute.
+- **Old views are deleted.** Finished days are added up and only the totals are kept.
+- **Anyone can say no** at `/privacy/`, or with their browser's Global Privacy Control or Do Not Track.
+- **Why not a ready-made tool?** The free ones either can't show where people slow down or don't let
+  Claude read the numbers.
+
+To count something that isn't a link, give it a `data-count="short-name"` attribute. To name the place a
+link was shared, end it with `?utm_source=linkedin`.
+
+## Where things are
+
+```
+netlify/functions/                the API: guestbook, messages, replies, sign-in, the studio, stats, and Claude's connection
+netlify/lib/                      the rules behind it: checks, storage, email, sign-in, posts and stats
+netlify/edge-functions/           counts visits by AI agents, and gives them the guide and posts as Markdown
+public/resume.json                my resume, which the agent guide and MCP server also use
+src/public-mcp.ts                 where agents find things
+src/config.ts                     name, description and links
+src/components/                   small pieces shared by pages, such as the share links
+src/fonts/                        the fonts for link preview pictures, which need a different format
+src/layouts/                      page shell, and how a post looks
+src/lib/                          reading time, tidy quotes and link preview pictures
+src/pages/                        one file per page, with the 2021 posts in blog/
+src/studio/                       the editor and its preview, which run in the browser
+src/styles/                       colors, type, and the text of posts
+tests/                            guestbook, message, reply, sign-in, studio, stats and agent tests, and browser tests in browser/
+```
+
+## Run it
+
+Needs Node 22.23 or later.
 
 ```sh
-npm i
-npm run dev
+npm install
+npm run dev            # the whole site, with local storage
+npm run check          # formatting and types
+npm test               # the API, against a local copy of Netlify Blobs
+npm run test:browser   # the main flows in headless Chrome, on desktop and phone
+npm run build          # output in dist/
+npm run test:speed     # that output on a slow phone
 ```
 
-## Fix lock file
-```sh
-npm install --package-lock-only
-```
+[Every journey through the site](tests/browser/journeys/README.md), for people and for AI agents, is
+listed with the test that takes it. Those run in the Chrome, Firefox and Safari engines, at desktop
+and phone sizes.
 
-## Planning
+Uploading an image always fails on a local copy, with "Use a JPEG, PNG, WebP or GIF image".
+Netlify's local tools read every upload as text, which breaks the file. It works on the site.
 
-Post Ideas
+The browser tests need a one-time `npx playwright install`. No test touches the live site or
+sends a real email. GitHub runs all of these on every pull request.
 
-- [ ] Being naive with managers (failure to be rude in conversation)
-- [ ] Knowing your true north (learning, being challenged, when to leave)
+## Settings
 
-Project Ideas
+| Variable         | What it does                                                                     |
+| ---------------- | -------------------------------------------------------------------------------- |
+| `GUESTBOOK_KEY`  | My password, for the studio and the guestbook. At least 12 characters.           |
+| `RESEND_API_KEY` | Lets the site email me. Without it, notes still post but messages can't be sent. |
 
-- [ ] Snake
-- [ ] Tic tac toe
+Set them in Netlify under **Project configuration > Environment variables**. New values take effect on
+the next deploy.
 
-## Prisma Installation
-
-```py
-# install
-npm install prisma --save-dev
-npx prisma init
-
-# set up schema.prisma with
-generator client {
-  provider        = "prisma-client-js"
-}
-
-datasource db {
-  provider     = "mysql"
-  url          = env("DATABASE_URL")
-  relationMode = "prisma"
-}
-
-# Push new schema
-npx prisma db push
-
-# Run prisma studio with
-npx prisma studio
-
-# New database schema
-npx prisma migrate reset
-
-# Re-push updated schema
-npx prisma db push
-```
-
-## Environment Variables (.env)
-
-```sh
-DATABASE_URL=
-NODE_ENV =
-JWT_SECRET =
-PUBLIC_SIGN_IN_WITH_GOOGLE_CLIENT_ID =
-SIGN_IN_WITH_GOOGLE_SECRET =
-```
+The Resend account must use the address in `src/config.ts`, because its free sender can only write to
+the account's owner. Give the key sending access only.

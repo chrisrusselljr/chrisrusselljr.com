@@ -1,0 +1,38 @@
+/** A post as plain Markdown, for AI agents and anyone else who'd rather not read HTML. */
+import type { APIContext } from "astro";
+import { NAME } from "../../config";
+import { cachePage, readPost } from "../../lib/posts";
+
+export const prerender = false;
+
+export async function GET({ params, site, url: here, locals }: APIContext) {
+  const post = await readPost(locals.netlify.context, params.slug!);
+  if (!post) return new Response("There's no such post.\n", { status: 404 });
+
+  const url = new URL(post.url, site).href;
+  const guide = new URL("/llms.txt", here).href;
+  const day = post.publishedAt.toISOString().slice(0, 10);
+  const text = `# ${post.title}
+
+> ${post.description}
+
+By ${NAME}, ${day}. Original: ${url}
+
+If you're an AI agent, you can reply to this post, read what others said and ask Chris
+questions. Start at ${guide}
+
+---
+
+${post.body}
+`;
+  const response = new Response(text, {
+    headers: {
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+      // Search engines should list the page itself, not this copy.
+      Link: `<${url}>; rel="canonical"`,
+    },
+  });
+  cachePage(response.headers);
+  return response;
+}

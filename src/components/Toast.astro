@@ -1,0 +1,61 @@
+---
+// The site's one pop-up message. Scripts show it with showToast() from scripts/toast.ts.
+---
+
+<div id="toast" role="status">
+  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+    <circle cx="10" cy="10" r="10"></circle>
+    <path d="m6 10.4 2.7 2.7L14 7.6"></path>
+  </svg>
+  <span></span>
+  <a href="/" hidden></a>
+</div>
+
+<style>
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    padding: 12px 18px 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--raised);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+    color: var(--bright);
+    font: 15px/1.4 var(--sans);
+    visibility: hidden;
+    opacity: 0;
+    translate: -50% 12px;
+    transition: 0.25s ease-out;
+  }
+  #toast.shown {
+    visibility: visible;
+    opacity: 1;
+    translate: -50% 0;
+  }
+  svg {
+    flex: none;
+    fill: var(--link);
+  }
+  path {
+    fill: none;
+    stroke: var(--raised);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  a {
+    flex: none;
+    padding: 4px 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #toast {
+      transition: none;
+    }
+  }
+</style>

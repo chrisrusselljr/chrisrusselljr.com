@@ -1,0 +1,24 @@
+---
+// Layout for the older posts, kept as Markdown files in src/pages/blog.
+import type { MarkdownLayoutProps } from "astro";
+import type { Frontmatter } from "../lib/posts";
+import Replies from "../components/Replies.astro";
+import Article from "./Article.astro";
+
+type Props = MarkdownLayoutProps<Frontmatter>;
+
+const { frontmatter, rawContent, url } = Astro.props;
+const { title, description, pubDate, updatedDate } = frontmatter;
+---
+
+<Article
+  {title}
+  {description}
+  body={rawContent()}
+  path={`${url}/`}
+  publishedAt={new Date(pubDate)}
+  updatedAt={updatedDate ? new Date(updatedDate) : undefined}
+>
+  <slot />
+  <Replies slot="after" />
+</Article>

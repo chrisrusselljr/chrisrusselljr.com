@@ -1,0 +1,121 @@
+/* My private pages: the post list, the editor, and reader numbers. */
+body.studio {
+  max-width: none;
+  padding: 0;
+  font: 400 16px/1.6 var(--sans);
+}
+.studio h1 {
+  font-size: 40px;
+}
+.studio main {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 40px 24px 72px;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 15px;
+}
+.bar a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--quiet);
+}
+.bar a:hover,
+.bar a[aria-current] {
+  background: var(--panel);
+  color: var(--bright);
+  text-decoration: none;
+}
+.space {
+  flex: 1;
+}
+.bar .small-only {
+  display: none;
+}
+/* On a phone, icons stand in for the longer labels. */
+@media (width < 560px) {
+  .bar {
+    gap: 2px;
+    padding: 8px 14px;
+  }
+  .bar .label {
+    display: none;
+  }
+  .bar .small-only {
+    display: block;
+  }
+}
+
+/* Smaller buttons than the public site's, since there are more of them here. */
+.studio button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+.studio button.quiet {
+  padding: 0 10px;
+  border-color: transparent;
+  background: none;
+  color: var(--quiet);
+  font-weight: 400;
+}
+.studio button.quiet:hover,
+.studio button.quiet[aria-pressed="true"] {
+  background: var(--line);
+  color: var(--bright);
+}
+.studio svg {
+  flex: none;
+}
+.studio [hidden] {
+  display: none !important;
+}
+
+/* What a page is doing, or what went wrong. */
+.studio .status:not(:empty) {
+  margin-top: 14px;
+  color: var(--quiet);
+}
+.studio select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.studio dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 28px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+}
+.studio dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}

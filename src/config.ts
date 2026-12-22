@@ -1,9 +1,7 @@
-// Place any global data in this file.
-// You can import this data from anywhere in your site by using the `import` keyword.
-
-export const SITE_TITLE = "chris russell jr •";
-export const SITE_DESCRIPTION = "Application Software @ SpaceX 👨‍💻🚀 ";
-
-export const LINKEDIN = "chrisrusselljr";
-export const GITHUB = "chrisrusselljr";
-export const TWITTER = "chrisrusselljr";
+export const NAME = "Chris Russell Jr.";
+export const TAGLINE = "Software engineer in procurement and AI";
+export const DESCRIPTION =
+  "Senior software engineer at SpaceX. I build the software that purchasing teams use.";
+export const LINKEDIN = "https://www.linkedin.com/in/chrisrusselljr/";
+export const GITHUB = "https://github.com/chrisrusselljr";
+export const EMAIL = "chris.russell02@gmail.com";

@@ -1,0 +1,84 @@
+---
+// The shell around my private pages. Visitors never see these, so they get their own
+// top bar and more room than the public site.
+import ExternalLink from "@lucide/astro/icons/external-link";
+import LogOut from "@lucide/astro/icons/log-out";
+import Icons from "../components/Icons.astro";
+import Theme from "../components/Theme.astro";
+import ThemeSwitch from "../components/ThemeSwitch.astro";
+import Toast from "../components/Toast.astro";
+import "../styles/global.css";
+import "../styles/prose.css";
+import "../styles/studio.css";
+
+interface Props {
+  title: string;
+  /** Fills the window, for the editor. */
+  fills?: boolean;
+}
+
+const { title, fills = false } = Astro.props;
+const links = [
+  { href: "/studio/", label: "Posts" },
+  { href: "/studio/replies/", label: "Replies" },
+  { href: "/studio/stats/", label: "Readers" },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <Theme />
+    <meta name="robots" content="noindex" />
+    <title>{title} | Studio</title>
+    <Icons />
+  </head>
+  <body class:list={["studio", { fills }]}>
+    <header class="bar">
+      <slot name="bar">
+        {links.map(({ href, label }) => (
+          <a href={href} aria-current={Astro.url.pathname === href ? "page" : undefined}>
+            {label}
+          </a>
+        ))}
+        <span class="space"></span>
+        <a href="/" aria-label="View site">
+          <span class="label">View site</span>
+          <ExternalLink size={15} aria-hidden="true" />
+        </a>
+        <button type="button" id="sign-out" class="quiet" aria-label="Sign out" hidden>
+          <span class="label">Sign out</span>
+          <LogOut size={16} class="small-only" aria-hidden="true" />
+        </button>
+      </slot>
+      <ThemeSwitch />
+    </header>
+    <main>
+      <slot />
+    </main>
+    <Toast />
+  </body>
+</html>
+
+<script>
+  import { isOwner, setOwner } from "../lib/owner";
+  import { showToast } from "../scripts/toast";
+  import { call } from "../studio/api";
+
+  const button = document.querySelector<HTMLButtonElement>("#sign-out");
+  if (button) {
+    button.hidden = !isOwner();
+    addEventListener("signed-in", () => (button.hidden = false));
+    button.addEventListener("click", async () => {
+      try {
+        await call("DELETE", "session");
+        setOwner(false);
+        location.assign("/studio/");
+      } catch (error) {
+        showToast((error as Error).message); // so I don't walk away still signed in
+      }
+    });
+  }
+</script>

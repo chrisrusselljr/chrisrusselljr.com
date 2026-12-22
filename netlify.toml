@@ -1,0 +1,61 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# These only reach files. Pages made on demand get the same ones from src/middleware.ts.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "SAMEORIGIN"
+
+[[headers]]
+  for = "/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# What AI agents read. Other sites' pages may read these too, since they're public.
+[[headers]]
+  for = "/resume.json"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+
+[[headers]]
+  for = "/.well-known/ai-catalog.json"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Content-Type = "application/ai-catalog+json"
+
+[[headers]]
+  for = "/agents/mcp/server-card"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Content-Type = "application/mcp-server-card+json"
+
+# Stops another site from showing the studio in a frame and tricking me into a click.
+# The studio frames its own preview, so this site is still allowed.
+[[headers]]
+  for = "/studio/*"
+  [headers.values]
+    Content-Security-Policy = "frame-ancestors 'self'"
+
+# The guestbook used to have its own sign-in page.
+[[redirects]]
+  from = "/guestbook/manage/*"
+  to = "/studio/?next=/guestbook/"
+  status = 302
+
+# Addresses I might guess when I want to sign in.
+[[redirects]]
+  from = "/login"
+  to = "/studio/"
+  status = 302
+
+[[redirects]]
+  from = "/admin"
+  to = "/studio/"
+  status = 302

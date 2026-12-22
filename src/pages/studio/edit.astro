@@ -1,0 +1,500 @@
+---
+// Where I write a post, beside the page readers will see. This page is empty until I'm
+// signed in, and then src/studio/edit-page.ts fills it.
+// One import each, because the full set of icons makes local pages slow to open.
+import Bold from "@lucide/astro/icons/letter-b";
+import ChevronLeft from "@lucide/astro/icons/chevron-left";
+import Code from "@lucide/astro/icons/code";
+import Heading2 from "@lucide/astro/icons/heading-2";
+import Heading3 from "@lucide/astro/icons/heading-3";
+import Image from "@lucide/astro/icons/image";
+import Italic from "@lucide/astro/icons/italic";
+import Link from "@lucide/astro/icons/link";
+import List from "@lucide/astro/icons/list";
+import ListOrdered from "@lucide/astro/icons/list-ordered";
+import Minus from "@lucide/astro/icons/minus";
+import Monitor from "@lucide/astro/icons/monitor";
+import Quote from "@lucide/astro/icons/quote";
+import Redo2 from "@lucide/astro/icons/redo-2";
+import RotateCcwClock from "@lucide/astro/icons/rotate-ccw-clock";
+import Smartphone from "@lucide/astro/icons/smartphone";
+import SquareCode from "@lucide/astro/icons/square-code";
+import Table from "@lucide/astro/icons/table";
+import Undo2 from "@lucide/astro/icons/undo-2";
+import X from "@lucide/astro/icons/x";
+import Studio from "../../layouts/Studio.astro";
+import { BLOCKS } from "../../studio/blocks";
+
+const icons: Record<string, typeof Bold> = {
+  Heading: Heading2,
+  "Small heading": Heading3,
+  Bold,
+  Italic,
+  Code,
+  "Bulleted list": List,
+  "Numbered list": ListOrdered,
+  Quote,
+  "Code block": SquareCode,
+  Table,
+  Divider: Minus,
+};
+const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
+---
+
+<Studio title="Edit post" fills>
+  <Fragment slot="bar">
+    <a href="/studio/" aria-label="Posts">
+      <ChevronLeft size={17} aria-hidden="true" />
+      <span class="label">Posts</span>
+    </a>
+    <span id="status" role="status">
+      Loading…
+    </span>
+    <span class="space"></span>
+    <div class="group" role="group" aria-label="View">
+      <button type="button" class="quiet" data-view="write">
+        Write
+      </button>
+      <button type="button" class="quiet split" data-view="split">
+        Split
+      </button>
+      <button type="button" class="quiet" data-view="preview">
+        Preview
+      </button>
+    </div>
+    <button type="button" id="open-history" class="quiet" title="History" aria-label="History">
+      <RotateCcwClock size={17} />
+    </button>
+    <a id="ask-claude" target="_blank">
+      Ask Claude
+    </a>
+    <button type="button" id="open-publishing">
+      Publish…
+    </button>
+  </Fragment>
+
+  <div id="panes" hidden>
+    <section id="writing" aria-label="Writing">
+      <div class="column">
+        <aside id="clash" class="card" role="alert" hidden>
+          <p>This draft was changed somewhere else while you were typing.</p>
+          <div class="actions">
+            <button type="button" id="use-newer" class="plain">
+              Use the newer version
+            </button>
+            <button type="button" id="keep-mine" class="plain">
+              Keep mine
+            </button>
+          </div>
+        </aside>
+        <aside id="note" class="card" hidden>
+          <div>
+            <strong>From Claude</strong>
+            <p id="note-text"></p>
+          </div>
+          <button type="button" id="dismiss" class="quiet" title="Done" aria-label="Done">
+            <X size={17} />
+          </button>
+        </aside>
+
+        <textarea
+          id="title"
+          rows="1"
+          placeholder="Title"
+          aria-label="Title"
+          maxlength="150"
+        ></textarea>
+
+        <div class="tools">
+          <div class="buttons" role="toolbar" aria-label="Formatting">
+            {tools.map(({ label, Icon }, index) => (
+              <button
+                type="button"
+                class="quiet"
+                data-block={index}
+                title={label}
+                aria-label={label}
+              >
+                <Icon size={18} />
+              </button>
+            ))}
+            <button type="button" class="quiet" id="link-button" title="Link" aria-label="Link">
+              <Link size={18} />
+            </button>
+            <button type="button" class="quiet" id="image-button" title="Image" aria-label="Image">
+              <Image size={18} />
+            </button>
+            <button type="button" class="quiet" id="undo" title="Undo" aria-label="Undo">
+              <Undo2 size={18} />
+            </button>
+            <button type="button" class="quiet" id="redo" title="Redo" aria-label="Redo">
+              <Redo2 size={18} />
+            </button>
+          </div>
+          <div id="link-row" class="row" hidden>
+            <input id="link" type="url" placeholder="Paste a link" aria-label="Link address" />
+            <button type="button" id="link-apply" class="plain">
+              Apply
+            </button>
+          </div>
+          <div id="image-row" class="row" hidden>
+            <input id="alt" placeholder="Describe the image" aria-label="Image description" />
+            <input id="caption" placeholder="Caption (optional)" aria-label="Image caption" />
+          </div>
+          <input id="image-file" type="file" accept="image/*" multiple hidden />
+        </div>
+
+        <div id="body"></div>
+      </div>
+    </section>
+
+    <section id="showing" aria-label="Preview">
+      <div class="group devices" role="group" aria-label="Preview size">
+        <button
+          type="button"
+          class="quiet"
+          data-device="desktop"
+          aria-pressed="true"
+          title="Desktop"
+          aria-label="Desktop"
+        >
+          <Monitor size={17} />
+        </button>
+        <button type="button" class="quiet" data-device="phone" title="Phone" aria-label="Phone">
+          <Smartphone size={17} />
+        </button>
+      </div>
+      <div id="stage">
+        <iframe id="frame" title="How the post will look"></iframe>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="publishing" aria-labelledby="publishing-title">
+    <div class="heading">
+      <h2 id="publishing-title">Publish</h2>
+      <button type="button" class="quiet close" aria-label="Close">
+        <X size={18} />
+      </button>
+    </div>
+    <div class="result">
+      <small id="result-address"></small>
+      <span id="result-title"></span>
+      <p id="result-description"></p>
+    </div>
+    <label>
+      Description, for the Writing page, search results and link previews
+      <textarea id="description" rows="3" maxlength="300"></textarea>
+    </label>
+    <label>
+      Address, after chrisrusselljr.com/blog/
+      <input id="slug" maxlength="80" autocapitalize="off" spellcheck="false" />
+    </label>
+    <p id="problem" role="alert"></p>
+    <ul id="blockers"></ul>
+    <ul id="suggestions"></ul>
+    <div class="actions">
+      <button type="button" id="publish">
+        Publish
+      </button>
+      <button type="button" id="unpublish" class="plain" hidden>
+        Unpublish
+      </button>
+      <a id="view" hidden>
+        View on the site
+      </a>
+      <small id="words"></small>
+    </div>
+  </dialog>
+
+  <dialog id="history" aria-labelledby="history-title">
+    <div class="heading">
+      <h2 id="history-title">Earlier versions</h2>
+      <button type="button" class="quiet close" aria-label="Close">
+        <X size={18} />
+      </button>
+    </div>
+    <p id="no-copies">None yet. A copy is kept as you write, and whenever Claude makes a change.</p>
+    <ul id="copies"></ul>
+  </dialog>
+</Studio>
+
+<script>
+  import "../../studio/edit-page";
+</script>
+
+<style>
+  :global(body.fills) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  :global(body.fills main) {
+    flex: 1;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+  }
+  #status {
+    overflow: hidden;
+    color: var(--quiet);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .group {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--panel);
+  }
+  .group button {
+    min-height: 32px;
+  }
+
+  #panes {
+    display: flex;
+    height: 100%;
+  }
+  #writing {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+  }
+  .column {
+    max-width: 696px;
+    margin: 0 auto;
+    padding: 32px 28px 40vh;
+  }
+  #showing {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding: 12px 20px 20px;
+    border-left: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .devices {
+    align-self: center;
+    margin-bottom: 12px;
+  }
+  #stage {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  #frame {
+    display: block;
+    border: 0;
+    border-radius: 12px;
+    background: var(--bg);
+    transform-origin: top left;
+  }
+  [data-view="write"] #showing,
+  [data-view="preview"] #writing {
+    display: none;
+  }
+
+  .card {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    font-size: 16px;
+  }
+  #clash {
+    display: block;
+    border-color: var(--warning);
+  }
+  #note-text {
+    white-space: pre-line;
+  }
+
+  #title {
+    field-sizing: content;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    background: none;
+    font: 400 50px/1.1 var(--serif);
+    letter-spacing: -0.022em;
+    resize: none;
+  }
+  .tools {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 12px -8px 20px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .buttons button {
+    width: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    margin: 8px 8px 0;
+  }
+  .row input {
+    min-height: 38px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 15px;
+  }
+  #body :global(.prose) {
+    min-height: 40vh;
+    outline: none;
+  }
+  #body :global(.is-editor-empty:first-child::before) {
+    float: left;
+    height: 0;
+    color: var(--quiet);
+    content: attr(data-placeholder);
+    pointer-events: none;
+  }
+  #body :global(img) {
+    margin-top: 32px;
+  }
+  #body :global(.ProseMirror-selectednode) {
+    outline: 2px solid var(--link);
+    outline-offset: 4px;
+  }
+
+  :global(.slash-menu) {
+    position: fixed;
+    z-index: 10;
+    width: 220px;
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--raised);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+    font-size: 15px;
+  }
+  :global(.slash-menu > div) {
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  :global(.slash-menu > div:hover),
+  :global(.slash-menu > [aria-selected="true"]) {
+    background: var(--line);
+    color: var(--bright);
+  }
+
+  dialog[open] {
+    display: grid;
+    gap: 18px;
+  }
+  .heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .result {
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: var(--panel);
+    font-size: 15px;
+  }
+  .result span {
+    display: block;
+    color: var(--link);
+    font-size: 19px;
+  }
+  small,
+  .result p,
+  #suggestions,
+  #no-copies {
+    color: var(--quiet);
+  }
+  dialog ul {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 16px;
+  }
+  #problem:empty,
+  dialog ul:empty {
+    display: none;
+  }
+  #problem {
+    color: var(--warning);
+  }
+  #slug:read-only {
+    opacity: 0.6;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .card .actions {
+    margin-top: 12px;
+  }
+  .actions small {
+    margin-left: auto;
+  }
+  #copies {
+    list-style: none;
+    padding: 0;
+  }
+  #copies :global(li) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (width < 900px) {
+    .split,
+    .devices,
+    #ask-claude,
+    #open-history {
+      display: none !important;
+    }
+    .column {
+      padding: 24px 20px 40vh;
+    }
+    #title {
+      font-size: 37px;
+    }
+    #showing {
+      padding: 12px;
+      border: 0;
+    }
+  }
+  @media (width < 560px) {
+    /* The other pages have the light and dark switch too, and the status needs its room. */
+    :global(.bar #theme),
+    .space {
+      display: none;
+    }
+    #status {
+      flex: 1;
+      font-size: 13px;
+    }
+  }
+</style>

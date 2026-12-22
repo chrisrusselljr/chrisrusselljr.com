@@ -1,87 +1,284 @@
 ---
-import BaseHead from "../components/BaseHead.astro";
-import Header from "../components/Header.astro";
-import Footer from "../components/Footer.astro";
-import { SITE_TITLE, SITE_DESCRIPTION, TWITTER, GITHUB, LINKEDIN } from "../config";
-// import Project from "../components/Project.astro";
+import Base from "../layouts/Base.astro";
+import { cachePage, listPosts } from "../lib/posts";
+import { curlQuotes } from "../lib/text";
+import { NAME, DESCRIPTION, LINKEDIN, GITHUB } from "../config";
 
-// type PinnedRepo = {
-//   owner: string;
-//   repo: string;
-//   description: string;
-//   language: string;
-//   languageColor: string;
-//   stars: number;
-//   forks: string;
-// };
+export const prerender = false;
 
-// const pinnedRepos = await fetch("https://gh-pinned-repos.egoist.dev/?username=chrisrusselljr").then(
-//   async (response) => {
-//     return (await response.json()) as PinnedRepo[];
-//   }
-// );
+const monthOf = (date: Date) =>
+  date.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+const latestPosts = (await listPosts(Astro.locals.netlify.context)).slice(0, 3);
+cachePage(Astro.response.headers);
+// Points agents that only look at the headers to their guide.
+Astro.response.headers.set(
+  "Link",
+  '</llms.txt>; rel="alternate"; type="text/markdown"; title="For AI agents"',
+);
+
+// The first thing people read about me.
+const topLine =
+  "I put AI agents to work in the messy parts of a business, starting with how companies buy things.";
+
+// One step per role. The resume page has the details.
+const path = [
+  {
+    years: "2023 to now",
+    role: "Software engineer",
+    about:
+      "SpaceX. Procurement and finance systems, then the AI Platform team, and now AI agents for purchasing.",
+  },
+  {
+    years: "2021 to 2023",
+    role: "Supply chain systems analyst",
+    about: "SpaceX. Python and SQL that kept production milestones and part data in sync.",
+  },
+  {
+    years: "2019 to 2021",
+    role: "Buyer",
+    about: "Volvo Cars, then SpaceX. Steel, paint and stampings, then machined parts for Dragon.",
+  },
+  {
+    years: "2017 to 2019",
+    role: "Supply chain analyst",
+    about: "TRU Simulation + Training. Connected engineering and operations on procurement.",
+  },
+  {
+    years: "2015 to 2017",
+    role: "Mechanical engineer",
+    about: "TRU Simulation + Training. Upgrades and repairs for C-17 training systems.",
+  },
+];
+
+// Longer than the line under my name, because search results have room for it.
+const summary = `${DESCRIPTION} What interests me most is agent-first software, where AI agents do the work.`;
+
+// Tells search engines that this site, LinkedIn and GitHub all belong to the same person.
+const profile = {
+  "@context": "https://schema.org",
+  "@type": "ProfilePage",
+  mainEntity: {
+    "@type": "Person",
+    name: NAME,
+    description: DESCRIPTION,
+    url: Astro.site,
+    image: new URL("/images/chris.webp", Astro.site),
+    jobTitle: "Senior Software Engineer",
+    worksFor: { "@type": "Organization", name: "SpaceX" },
+    sameAs: [LINKEDIN, GITHUB],
+  },
+};
+
+// The name search engines should show for the site itself.
+const website = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: NAME,
+  url: Astro.site,
+};
 ---
 
-<!DOCTYPE html>
-<html lang="en">
-    <BaseHead title={`${SITE_TITLE} home`} description={SITE_DESCRIPTION} />
-  <body>
-    <Header title={SITE_TITLE} />
-    <main class="text-lg text-neutral-200">
-      <div class="flex justify-evenly">
-        <picture data-animate style="--stagger:1">
-          <source srcset="/images/hero.avif" type="image/avif" class="rounded-full m-3 w-3/4 mx-auto" />
-          <source srcset="/images/hero.webp" type="image/webp" class="rounded-full m-3 w-3/4 mx-auto" />
-          <img src="/images/hero.jpeg" class="rounded-full m-3 w-3/4 mx-auto" alt="hero-image" />
-        </picture>
+<Base description={summary}>
+  <script
+    slot="head"
+    type="application/ld+json"
+    is:inline
+    set:html={JSON.stringify([profile, website])}
+  />
+  <header>
+    <div>
+      <h1>{NAME}</h1>
+      <p>
+        Senior software engineer at{" "}
+        <a href="https://www.spacex.com/" target="_blank">
+          SpaceX
+        </a>
+      </p>
+    </div>
+    <img
+      src="/images/chris-small.webp"
+      width="168"
+      height="168"
+      alt="Chris smiling at the camera in a white shirt, with a marsh behind"
+      fetchpriority="high"
+    />
+  </header>
+
+  <p class="top-line">{topLine}</p>
+  <div class="actions">
+    <a class="button" href="/message/">
+      Send me a message
+    </a>
+    <a class="button plain" href="/resume/">
+      Resume
+    </a>
+  </div>
+
+  <p>
+    I trained as a mechanical engineer, became a buyer, and kept automating my own reports until
+    writing software was the job.
+  </p>
+  <p>
+    So I start with the person using it and what they’re trying to get done. Often the best thing I
+    can build is one less form to fill in, or one less approval to wait for.
+  </p>
+  <p>
+    These days that also means AI agents. I’ve built the integrations that let them work inside
+    engineering software, and the tests that show whether they do it well. I think business software
+    should be agent-first: agents do the legwork, and people make the decisions that matter.
+  </p>
+
+  <h2>How I got here</h2>
+  <dl>
+    {path.map(({ years, role, about }) => (
+      <div>
+        <dt>{years}</dt>
+        <dd>
+          <strong>{role}</strong> {about}
+        </dd>
       </div>
+    ))}
+  </dl>
 
-      <h1 data-animate style="--stagger:2" class="text-4xl pb-2 mt-4">Hi, I'm Chris</h1>
-      <br />
+  <h2>Writing</h2>
+  <ul>
+    {latestPosts.map((post) => (
+      <li>
+        <a href={post.url}>{curlQuotes(post.title)}</a>
+        <time datetime={post.publishedAt.toISOString().slice(0, 10)}>
+          {monthOf(post.publishedAt)}
+        </time>
+      </li>
+    ))}
+  </ul>
+</Base>
 
-      <p data-animate style="--stagger:2">
-        I'm a <b>Software Enginer</b>, <b>Mechanical Engineer</b>, and <b>Supply Chain Expert</b> with a decade of experience.
-        I'm currently working at <a
-          href="https://www.spacex.com/"
-          target="_blank">SpaceX</a
-        >, enhancing our supply chain systems.
-      </p>
+<style>
+  header {
+    display: grid;
+    grid-template-columns: 1fr 168px;
+    gap: 40px;
+    align-items: center;
+    margin-bottom: 28px;
+  }
+  .top-line {
+    color: var(--bright);
+    font-size: 27px;
+    font-weight: 500;
+    line-height: 1.32;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  header p {
+    margin-top: 8px;
+    color: var(--quiet);
+  }
+  img {
+    display: block;
+    border-radius: 50%;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 24px 0 36px;
+  }
+  p + p {
+    margin-top: 18px;
+  }
+  h2 {
+    margin-top: 52px;
+  }
 
-      <br />
-      <p data-animate style="--stagger:2">
-        In my free time, you can find me learing web development, catching splat points at Orangetheory, or producing <a
-          href="https://soundcloud.com/crussell"
-          target="_blank">house music</a
-        >. I also enjoy <a href="/blog">writing</a>, reading, and photography.
-      </p>
+  /* The path: a line down the page with a dot for each role, filled in for the one I have now. */
+  dl {
+    --dot: 11px;
+    margin: 20px 0 0;
+  }
+  dl div {
+    position: relative;
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    column-gap: 52px;
+    padding-bottom: 26px;
+  }
+  dl div::before,
+  dl div:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: var(--line-at, 133px);
+  }
+  dl div::before {
+    z-index: 1;
+    box-sizing: border-box;
+    top: 9px;
+    width: var(--dot);
+    height: var(--dot);
+    border: 2px solid var(--edge);
+    border-radius: 50%;
+    background: var(--bg);
+  }
+  dl div:first-child::before {
+    border-color: var(--link);
+    background: var(--link);
+  }
+  dl div:not(:last-child)::after {
+    top: 14px;
+    bottom: -14px;
+    width: 1px;
+    margin-left: 5px;
+    background: var(--edge);
+    opacity: 0.5;
+  }
+  dt,
+  time {
+    color: var(--quiet);
+    font-size: 15px;
+    line-height: 28px;
+    white-space: nowrap;
+  }
+  dd {
+    margin: 0;
+  }
+  strong {
+    display: block;
+    color: var(--bright);
+    font-weight: 500;
+  }
+  h2:has(+ ul) {
+    margin-top: 26px;
+  }
 
-      <br />
-      Feel free to stop by and sign my <a href="/guestbook">guestbook</a>!
-      <!-- <br />
-      <br /> -->
-      <!-- <h2 data-animate style="--stagger:3" class="text-3xl pb-4">Things I've Built</h2>
+  ul {
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 6px 0;
+  }
 
-      <section
-        data-animate
-        style="--stagger:3"
-        id="projects"
-        class="grid grid-cols-1 gap-4 auto-cols-max sm:grid-cols-2 sm:gap-3"
-      >
-        {
-          pinnedRepos.map((repo) => {
-            return (
-              <Project
-                name={repo.repo}
-                owner={repo.owner}
-                description={repo.description}
-                stars={repo.stars}
-                language={repo.language}
-              />
-            );
-          })
-        }
-      </section> -->
-    </main>
-    <Footer twitter={TWITTER} github={GITHUB} linkedin={LINKEDIN} animate={4} />
-  </body>
-</html>
+  @media (max-width: 480px) {
+    header {
+      grid-template-columns: 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .top-line {
+      font-size: 23px;
+    }
+    img {
+      order: -1;
+      width: 120px;
+      height: 120px;
+    }
+    dl div {
+      --line-at: 0px;
+      grid-template-columns: 1fr;
+      padding-left: 30px;
+    }
+  }
+</style>

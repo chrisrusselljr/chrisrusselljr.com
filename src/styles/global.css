@@ -1,189 +1,245 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
+/* Posts and page titles are set in Newsreader. Everything else is in Inter. */
 @font-face {
-  font-family: "Hack";
-  src: url("/fonts/hack-regular-subset.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
+  font-family: "Newsreader";
+  src: url("/fonts/Newsreader.woff2") format("woff2");
+  font-weight: 400 600;
   font-display: swap;
 }
-
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/Inter-Black.woff2") format("woff2");
-  font-weight: 900;
-  font-style: normal;
+  font-family: "Newsreader";
+  src: url("/fonts/Newsreader-Italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400 600;
   font-display: swap;
 }
-
 @font-face {
   font-family: "Inter";
-  src: local("Inter ExtraBold"), local("Inter-ExtraBold"),
-    url("/fonts/Inter-ExtraBold.woff2") format("woff2");
-  font-weight: 800;
-  font-style: normal;
+  src: url("/fonts/Inter.woff2") format("woff2");
+  font-weight: 400 600;
   font-display: swap;
 }
 
-@font-face {
-  font-family: "Inter";
-  src: local("Inter Bold"), local("Inter-Bold"),
-    url("/fonts/Inter-Bold.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
+/* Each color is a light and a dark pair. Theme.astro picks which, and the device decides without it. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fbfbfa, #22252a);
+  --panel: light-dark(#f1f2f2, #2b2f35);
+  --raised: light-dark(#ffffff, #30353c);
+  --line: light-dark(#e2e3e3, #393d44);
+  --edge: light-dark(#7f8489, #868c94);
+  --text: light-dark(#2f3133, #d3d5d7);
+  --quiet: light-dark(#66696d, #a3a8ae);
+  --bright: light-dark(#1a1c1e, #eff0f1);
+  --link: light-dark(#245a4c, #9ccdbd);
+  accent-color: var(--link);
+  --warning: light-dark(#855600, #f0c078);
 
-@font-face {
-  font-family: "Inter";
-  src: local("Inter Medium"), local("Inter-Medium"),
-    url("/fonts/Inter-Medium.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
+  --serif: "Newsreader", Georgia, serif;
+  --sans: "Inter", system-ui, sans-serif;
+  --reading-size: 21px;
 }
-
-@font-face {
-  font-family: "Inter";
-  src: local("Inter Regular"), local("Inter-Regular"),
-    url("/fonts/Inter-Regular.woff2") format("woff2");
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
+[data-theme="light"] {
+  color-scheme: light;
 }
-
-html {
+[data-theme="dark"] {
   color-scheme: dark;
 }
 
+* {
+  box-sizing: border-box;
+}
+
 body {
-  @apply font-inter m-auto p-5 max-w-[65ch] text-left bg-neutral-900 break-words leading-6 text-neutral-300 antialiased;
-  text-rendering: optimizeLegibility;
-  scroll-behavior: smooth;
-  word-wrap: break-word;
-  width: 100%;
+  margin: 0 auto;
+  max-width: 688px;
+  padding: 28px 24px 64px;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 17px/1.65 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
 }
 
-h1 {
-  @apply font-black text-4xl text-neutral-100;
-}
-
-h2 {
-  @apply font-extrabold text-2xl text-neutral-100;
-}
-
+h1,
+h2,
 h3 {
-  @apply font-bold text-xl text-neutral-100;
+  margin: 0;
+  color: var(--bright);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
-
-.faq h3 {
-  @apply pb-1;
+h1 {
+  font: 400 46px/1.1 var(--serif);
+  letter-spacing: -0.022em;
 }
-
+h2 {
+  font-size: 19px;
+}
 p {
-  @apply text-neutral-200 leading-7;
-  
-}
-
-b {
-  @apply font-medium text-neutral-100;
+  margin: 0;
+  text-wrap: pretty;
 }
 
 a {
-  @apply text-t-blue hover:underline underline-offset-2;
+  color: var(--link);
+  text-decoration: none;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+/* Underlined in running text, so that color isn't the only sign of a link. */
+p a,
+footer a,
+a:hover {
+  text-decoration-line: underline;
+}
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 4px;
+  border-radius: 2px;
 }
 
-article a {
-  @apply text-neutral-100 font-medium underline underline-offset-2;
+/* For keyboards and screen readers. It shows once it's tabbed to. */
+.skip {
+  position: absolute;
+  top: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  font: 15px/20px var(--sans);
+}
+.skip:not(:focus) {
+  left: -9999px;
 }
 
+nav {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 72px;
+  font-size: 15px;
+  line-height: 20px;
+}
+nav div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+nav a {
+  padding: 12px 0;
+  color: var(--quiet);
+}
+nav a:hover,
+nav a[aria-current] {
+  color: var(--bright);
+}
+nav a[aria-current] {
+  font-weight: 500;
+}
+
+footer {
+  margin-top: 56px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 14px;
+}
+footer a {
+  color: inherit;
+  white-space: nowrap;
+}
+
+form {
+  display: grid;
+  gap: 16px;
+  margin: 32px 0 44px;
+}
+.intro,
+form [role="status"] {
+  color: var(--quiet);
+}
+.intro {
+  margin-top: 14px;
+}
+form [role="status"] {
+  min-height: 1.65em;
+  font-size: 15px;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+input,
 textarea {
   width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--bright);
+  font: inherit;
   font-size: 16px;
 }
-
-input {
-  font-size: 16px;
+textarea {
+  resize: vertical;
+}
+button,
+.button {
+  display: inline-grid;
+  align-items: center;
+  justify-self: start;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid var(--bright);
+  border-radius: 10px;
+  background: var(--bright);
+  color: var(--bg);
+  font: 500 15px/1.6 var(--sans);
+  cursor: pointer;
+}
+button:hover,
+.button:hover {
+  background: var(--text);
+  text-decoration: none;
+}
+button.plain,
+.button.plain {
+  border-color: var(--edge);
+  background: none;
+  color: var(--text);
+}
+button.plain:hover,
+.button.plain:hover {
+  background: var(--line);
+}
+button:disabled,
+button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
 }
 
-content {
-  line-height: 1.6;
-}
-
-table {
-  width: 100%;
-}
-
-img {
-  @apply max-w-full h-auto my-8 rounded-xl border border-neutral-800;
-}
-
-code {
-  @apply font-hack text-sm bg-t-black p-[2.4px] rounded border border-neutral-800 text-neutral-100;
-}
-
-pre {
-  @apply font-hack rounded-xl border border-neutral-800 p-4 my-8 text-sm scrollbar-thin scrollbar-thumb-neutral-700 scrollbar-track-neutral-600 scrollbar-thumb-rounded-xl scrollbar-track-rounded-xl overflow-y-scroll;
-}
-
-pre > code {
-  @apply font-hack;
-  all: unset;
-}
-
-blockquote {
-  @apply rounded-xl bg-t-black border border-neutral-700 p-4;
-}
-
-ul {
-  @apply ml-5;
-}
-
-ul > li {
-  @apply list-disc;
-}
-
-ul > li::marker {
-  @apply text-neutral-500;
-}
-/* credit: paco coursey https://paco.me/ */
-[data-animation-controller="false"] [data-animate] {
-  -webkit-animation: none;
-  animation: none;
-}
-[data-animate] {
-  --stagger: 0;
-  --delay: 120ms;
-  --start: 0ms;
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-animate] {
-    -webkit-animation: enter 0.6s both;
-    animation: enter 0.6s both;
-    -webkit-animation-delay: calc(var(--stagger) * var(--delay) + var(--start));
-    animation-delay: calc(var(--stagger) * var(--delay) + var(--start));
+@media (max-width: 480px) {
+  :root {
+    --reading-size: 19.5px;
+  }
+  body {
+    padding: 14px 24px 48px;
+  }
+  h1 {
+    font-size: 36px;
+  }
+  nav {
+    margin-bottom: 40px;
+  }
+  nav div {
+    gap: 0 18px;
   }
 }
-@-webkit-keyframes enter {
-  0% {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes enter {
-  0% {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-

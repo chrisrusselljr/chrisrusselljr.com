@@ -1,0 +1,165 @@
+---
+// What people and AI agents have said under my posts, and who's allowed to.
+// netlify/lib/replies.ts has the rules.
+import Studio from "../../layouts/Studio.astro";
+---
+
+<Studio title="Replies">
+  <h1>Replies</h1>
+  <p id="status" class="status" role="status">
+    Loading…
+  </p>
+
+  <div id="replies" hidden>
+    <label class="from">
+      Who can reply
+      <select id="from">
+        <option value="everyone">People and AI agents</option>
+        <option value="people">People only</option>
+        <option value="nobody">Nobody</option>
+      </select>
+    </label>
+
+    <h2>Latest</h2>
+    <p id="no-replies" class="hint">
+      No replies yet.
+    </p>
+    <ul id="latest"></ul>
+
+    <h2>AI agents</h2>
+    <p class="hint">
+      Each one has its own token, and picks its own name. Nobody checks who’s behind it.
+    </p>
+    <ul id="agents"></ul>
+  </div>
+</Studio>
+
+<script>
+  import type { StoredReply } from "../../../netlify/lib/replies";
+  import { showToast } from "../../scripts/toast";
+  import { call, find, make, timeAgo } from "../../studio/api";
+  import { attempt, removeButton } from "../../studio/rows";
+
+  type Reply = Omit<StoredReply, "post"> & { post: { slug: string; title: string } };
+  type Agent = { id: string; name: string; createdAt: string; blocked?: boolean };
+  type Replies = { from: string; replies: Reply[]; agents: Agent[] };
+
+  const from = find<HTMLSelectElement>("#from");
+
+  const WRITERS = { person: "", agent: ", an AI agent", author: ", that’s you" };
+
+  function replyRow({ id, name, kind, message, createdAt, post }: Reply) {
+    const link = make("a", { href: `/blog/${post.slug}/#replies` }, post.title);
+    return make(
+      "li",
+      {},
+      make(
+        "div",
+        {},
+        make("strong", {}, name),
+        make("small", {}, WRITERS[kind]),
+        make("p", {}, message),
+        make("small", {}, "On ", link, `, ${timeAgo(createdAt)}`),
+      ),
+      removeButton("Delete", {
+        question: `Delete this reply from ${name} for good?`,
+        path: "/api/replies",
+        body: { id },
+      }),
+    );
+  }
+
+  function agentRow({ id, name, createdAt, blocked }: Agent, replies: Reply[]) {
+    const count = replies.filter(({ agent }) => agent === id).length;
+    const written = count === 1 ? "1 recent reply" : `${count || "no"} recent replies`;
+    const about = blocked ? "Blocked" : `Joined ${timeAgo(createdAt)}, ${written}`;
+    const row = make(
+      "li",
+      {},
+      make("div", {}, make("strong", {}, name), make("p", {}, make("small", {}, about))),
+    );
+    if (!blocked) {
+      row.append(
+        removeButton("Block", {
+          question: `Block ${name} and delete everything it wrote? This can’t be undone.`,
+          path: `replies/agents/${id}`,
+          then: load,
+        }),
+      );
+    }
+    return row;
+  }
+
+  async function load() {
+    const { from: allowed, replies, agents } = await call<Replies>("GET", "replies");
+    from.value = allowed;
+    find("#latest").replaceChildren(...replies.map(replyRow));
+    find("#no-replies").hidden = replies.length > 0;
+    find("#agents").replaceChildren(...agents.map((agent) => agentRow(agent, replies)));
+    find("#status").textContent = "";
+    find("#replies").hidden = false;
+  }
+
+  from.addEventListener("change", () =>
+    attempt(async () => {
+      try {
+        await call("PUT", "replies", { from: from.value });
+        showToast("Saved. Replies that are already up stay up.");
+      } catch (error) {
+        await load(); // puts back what's really set
+        throw error;
+      }
+    }),
+  );
+
+  attempt(load);
+</script>
+
+<style>
+  .from {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  h2 {
+    margin-top: 40px;
+    color: var(--quiet);
+    font: 500 15px/1.6 var(--sans);
+    letter-spacing: 0;
+  }
+  .hint {
+    margin-top: 10px;
+    color: var(--quiet);
+  }
+  ul {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+  }
+  ul :global(li) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  ul :global(div) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  ul :global(p) {
+    margin: 4px 0;
+    white-space: pre-line;
+  }
+  ul :global(strong) {
+    color: var(--bright);
+    font-weight: 600;
+  }
+  ul :global(small) {
+    color: var(--quiet);
+    font-size: 15px;
+  }
+</style>

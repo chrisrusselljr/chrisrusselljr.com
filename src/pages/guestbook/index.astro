@@ -1,0 +1,148 @@
+---
+// Visitors read notes here and leave their own, which show up right away.
+// When I'm signed in, each note also has a Delete button.
+import Base from "../../layouts/Base.astro";
+import BotTrap from "../../components/BotTrap.astro";
+import SendButton from "../../components/SendButton.astro";
+---
+
+<Base
+  title="Guestbook"
+  image="/cards/guestbook.png"
+  description="Say hi to Chris Russell Jr. Leave a thought, a tip or a joke, and read what other visitors wrote."
+>
+  <h1>Guestbook</h1>
+  <p class="intro">Stop by and say hi. A thought, a tip, a joke, anything friendly goes.</p>
+
+  <form id="sign">
+    <label>
+      Your name <input name="name" maxlength="60" autocomplete="name" required />
+    </label>
+    <label>
+      Your note <textarea name="message" rows="3" maxlength="500" required></textarea>
+    </label>
+    <BotTrap />
+    <SendButton>Sign the guestbook</SendButton>
+  </form>
+
+  <section aria-label="Notes">
+    <p id="owner" hidden>
+      You’re signed in, so you can delete notes.{" "}
+      <button type="button" class="plain">
+        Sign out
+      </button>
+    </p>
+    <p id="empty">Loading notes…</p>
+    <ul id="notes"></ul>
+  </section>
+</Base>
+
+<script>
+  import { isOwner, setOwner } from "../../lib/owner";
+  import { onSubmit, sendForm } from "../../scripts/send";
+  import { showToast } from "../../scripts/toast";
+
+  type Note = { id: string; name: string; message: string; createdAt: string };
+
+  const form = document.querySelector<HTMLFormElement>("#sign")!;
+  const owner = document.querySelector<HTMLElement>("#owner")!;
+  const empty = document.querySelector<HTMLElement>("#empty")!;
+  const list = document.querySelector<HTMLElement>("#notes")!;
+
+  // textContent keeps notes as plain text, so HTML in a note can never run.
+  const el = (tag: string, text: string) =>
+    Object.assign(document.createElement(tag), { textContent: text });
+
+  function render(note: Note) {
+    const item = document.createElement("li");
+    const date = new Date(note.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" });
+    item.append(el("p", note.message), el("small", `${note.name}, ${date}`));
+    if (isOwner()) item.append(deleteButton(note, item));
+    return item;
+  }
+
+  function deleteButton(note: Note, item: HTMLElement) {
+    const button = el("button", "Delete");
+    button.className = "plain";
+    button.ariaLabel = `Delete the note from ${note.name}`;
+    button.addEventListener("click", async () => {
+      const res = await fetch("/api/guestbook", {
+        method: "DELETE",
+        body: JSON.stringify({ id: note.id }),
+      }).catch(() => null);
+      if (res?.ok) {
+        item.remove();
+        empty.hidden = list.childElementCount > 0;
+        showToast("Note deleted");
+      } else if (res?.status === 401) {
+        setOwner(false); // My sign-in ran out.
+        location.href = "/studio/?next=/guestbook/";
+      } else {
+        button.textContent = "Didn’t delete. Try again";
+      }
+    });
+    return button;
+  }
+
+  async function showNotes() {
+    try {
+      const res = await fetch("/api/guestbook");
+      if (!res.ok) throw new Error(String(res.status));
+      const { notes } = await res.json();
+      empty.textContent = "No notes yet. Yours could be the first.";
+      empty.hidden = notes.length > 0;
+      owner.hidden = !isOwner();
+      list.replaceChildren(...notes.map(render));
+    } catch {
+      empty.textContent = "The notes didn’t load. Please refresh the page to try again.";
+    }
+  }
+
+  onSubmit(form, async () => {
+    const { note } = await sendForm(form, "/api/guestbook/sign");
+    form.reset();
+    showToast("Your note is up. Thanks for stopping by.");
+    // Shown from the reply, because the list can come from a cache that's a moment behind.
+    list.prepend(render(note));
+    empty.hidden = true;
+  });
+
+  owner.querySelector("button")!.addEventListener("click", async () => {
+    await fetch("/api/studio/session", { method: "DELETE" });
+    setOwner(false);
+    await showNotes();
+  });
+
+  showNotes();
+</script>
+
+<style>
+  #owner,
+  #empty {
+    color: var(--quiet);
+  }
+  #owner {
+    margin-bottom: 20px;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  ul :global(li) {
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+  }
+  ul :global(p) {
+    white-space: pre-line;
+  }
+  ul :global(small) {
+    display: block;
+    margin-top: 6px;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  ul :global(button) {
+    margin-top: 10px;
+  }
+</style>

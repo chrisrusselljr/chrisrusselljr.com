@@ -1,0 +1,45 @@
+---
+// A private message to me. It goes to my inbox and isn't kept on the site.
+import Base from "../layouts/Base.astro";
+import BotTrap from "../components/BotTrap.astro";
+import CopyEmail from "../components/CopyEmail.astro";
+import SendButton from "../components/SendButton.astro";
+---
+
+<Base
+  title="Send me a message"
+  image="/cards/message.png"
+  description="Write to me about procurement software, AI agents or anything else. Your message goes straight to my inbox."
+>
+  <h1>Send me a message</h1>
+  <p class="intro">
+    It goes straight to my inbox. If you’d rather use your own email,{" "}
+    <CopyEmail>copy my address</CopyEmail>.
+  </p>
+
+  <form id="message-form">
+    <label>
+      Your name <input name="name" maxlength="60" autocomplete="name" required />
+    </label>
+    <label>
+      Your email <input name="email" type="email" maxlength="200" autocomplete="email" required />
+    </label>
+    <label>
+      Your message <textarea name="message" rows="6" maxlength="3000" required></textarea>
+    </label>
+    <BotTrap />
+    <SendButton>Send</SendButton>
+  </form>
+</Base>
+
+<script>
+  import { onSubmit, sendForm } from "../scripts/send";
+  import { showToast } from "../scripts/toast";
+
+  const form = document.querySelector<HTMLFormElement>("#message-form")!;
+  onSubmit(form, async () => {
+    await sendForm(form, "/api/message");
+    form.reset();
+    showToast("Message sent. Thanks for writing.");
+  });
+</script>

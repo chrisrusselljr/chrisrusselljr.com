@@ -1,0 +1,15 @@
+---
+// The end of every form: its button, and a line that says how sending went. The button waits for
+// scripts/send.ts, because until then a browser would put what was typed in the page's address.
+import { EMAIL } from "../config";
+---
+
+<button disabled>
+  <slot />
+</button>
+<noscript>
+  <p>
+    Sending needs JavaScript. You can <a href={`mailto:${EMAIL}`}>email me</a> instead.
+  </p>
+</noscript>
+<p role="status"></p>

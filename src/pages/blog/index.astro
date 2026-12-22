@@ -1,0 +1,76 @@
+---
+// Every post in one list, newest first. Each post carries its own date, so a gap needs no explaining.
+import Base from "../../layouts/Base.astro";
+import { NAME } from "../../config";
+import { cachePage, listPosts } from "../../lib/posts";
+import { curlQuotes } from "../../lib/text";
+
+export const prerender = false;
+
+const posts = await listPosts(Astro.locals.netlify.context);
+cachePage(Astro.response.headers);
+
+const monthAndYear = (date: Date) =>
+  date.toLocaleDateString("en-US", { year: "numeric", month: "short", timeZone: "UTC" });
+---
+
+<Base
+  title="Writing"
+  image="/cards/writing.png"
+  description={`Notes on work, teams and building software, by ${NAME}, a senior software engineer at SpaceX.`}
+>
+  <header>
+    <h1>Writing</h1>
+    <p>
+      Notes on work, teams and building software. Follow along by <a href="/rss.xml">RSS</a>.
+    </p>
+  </header>
+  <ul>
+    {posts.map((post) => (
+      <li>
+        <h2>
+          <a href={post.url}>{curlQuotes(post.title)}</a>
+        </h2>
+        <time datetime={post.publishedAt.toISOString().slice(0, 10)}>
+          {monthAndYear(post.publishedAt)}
+        </time>
+        <p>{curlQuotes(post.description)}</p>
+      </li>
+    ))}
+  </ul>
+</Base>
+
+<style>
+  header p {
+    margin-top: 10px;
+    color: var(--quiet);
+  }
+  ul {
+    list-style: none;
+    margin: 40px 0 0;
+    padding: 0;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 6px 24px;
+    padding: 22px 0;
+    border-top: 1px solid var(--line);
+  }
+  h2 {
+    font: 500 24px/1.3 var(--serif);
+  }
+  time {
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  h2 a {
+    color: inherit;
+  }
+  li p {
+    color: var(--quiet);
+    grid-column: 1 / -1;
+    max-width: 58ch;
+  }
+</style>

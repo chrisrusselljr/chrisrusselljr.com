@@ -1,0 +1,14 @@
+---
+// A field hidden from people. Bots fill it in, and the API ignores what they send.
+---
+
+<label aria-hidden="true">
+  Website <input name="website" tabindex="-1" autocomplete="off" />
+</label>
+
+<style>
+  label {
+    position: absolute;
+    left: -9999px;
+  }
+</style>

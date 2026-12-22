@@ -1,0 +1,132 @@
+/** The writing area: rich text on screen, Markdown underneath. */
+import { Editor } from "@tiptap/core";
+import Image from "@tiptap/extension-image";
+import Placeholder from "@tiptap/extension-placeholder";
+import { TableKit } from "@tiptap/extension-table";
+import { Markdown } from "@tiptap/markdown";
+import StarterKit from "@tiptap/starter-kit";
+import { find } from "./api";
+import { BLOCKS } from "./blocks";
+import { slashMenu } from "./slash-menu";
+
+interface Options {
+  onChange: () => void;
+  onFiles: (files: File[]) => void;
+  chooseImage: () => void;
+}
+
+export function createEditor({ onChange, onFiles, chooseImage }: Options) {
+  /** Takes over a paste or drop only when it holds image files. */
+  const takeImages = (data: DataTransfer | null) => {
+    const files = [...(data?.files ?? [])].filter((file) => file.type.startsWith("image/"));
+    if (files.length) onFiles(files);
+    return files.length > 0;
+  };
+
+  const editor = new Editor({
+    element: find("#body"),
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [2, 3] },
+        link: { openOnClick: false, defaultProtocol: "https" },
+        underline: false, // Markdown has no underline, so it would be lost on saving
+      }),
+      Image,
+      TableKit,
+      Placeholder.configure({
+        placeholder: "Start writing, or type / for headings, images and more",
+      }),
+      Markdown,
+      slashMenu(chooseImage),
+    ],
+    contentType: "markdown",
+    editorProps: {
+      attributes: {
+        class: "prose",
+        "aria-label": "Post",
+        role: "textbox",
+        "aria-multiline": "true",
+      },
+      handlePaste: (_view, event) => takeImages(event.clipboardData),
+      handleDrop: (_view, event) => takeImages(event.dataTransfer),
+    },
+    onUpdate: onChange,
+  });
+
+  connectToolbar(editor);
+  connectDetails(editor);
+  return editor;
+}
+
+/** Each button names its place in BLOCKS. */
+function connectToolbar(editor: Editor) {
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-block]")].map(
+    (button) => ({ button, block: BLOCKS[Number(button.dataset.block)] }),
+  );
+  for (const { button, block } of buttons) {
+    button.addEventListener("mousedown", (event) => event.preventDefault()); // keeps the cursor
+    button.addEventListener("click", () => block.run(editor.chain().focus()).run());
+  }
+  find("#undo").addEventListener("click", () => editor.chain().focus().undo().run());
+  find("#redo").addEventListener("click", () => editor.chain().focus().redo().run());
+
+  editor.on("transaction", () => {
+    for (const { button, block } of buttons) {
+      const active = editor.isActive(block.name, block.level ? { level: block.level } : {});
+      button.setAttribute("aria-pressed", String(active));
+    }
+  });
+}
+
+/** The fields under the toolbar, for the selected link or image. */
+function connectDetails(editor: Editor) {
+  const linkRow = find("#link-row");
+  const link = find<HTMLInputElement>("#link");
+  const imageRow = find("#image-row");
+  const alt = find<HTMLInputElement>("#alt");
+  const caption = find<HTMLInputElement>("#caption");
+
+  find("#link-button").addEventListener("click", () => {
+    linkRow.hidden = false;
+    link.focus();
+  });
+
+  const applyLink = () => {
+    const chain = editor.chain().focus().extendMarkRange("link");
+    const href = link.value.trim();
+    // An address typed without https:// would otherwise point inside this site.
+    const full = /^(https?:|mailto:|\/|#)/i.test(href) ? href : `https://${href}`;
+    if (!href) chain.unsetLink().run();
+    else if (editor.state.selection.empty && !editor.isActive("link")) {
+      const text = { type: "text", text: href, marks: [{ type: "link", attrs: { href: full } }] };
+      chain.insertContent(text).run();
+    } else chain.setLink({ href: full }).run();
+    // Moves past the link, so that what I type next isn't part of it.
+    editor.chain().setTextSelection(editor.state.selection.to).unsetMark("link").run();
+    linkRow.hidden = true;
+  };
+  find("#link-apply").addEventListener("click", applyLink);
+  link.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    applyLink();
+  });
+
+  // Square brackets would end the description early in Markdown.
+  const applyImage = () =>
+    editor.commands.updateAttributes("image", {
+      alt: alt.value.replace(/[[\]]/g, ""),
+      title: caption.value || null,
+    });
+  alt.addEventListener("input", applyImage);
+  caption.addEventListener("input", applyImage);
+
+  editor.on("selectionUpdate", () => {
+    linkRow.hidden = !editor.isActive("link");
+    link.value = editor.getAttributes("link").href ?? "";
+    imageRow.hidden = !editor.isActive("image");
+    const image = editor.getAttributes("image");
+    alt.value = image.alt ?? "";
+    caption.value = image.title ?? "";
+  });
+}

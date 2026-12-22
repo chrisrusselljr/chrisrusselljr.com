@@ -1,0 +1,8 @@
+---
+import NotFound from "../layouts/NotFound.astro";
+
+// Made on request, because Netlify leaves the security headers off a 404 page that is a file.
+export const prerender = false;
+---
+
+<NotFound />

@@ -1,0 +1,194 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json",
+  "basics": {
+    "name": "Chris Russell Jr.",
+    "label": "Senior Software Engineer",
+    "image": "https://www.chrisrusselljr.com/images/chris.webp",
+    "email": "chris.russell02@gmail.com",
+    "url": "https://www.chrisrusselljr.com",
+    "summary": "Senior software engineer at SpaceX, working on procurement systems and AI agents. Started as a mechanical engineer, then became a buyer, a supply chain analyst and a software engineer.",
+    "profiles": [
+      {
+        "network": "LinkedIn",
+        "username": "chrisrusselljr",
+        "url": "https://www.linkedin.com/in/chrisrusselljr/"
+      },
+      {
+        "network": "GitHub",
+        "username": "chrisrusselljr",
+        "url": "https://github.com/chrisrusselljr"
+      }
+    ]
+  },
+  "work": [
+    {
+      "name": "SpaceX",
+      "position": "Senior Software Engineer, Procurement Systems",
+      "location": "Hawthorne, California",
+      "startDate": "2026-11",
+      "summary": "Returned to the procurement systems team to bring AI agents into purchasing."
+    },
+    {
+      "name": "SpaceX",
+      "position": "Senior Software Engineer, AI Platform",
+      "location": "Hawthorne, California",
+      "startDate": "2026-04",
+      "endDate": "2026-11",
+      "summary": "Founding member of the AI Platform team. Built the integrations that let AI agents work in engineering applications.",
+      "highlights": [
+        "Designed and built Model Context Protocol (MCP) servers for four engineering applications, each in use within two weeks.",
+        "Led the move from MCP servers to skill-based plugins, which matched their task success at lower cost with about 98% less code.",
+        "Co-led the internal plugin marketplaces that other teams publish to.",
+        "Created evaluation tasks and benchmarks that measure AI agents on CAD and analysis work.",
+        "Built AI-assisted wire harness routing that checks its results against design standards."
+      ]
+    },
+    {
+      "name": "SpaceX",
+      "position": "Senior Software Engineer, Procurement & Finance Systems",
+      "location": "Hawthorne, California",
+      "startDate": "2025-08",
+      "endDate": "2026-04",
+      "summary": "Led work across purchase requests, punchout catalogs, purchase orders, spend approvals and payables.",
+      "highlights": [
+        "Added purchase history analytics to purchase order entry, which helped reject spend.",
+        "Enforced dual approvals on high-value purchase orders.",
+        "Refactored the payables app in TypeScript, with one permission model and a cleaner UI.",
+        "Ran monthly prioritization meetings with supply chain and finance leaders."
+      ]
+    },
+    {
+      "name": "SpaceX",
+      "position": "Software Engineer II, Procurement Systems",
+      "location": "Hawthorne, California",
+      "startDate": "2024-04",
+      "endDate": "2025-08",
+      "highlights": [
+        "Built supplier recommendations, purchase request autofill and punchout redirects, which cut manual purchase requests by more than 500 a month.",
+        "Moved approval limits onto a rules engine, and added custom limits and rental alerts.",
+        "Reworked final purchase order approval routing, which cut executive approvals by 30%.",
+        "Rebuilt the purchasing notification service, with metrics and error handling."
+      ]
+    },
+    {
+      "name": "SpaceX",
+      "position": "Software Engineer, Procurement Systems",
+      "location": "Hawthorne, California",
+      "startDate": "2023-05",
+      "endDate": "2024-04",
+      "highlights": [
+        "Fixed the purchasing tax logic and workflows, which ended recurring tax corrections.",
+        "Built a Kafka pipeline and Angular views of purchase order events, which saved more than 100 hours a month.",
+        "Added supplier scope controls that enforce quality and audit requirements."
+      ]
+    },
+    {
+      "name": "SpaceX",
+      "position": "Sr. Supply Chain Systems Analyst",
+      "location": "Hawthorne, California",
+      "startDate": "2021-08",
+      "endDate": "2023-05",
+      "highlights": [
+        "Wrote Python and SQL automation that kept production milestones and part data in sync.",
+        "Maintained the bulk transaction tools used for fleet-wide material changes.",
+        "Designed dashboards with supply chain leaders for cost reduction and mission tracking."
+      ]
+    },
+    {
+      "name": "SpaceX",
+      "position": "Sr. Buyer, Direct Material",
+      "location": "Hawthorne, California",
+      "startDate": "2020-05",
+      "endDate": "2021-08",
+      "highlights": [
+        "Sourced machined parts for Dragon from 85 suppliers.",
+        "Automated two SQL purchasing reports for open orders and requests for quotes."
+      ]
+    },
+    {
+      "name": "Volvo Car USA",
+      "position": "Buyer, Direct Material",
+      "location": "Charleston, South Carolina",
+      "startDate": "2019-01",
+      "endDate": "2020-04",
+      "highlights": [
+        "Bought steel, paint, stamping and raw materials, and kept supply running through three prototype builds.",
+        "Built a sourcing database that found target-price gaps and global supplier options."
+      ]
+    },
+    {
+      "name": "TRU Simulation + Training",
+      "position": "Supply Chain Analyst",
+      "location": "Goose Creek, South Carolina",
+      "startDate": "2017-08",
+      "endDate": "2019-01",
+      "summary": "Connected engineering and operations on procurement, so flight training device builds ran without holds."
+    },
+    {
+      "name": "TRU Simulation + Training",
+      "position": "Mechanical Engineer",
+      "location": "Charleston, South Carolina",
+      "startDate": "2015-06",
+      "endDate": "2017-08",
+      "highlights": [
+        "Designed and sourced upgrades and repairs for C-17 training systems.",
+        "Revised and released drawing packages that made full flight simulator builds clearer to manufacture."
+      ]
+    },
+    {
+      "name": "BAE Systems",
+      "position": "Hardware Engineering Intern",
+      "location": "Lexington, Massachusetts",
+      "startDate": "2014-05",
+      "endDate": "2014-08",
+      "summary": "Designed a test fixture for life testing of thermal imaging modules, and led nine interns in an innovation program."
+    },
+    {
+      "name": "KapStone Paper and Packaging",
+      "position": "Recovery Department Co-op",
+      "location": "North Charleston, South Carolina",
+      "startDate": "2013-05",
+      "endDate": "2013-08"
+    },
+    {
+      "name": "KapStone Paper and Packaging",
+      "position": "Paper Machines Co-op",
+      "location": "North Charleston, South Carolina",
+      "startDate": "2012-08",
+      "endDate": "2012-12"
+    },
+    {
+      "name": "KapStone Paper and Packaging",
+      "position": "Technical Service Co-op",
+      "location": "Charleston, South Carolina",
+      "startDate": "2012-01",
+      "endDate": "2012-05"
+    },
+    {
+      "name": "BAE Systems",
+      "position": "Business Process Intern",
+      "location": "Nashua, New Hampshire",
+      "startDate": "2011-05",
+      "endDate": "2011-08"
+    }
+  ],
+  "skills": [
+    {
+      "name": "AI agents",
+      "keywords": ["Large language models", "Model Context Protocol (MCP)", "Evaluations"]
+    },
+    {
+      "name": "Software engineering",
+      "keywords": ["TypeScript", ".NET", "Python", "SQL", "Angular", "Flask", "Kafka"]
+    },
+    {
+      "name": "Procurement and supply chain",
+      "keywords": ["Purchasing systems", "Approvals", "Sourcing", "Negotiation"]
+    }
+  ],
+  "meta": {
+    "canonical": "https://www.chrisrusselljr.com/resume.json",
+    "version": "v1.0.0",
+    "lastModified": "2026-12-22"
+  }
+}

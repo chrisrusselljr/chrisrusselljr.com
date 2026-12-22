@@ -1,0 +1,114 @@
+---
+// Page shell: metadata, navigation and footer.
+import "../styles/global.css";
+import "../styles/prose.css";
+import CopyEmail from "../components/CopyEmail.astro";
+import Icons from "../components/Icons.astro";
+import Theme from "../components/Theme.astro";
+import ThemeSwitch from "../components/ThemeSwitch.astro";
+import Toast from "../components/Toast.astro";
+import { NAME, TAGLINE, DESCRIPTION, LINKEDIN, GITHUB } from "../config";
+
+interface Props {
+  title?: string;
+  description?: string;
+  noindex?: boolean;
+  /** The picture for link previews, as a path on this site. */
+  image?: string;
+  type?: "website" | "article";
+}
+
+const { title, description = DESCRIPTION, noindex = false, image, type = "website" } = Astro.props;
+const pageTitle = title ? `${title} | ${NAME}` : `${NAME} | ${TAGLINE}`;
+const url = new URL(Astro.url.pathname, Astro.site);
+const shareImage = new URL(image ?? "/images/share.png", Astro.site);
+const isHome = Astro.url.pathname === "/";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <Theme />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content={noindex ? "noindex" : "max-image-preview:large"} />
+    {!noindex && <link rel="canonical" href={url} />}
+    <Icons />
+    <link rel="alternate" type="application/rss+xml" title={NAME} href="/rss.xml" />
+    {isHome && (
+      <>
+        <link rel="alternate" type="text/markdown" title="For AI agents" href="/llms.txt" />
+        <link rel="alternate" type="application/json" title="Resume" href="/resume.json" />
+      </>
+    )}
+    <link rel="preload" href="/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin />
+    <meta property="og:type" content={type} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content={NAME} />
+    <meta property="og:url" content={url} />
+    <meta property="og:title" content={type === "article" ? title : pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={shareImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title ?? pageTitle} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">
+      Skip the menu
+    </a>
+    <nav aria-label="Main">
+      <div>
+        <a href="/" aria-current={isHome ? "page" : undefined}>
+          Home
+        </a>
+        <a href="/blog/" aria-current={Astro.url.pathname.startsWith("/blog") ? "page" : undefined}>
+          Writing
+        </a>
+        <a
+          href="/guestbook/"
+          aria-current={Astro.url.pathname.startsWith("/guestbook") ? "page" : undefined}
+        >
+          Guestbook
+        </a>
+        <a href={LINKEDIN} rel="me" target="_blank">
+          LinkedIn
+        </a>
+        <a href={GITHUB} rel="me" target="_blank">
+          GitHub
+        </a>
+        <CopyEmail />
+        <a href="/studio/" data-owner hidden>
+          Studio
+        </a>
+      </div>
+      <ThemeSwitch />
+    </nav>
+    <main id="main">
+      <slot />
+    </main>
+    <footer>
+      &copy; {new Date().getFullYear()} {NAME} &middot; <a href="/privacy/">Privacy</a> &middot;{" "}
+      <a href="/agents/">For AI agents</a> &middot; <a href="/studio/">Sign in</a>
+    </footer>
+    <Toast />
+    <script>
+      import { isOwner } from "../lib/owner";
+
+      // Links for me alone. They stay out of the studio's preview, which shows what readers see.
+      if (isOwner() && window === top) {
+        for (const link of document.querySelectorAll<HTMLElement>("[data-owner]")) {
+          link.hidden = false;
+        }
+      }
+    </script>
+    {!noindex && <script>
+      import "../lib/count";
+    </script>}
+  </body>
+</html>

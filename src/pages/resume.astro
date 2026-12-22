@@ -1,0 +1,105 @@
+---
+// My resume for people. The facts come from public/resume.json, which AI agents read, so the two
+// always agree.
+import resume from "../../public/resume.json";
+import Base from "../layouts/Base.astro";
+
+type Job = (typeof resume.work)[number];
+
+// "2026-11" becomes "Nov 2026".
+const month = (date: string) =>
+  new Date(date).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+const dates = ({ startDate, endDate }: Job) =>
+  `${month(startDate)} to ${endDate ? month(endDate) : "now"}`;
+
+// Jobs are newest first, so roles at the same employer are already next to each other.
+const employers: { name: string; location: string; jobs: Job[] }[] = [];
+for (const job of resume.work) {
+  if (employers.at(-1)?.name === job.name) employers.at(-1)!.jobs.push(job);
+  else employers.push({ name: job.name, location: job.location, jobs: [job] });
+}
+---
+
+<Base
+  title="Resume"
+  image="/cards/resume.png"
+  description="Where I’ve worked and what I built, from mechanical engineering and buying to software and AI agents."
+>
+  <h1>Resume</h1>
+  <p class="intro">{resume.basics.summary}</p>
+  <p class="contact">
+    <a href="/message/">Send me a message</a>
+  </p>
+
+  {employers.map(({ name, location, jobs }) => (
+    <section>
+      <h2>{name}</h2>
+      <p class="quiet">{location}</p>
+      {jobs.map((job) => (
+        <article>
+          <h3>{job.position}</h3>
+          <p class="quiet">{dates(job)}</p>
+          {job.summary && <p>{job.summary}</p>}
+          {job.highlights && (
+            <ul>
+              {job.highlights.map((highlight) => (
+                <li>{highlight}</li>
+              ))}
+            </ul>
+          )}
+        </article>
+      ))}
+    </section>
+  ))}
+
+  <section>
+    <h2>Skills</h2>
+    {resume.skills.map(({ name, keywords }) => (
+      <article>
+        <h3>{name}</h3>
+        <p>{keywords.join(", ")}</p>
+      </article>
+    ))}
+  </section>
+</Base>
+
+<style>
+  .contact {
+    margin-top: 14px;
+  }
+  section {
+    margin-top: 44px;
+    padding-top: 28px;
+    border-top: 1px solid var(--line);
+  }
+  article {
+    margin-top: 24px;
+  }
+  .quiet {
+    color: var(--quiet);
+    font-size: 15px;
+  }
+  .quiet + p,
+  ul {
+    margin-top: 8px;
+  }
+  ul {
+    margin-bottom: 0;
+    padding-left: 20px;
+  }
+  li + li {
+    margin-top: 4px;
+  }
+
+  /* Saving the page as a PDF gives a plain resume, without the menu. */
+  @media print {
+    :global(nav),
+    :global(footer),
+    .contact {
+      display: none;
+    }
+    article {
+      break-inside: avoid;
+    }
+  }
+</style>

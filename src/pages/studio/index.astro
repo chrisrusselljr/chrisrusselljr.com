@@ -1,0 +1,235 @@
+---
+// My posts, and the copies of Claude I've connected. Also where I sign in.
+import Plus from "@lucide/astro/icons/plus";
+import Studio from "../../layouts/Studio.astro";
+---
+
+<Studio title="Posts">
+  <p id="status" role="status">
+    Loading…
+  </p>
+
+  <form id="sign-in" hidden>
+    <h1>Sign in</h1>
+    <input type="text" value="Studio" autocomplete="username" hidden />
+    <label>
+      Password <input id="password" type="password" autocomplete="current-password" required />
+    </label>
+    <button>Sign in</button>
+    <p id="sign-in-status" role="status"></p>
+  </form>
+
+  <div id="studio" hidden>
+    <header>
+      <h1>Posts</h1>
+      <a id="with-claude" target="_blank">
+        Start with Claude
+      </a>
+      <button type="button" id="new">
+        <Plus size={17} aria-hidden="true" />
+        New post
+      </button>
+    </header>
+
+    <h2>Drafts</h2>
+    <p id="no-drafts" class="hint">
+      Nothing in progress. Only you can see drafts.
+    </p>
+    <ul id="drafts"></ul>
+
+    <h2>Published</h2>
+    <p id="no-published" class="hint">
+      Nothing published from here yet.
+    </p>
+    <ul id="published"></ul>
+
+    <h2>Claude</h2>
+    <p id="connect-help" class="hint">
+      Claude can write drafts here for you to finish. In Claude’s settings, add a custom connector
+      with this address: <code id="address"></code>
+    </p>
+    <ul id="connections"></ul>
+  </div>
+</Studio>
+
+<script>
+  import { curlQuotes } from "../../lib/text";
+  import { askClaude, call, type Draft, find, make, SignedOut, timeAgo } from "../../studio/api";
+  import { attempt, removeButton } from "../../studio/rows";
+
+  type Summary = Omit<Draft, "body"> & { edited: boolean };
+  type Connection = { id: string; app: string; canPublish: boolean; createdAt: string };
+
+  const status = find("#status");
+
+  function postRow({ id, title, description, note, editedBy, updatedAt, live, edited }: Summary) {
+    const about = [`${editedBy === "Claude" ? "Claude" : "You"} edited ${timeAgo(updatedAt)}`];
+    if (live && edited) about.push("has changes that aren’t on the site yet");
+    if (note) about.push("has a note from Claude");
+    const link = make(
+      "a",
+      { href: `/studio/edit/?id=${id}` },
+      make("strong", {}, curlQuotes(title) || "Untitled"),
+      curlQuotes(description),
+      make("small", {}, about.join(", ")),
+    );
+    const row = make("li", {}, link);
+    if (!live)
+      row.append(
+        removeButton("Delete", { question: "Delete this draft for good?", path: `posts/${id}` }),
+      );
+    return row;
+  }
+
+  function showPosts(posts: Summary[]) {
+    const drafts = posts.filter(({ live }) => !live);
+    const published = posts.filter(({ live }) => live);
+    find("#drafts").replaceChildren(...drafts.map(postRow));
+    find("#published").replaceChildren(...published.map(postRow));
+    find("#no-drafts").hidden = drafts.length > 0;
+    find("#no-published").hidden = published.length > 0;
+  }
+
+  function connectionRow({ id, app, canPublish, createdAt }: Connection) {
+    const can = canPublish ? "Can write and publish" : "Can write drafts";
+    const about = make("small", { textContent: `${can}, connected ${timeAgo(createdAt)}` });
+    return make(
+      "li",
+      {},
+      make("div", {}, app, about),
+      removeButton("Disconnect", { question: `Disconnect ${app}?`, path: `connections/${id}` }),
+    );
+  }
+
+  /** Only ever goes to a page I'd sign in for, whatever the address bar says. */
+  function nextPage() {
+    const next = new URLSearchParams(location.search).get("next");
+    if (!next) return null;
+    const url = new URL(next, location.origin);
+    const isMine = /^\/(studio|guestbook|blog)\//.test(url.pathname);
+    return url.origin === location.origin && isMine ? url.href : null;
+  }
+
+  async function load() {
+    const [{ posts }, { connections }] = await Promise.all([
+      call<{ posts: Summary[] }>("GET", "posts"),
+      call<{ connections: Connection[] }>("GET", "connections"),
+    ]);
+    const next = nextPage();
+    if (next) return location.replace(next);
+
+    showPosts(posts);
+    find("#connections").replaceChildren(...connections.map(connectionRow));
+    find("#address").textContent = `${location.origin}/mcp`;
+    find("#connect-help").hidden = connections.length > 0;
+    status.textContent = "";
+    find("#sign-in").hidden = true;
+    find("#studio").hidden = false;
+    dispatchEvent(new Event("signed-in")); // shows "Sign out" in the bar
+  }
+
+  find("#sign-in").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const problem = find("#sign-in-status");
+    try {
+      const password = find<HTMLInputElement>("#password");
+      await call("POST", "session", { password: password.value });
+      password.value = "";
+      problem.textContent = "";
+      const next = nextPage();
+      if (next) location.replace(next);
+      else await load();
+    } catch (error) {
+      problem.textContent = (error as Error).message;
+    }
+  });
+
+  find("#new").addEventListener("click", () =>
+    attempt(async () => {
+      const { post } = await call<{ post: Draft }>("POST", "posts");
+      location.assign(`/studio/edit/?id=${post.id}`);
+    }),
+  );
+
+  find<HTMLAnchorElement>("#with-claude").href = askClaude(
+    "Let's write a post for chrisrusselljr.com. Ask me what it's about, then save a first draft to my site with create_draft and give me the link to edit it.",
+  );
+
+  attempt(async () => {
+    try {
+      await load();
+    } catch (error) {
+      if (!(error instanceof SignedOut)) throw error;
+      status.textContent = "";
+      find("#sign-in").hidden = false;
+    }
+  });
+</script>
+
+<style>
+  #status:not(:empty) {
+    margin-bottom: 20px;
+    color: var(--quiet);
+  }
+  form {
+    display: grid;
+    gap: 20px;
+    max-width: 360px;
+    margin: 8vh auto 0;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+  }
+  header h1 {
+    flex: 1;
+  }
+  h2 {
+    margin-top: 40px;
+    color: var(--quiet);
+    font: 500 15px/1.6 var(--sans);
+    letter-spacing: 0;
+  }
+  .hint {
+    margin-top: 10px;
+    color: var(--quiet);
+  }
+  .hint code {
+    color: var(--text);
+  }
+  ul {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+  }
+  ul :global(li) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  ul :global(a) {
+    flex: 1;
+    min-width: 0;
+    color: var(--text);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+  }
+  ul :global(strong) {
+    display: block;
+    color: var(--bright);
+    font: 500 21px/1.4 var(--serif);
+  }
+  ul :global(a:hover strong) {
+    color: var(--link);
+  }
+  ul :global(small) {
+    display: block;
+    color: var(--quiet);
+    font-size: 15px;
+  }
+</style>

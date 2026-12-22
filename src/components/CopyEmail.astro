@@ -1,0 +1,29 @@
+---
+// Email link that copies the address instead of opening a mail app.
+// Without JavaScript it still works as an ordinary mailto link.
+import { EMAIL } from "../config";
+---
+
+<a class="copy-email" href={`mailto:${EMAIL}`} data-email={EMAIL}>
+  <slot>Email</slot>
+</a>
+
+<script>
+  import { showToast } from "../scripts/toast";
+
+  for (const link of document.querySelectorAll<HTMLElement>(".copy-email")) {
+    link.addEventListener("click", async (event) => {
+      event.preventDefault();
+      const other =
+        location.pathname === "/message/"
+          ? undefined
+          : { text: "Or write to me here", href: "/message/" };
+      try {
+        await navigator.clipboard.writeText(link.dataset.email!);
+        showToast("Email copied", other);
+      } catch {
+        showToast(link.dataset.email!, other); // Copying was blocked, so show it instead.
+      }
+    });
+  }
+</script>
