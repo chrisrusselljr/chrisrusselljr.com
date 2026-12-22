@@ -98,6 +98,23 @@ footer {
   font-size: 15px;
 }
 
+form {
+  display: grid;
+  gap: 16px;
+  margin: 32px 0 44px;
+}
+.intro,
+form [role="status"] {
+  color: var(--quiet);
+}
+.intro {
+  margin-top: 14px;
+}
+form [role="status"] {
+  min-height: 1.65em;
+  font-size: 16px;
+}
+
 label {
   display: grid;
   gap: 6px;

@@ -1,21 +1,26 @@
 /**
- * Runs the guestbook functions against a local copy of Netlify Blobs, so the
- * tests cover real reads and writes without touching the live site.
+ * Runs the guestbook and message functions against a local copy of Netlify Blobs, so the
+ * tests cover real reads and writes without touching the live site. Emails are caught.
  */
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 import { BlobsServer } from "@netlify/blobs/server";
 import type { Context } from "@netlify/functions";
 import guestbook from "../netlify/functions/guestbook.mts";
-import signGuestbook from "../netlify/functions/guestbook-sign.mts";
+import session from "../netlify/functions/studio-session.mts";
+import submit from "../netlify/functions/submit.mts";
+import { sendMessage } from "../netlify/lib/submissions.ts";
 
-const PASSWORD = "only-used-in-tests";
+const PASSWORD = "only-ever-used-in-these-tests";
+const SITE = "http://localhost";
 const context = { deploy: { context: "deploy-preview" } } as Context;
 
 let directory: string;
+let emails: { to: string; subject: string; text: string; reply_to?: string }[];
+let emailWorks: boolean;
 let server: BlobsServer;
 
 beforeEach(async () => {
@@ -26,31 +31,57 @@ beforeEach(async () => {
   const settings = { edgeURL: url, uncachedEdgeURL: url, siteID: "test", token: "test" };
   process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify(settings)).toString("base64");
   process.env.GUESTBOOK_KEY = PASSWORD;
+  process.env.RESEND_API_KEY = "test";
+
+  emails = [];
+  emailWorks = true;
+  const realFetch = globalThis.fetch;
+  mock.method(globalThis, "fetch", async (url: string | URL, options?: RequestInit) => {
+    if (!String(url).startsWith("https://api.resend.com/")) return realFetch(url, options);
+    emails.push(JSON.parse(String(options?.body)));
+    return new Response("{}", { status: emailWorks ? 200 : 500 });
+  });
 });
 
 afterEach(async () => {
+  mock.restoreAll();
   await server.stop();
   await rm(directory, { recursive: true });
 });
 
-async function sign(note: object, contentType = "application/json") {
-  const request = new Request("http://localhost/api/guestbook/sign", {
+async function post(path: string, body: object, contentType = "application/json") {
+  const request = new Request(SITE + path, {
     method: "POST",
     headers: { "Content-Type": contentType },
-    body: JSON.stringify(note),
+    body: JSON.stringify(body),
   });
-  return (await signGuestbook(request, context)).status;
+  return (await submit(request, context)).status;
 }
 
-async function readNotes() {
-  const response = await guestbook(new Request("http://localhost/api/guestbook"), context);
-  return (await response.json()).notes;
+const sign = (note: object) => post("/api/guestbook/sign", note);
+const message = (details: object) =>
+  post("/api/message", { name: "Ada", email: "ada@example.com", message: "Hello!", ...details });
+
+async function read(cookie = "") {
+  const request = new Request(`${SITE}/api/guestbook`, { headers: { Cookie: cookie } });
+  return (await guestbook(request, context)).json();
 }
 
-async function remove(id: string, password: string) {
-  const request = new Request("http://localhost/api/guestbook", {
+const readNotes = async () => (await read()).notes;
+
+async function signIn(password: string) {
+  const request = new Request(`${SITE}/api/studio/session`, {
+    method: "POST",
+    headers: { Origin: SITE },
+    body: JSON.stringify({ password }),
+  });
+  return (await session(request, context)).headers.get("set-cookie")?.split(";")[0] ?? "";
+}
+
+async function remove(id: string, cookie: string, origin = SITE) {
+  const request = new Request(`${SITE}/api/guestbook`, {
     method: "DELETE",
-    headers: { Authorization: `Bearer ${password}` },
+    headers: { Cookie: cookie, Origin: origin },
     body: JSON.stringify({ id }),
   });
   return (await guestbook(request, context)).status;
@@ -65,15 +96,22 @@ test("a note shows right away, newest first", async () => {
   assert.deepEqual(names, ["Grace", "Ada"]);
 });
 
-test("only the owner can delete a note", async () => {
+test("only the owner is recognized and can delete a note", async () => {
   await sign({ name: "Ada", message: "Hello!" });
   const [note] = await readNotes();
 
-  assert.equal(await remove(note.id, ""), 401);
-  assert.equal(await remove(note.id, "wrong"), 401);
+  assert.equal(await signIn("wrong"), "");
+  for (const cookie of ["", "__Host-studio=made.up"]) {
+    assert.equal((await read(cookie)).isOwner, false);
+    assert.equal(await remove(note.id, cookie), 401);
+  }
+
+  const cookie = await signIn(PASSWORD);
+  assert.equal((await read(cookie)).isOwner, true);
+  assert.equal(await remove(note.id, cookie, "https://elsewhere.example"), 403);
   assert.equal((await readNotes()).length, 1);
 
-  assert.equal(await remove(note.id, PASSWORD), 200);
+  assert.equal(await remove(note.id, cookie), 200);
   assert.deepEqual(await readNotes(), []);
 });
 
@@ -116,11 +154,63 @@ test("a filled-in trap field looks successful but saves nothing", async () => {
 });
 
 test("other sites can't post on a visitor's behalf", async () => {
-  assert.equal(await sign({ name: "Ada", message: "Hi" }, "text/plain"), 400);
+  const note = { name: "Ada", message: "Hi" };
+  assert.equal(await post("/api/guestbook/sign", note, "text/plain"), 400);
   assert.deepEqual(await readNotes(), []);
 });
 
 test("the guestbook stops taking notes after 50 in a day", async () => {
   for (let i = 0; i < 50; i++) assert.equal(await sign({ name: "Ada", message: `Note ${i}` }), 201);
   assert.equal(await sign({ name: "Ada", message: "One more" }), 503);
+});
+
+test("I'm emailed about each note, and a note still posts if that fails", async () => {
+  await sign({ name: "Ada", message: "Hello!" });
+  assert.equal(emails.length, 1);
+  assert.match(emails[0].subject, /Guestbook note from Ada/);
+
+  emailWorks = false;
+  assert.equal(await sign({ name: "Grace", message: "Hi" }), 201);
+  assert.equal((await readNotes()).length, 2);
+});
+
+test("a message is emailed to me, and I can reply to its sender", async () => {
+  assert.equal(await message({ message: "Hello!\nSee https://example.com" }), 201);
+  assert.equal(emails.length, 1);
+  assert.equal(emails[0].reply_to, "ada@example.com");
+  assert.match(emails[0].text, /See https:\/\/example\.com/);
+  assert.deepEqual(await readNotes(), []);
+});
+
+test("a message can say what sent it", async () => {
+  const input = { name: "Ada", email: "ada@example.com", message: "Hi" };
+  await sendMessage(input, context, "an AI agent");
+  assert.match(emails[0].text, /Sent by an AI agent\.$/);
+});
+
+test("a message can't be sent to anyone else", async () => {
+  await message({ to: "victim@example.com" });
+  await message({ name: "Ada\r\nBcc: victim@example.com" });
+  assert.equal(await message({ email: "a@example.com, victim@example.com" }), 400);
+  assert.equal(await message({ email: "a@example.com\nBcc: victim@example.com" }), 400);
+
+  assert.equal(emails.length, 2);
+  assert.equal(new Set(emails.map((email) => email.to)).size, 1);
+  for (const email of emails) assert.doesNotMatch(email.subject, /\n/);
+});
+
+test("the sender is told when a message doesn't go through", async () => {
+  emailWorks = false;
+  assert.equal(await message({}), 502);
+});
+
+test("bots, blanks and floods don't reach my inbox", async () => {
+  assert.equal(await message({ website: "x" }), 201);
+  assert.equal(await message({ message: " " }), 400);
+  assert.equal(await message({ message: "x".repeat(3001) }), 400);
+  assert.equal(emails.length, 0);
+
+  for (let i = 0; i < 30; i++) assert.equal(await message({}), 201);
+  assert.equal(await message({}), 503);
+  assert.equal(emails.length, 30);
 });
