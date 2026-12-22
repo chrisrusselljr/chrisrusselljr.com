@@ -86,12 +86,10 @@ const unsure = (why: string) => ({ state: "unsure" as const, why });
 
 /** A page on this site. Redirects are followed by hand, so they can't lead anywhere else. */
 async function checkHere(url: URL) {
+  const signal = AbortSignal.timeout(PATIENCE);
   let next = url;
   for (let hop = 0; hop < 4; hop++) {
-    const response = await fetch(next, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(PATIENCE),
-    }).catch(() => null);
+    const response = await fetch(next, { redirect: "manual", signal }).catch(() => null);
     if (!response) return unsure("This site took too long to answer.");
     void response.body?.cancel();
     const location = response.headers.get("location");
@@ -105,6 +103,7 @@ async function checkHere(url: URL) {
 }
 
 async function checkOutside(url: URL) {
+  if (url.port) return unsure("This check doesn't open addresses with a port.");
   const signal = AbortSignal.timeout(PATIENCE);
   try {
     const response = await openPublic(url.href, { accept: "*/*", signal, allowHttp: true });

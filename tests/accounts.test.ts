@@ -562,6 +562,7 @@ test("someone who can't publish can't let an app do it either", async () => {
   assert.ok(allowed.includes("create_draft"));
   assert.equal(allowed.includes("publish_post"), false);
   assert.equal(allowed.includes("delete_guestbook_note"), false);
+  assert.equal(allowed.includes("delete_image"), false, "it can't be undone");
 
   // A stranger can't let anything in at all.
   assert.equal((await connect(browser())).status, 401);
@@ -574,6 +575,7 @@ test("only my own apps can answer replies as me", async () => {
   await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "admin"));
   const allowed = await tools((await connect(sam)).token);
   assert.ok(allowed.includes("set_who_may_reply"));
+  assert.ok(allowed.includes("delete_image"));
   assert.equal(allowed.includes("reply_as_chris"), false);
 });
 

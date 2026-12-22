@@ -2,6 +2,8 @@
 import { structuredPatch } from "diff";
 import type { Fields } from "./check.ts";
 
+/** Comparing gets slow when nearly everything in a long post is different. */
+const PATIENCE = 3_000;
 const SHORT = ["title", "slug", "description"] as const;
 
 export function compare(from: Fields, to: Fields) {
@@ -11,9 +13,12 @@ export function compare(from: Fields, to: Fields) {
   }
   const lines = (text: string) => `${text.trimEnd()}\n`;
   // One line around each change is enough to place it, because a line is a whole paragraph.
-  const { hunks } = structuredPatch("", "", lines(from.body), lines(to.body), "", "", {
+  const patch = structuredPatch("", "", lines(from.body), lines(to.body), "", "", {
     context: 1,
+    timeout: PATIENCE,
   });
+  if (!patch) return { same: false, ...changed, body: "Too different to compare. Use get_post." };
+  const { hunks } = patch;
   return {
     same: !hunks.length && !Object.keys(changed).length,
     ...changed,

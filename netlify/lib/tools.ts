@@ -244,7 +244,8 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
         "Open every link and picture address in a draft, and list the broken ones. Use it before " +
         'asking for a yes to publish. "unsure" links are often fine, because many sites turn away ' +
         "anything that isn't a person's browser, so say that they're worth opening by hand. It " +
-        "covers the first 50 links.",
+        "covers the first 50 links. Each site sees the link it's sent, so never put anything private " +
+        "from a draft in an address.",
       inputSchema: { id },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -463,26 +464,29 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
         })),
     );
 
-    server.registerTool(
-      "delete_image",
-      {
-        description:
-          `Delete an image that nothing uses, when ${name} asks you to. Look at it first with ` +
-          "view_image. Unlike a draft, it can't be brought back. An image that's still used is kept.",
-        inputSchema: {
-          image: z.string().max(300).describe("Its address, from list_unused_images."),
+    // This is for good, and the image may be someone else's, so a writer's app can't.
+    if (person.role !== "writer") {
+      server.registerTool(
+        "delete_image",
+        {
+          description:
+            `Delete an image that nothing uses, when ${name} asks you to. Look at it first with ` +
+            "view_image. Unlike a draft, it can't be brought back. An image that's still used is kept.",
+          inputSchema: {
+            image: z.string().max(300).describe("Its address, from list_unused_images."),
+          },
+          annotations: { destructiveHint: true },
         },
-        annotations: { destructiveHint: true },
-      },
-      ({ image }) =>
-        answer(async () => {
-          const file = image.split("/").pop()!;
-          if (!isImageName(file)) throw new PostError("There's no image at that address.");
-          await studio.deleteImage(file);
-          await did("deleted an unused image");
-          return { deleted: `/media/${file}` };
-        }),
-    );
+        ({ image }) =>
+          answer(async () => {
+            const file = image.split("/").pop()!;
+            if (!isImageName(file)) throw new PostError("There's no image at that address.");
+            await studio.deleteImage(file);
+            await did("deleted an unused image");
+            return { deleted: `/media/${file}` };
+          }),
+      );
+    }
   }
 
   /** Drafts need one right, and what visitors wrote another. */
