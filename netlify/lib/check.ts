@@ -31,6 +31,16 @@ export const Fields = z.object({
 });
 export type Fields = z.infer<typeof Fields>;
 
+/** A private message that travels with a draft, from Claude to me. */
+export const Note = z
+  .string()
+  .trim()
+  .max(1000)
+  .describe(
+    "A short private note shown to Chris above the draft, never published. Say what to check, " +
+      "what you weren't sure of, and where a picture or a personal detail would help.",
+  );
+
 /** What stops a post from being published. */
 export function findBlockers(post: Fields) {
   const problems: string[] = [];

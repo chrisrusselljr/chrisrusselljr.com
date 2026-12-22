@@ -6,7 +6,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import { Fields, findBlockers, findSuggestions } from "./check.ts";
+import { Fields, Note, findBlockers, findSuggestions } from "./check.ts";
 import { hasUnpublishedEdits, openStudio, PostError, type Versioned } from "./posts.ts";
 import { StatsRequest, summarize, summarizePost } from "./report.ts";
 import { openStore } from "./store.ts";
@@ -17,15 +17,18 @@ const version = z
   .describe("The version from the last time you read or saved this post. It stops overwrites.");
 
 export function buildServer(context: Context, origin: string, canPublish: boolean) {
-  const studio = openStudio(context);
+  const studio = openStudio(context, "Claude");
   const server = new McpServer(
     { name: "chrisrusselljr.com", version: "1.0.0" },
     {
       instructions:
-        "Writes posts, looks after the guestbook and reads visitor numbers on Chris's site. Drafts are private. Read a post before " +
-        "editing it, keep Chris's voice, never invent facts about Chris, and share the preview " +
-        "link after saving. Images are added in the studio: leave a note in the draft where one " +
-        "should go.",
+        "Writes posts, looks after the guestbook and reads visitor numbers on Chris's site. " +
+        "Drafts are private, so save an early one without asking: Chris would rather react to a " +
+        "draft than to a plan. Then give Chris its editUrl, which opens the draft beside a live " +
+        "preview. If Chris has it open, your saves appear there as they happen. Use note to say " +
+        "what to check. Read a post again before each edit, because Chris may have changed it, " +
+        "and keep Chris's wording where Chris has edited. Write in Chris's voice and never " +
+        "invent facts about Chris. Images are added in the studio.",
     },
   );
 
@@ -53,6 +56,7 @@ export function buildServer(context: Context, origin: string, canPublish: boolea
           id: post.id,
           title: post.title,
           updatedAt: post.updatedAt,
+          editedBy: post.editedBy,
           publicUrl: post.live && `${origin}/blog/${post.live.slug}/`,
           hasUnpublishedEdits: hasUnpublishedEdits(post),
         })),
@@ -73,8 +77,9 @@ export function buildServer(context: Context, origin: string, canPublish: boolea
   server.registerTool(
     "create_draft",
     {
-      description: "Start a private draft. Nothing appears on the site.",
-      inputSchema: Fields.partial().shape,
+      description:
+        "Start a private draft and get a link that opens it in Chris's editor. Nothing appears on the site.",
+      inputSchema: { ...Fields.partial().shape, note: Note.optional() },
       annotations: { destructiveHint: false },
     },
     (fields) => answer(async () => describe(await studio.create(fields))),
@@ -85,8 +90,8 @@ export function buildServer(context: Context, origin: string, canPublish: boolea
     {
       description:
         "Change parts of a post. Only the fields you send are replaced, and body replaces the " +
-        "whole text. If the post is published, the site keeps the old copy until it's published again.",
-      inputSchema: { id, version, ...Fields.partial().shape },
+        "whole text. Earlier copies are kept, so Chris can undo it. If the post is published, the site keeps the old copy until it's published again.",
+      inputSchema: { id, version, ...Fields.partial().shape, note: Note.optional() },
       annotations: { destructiveHint: true, idempotentHint: true },
     },
     ({ id, version, ...changes }) =>

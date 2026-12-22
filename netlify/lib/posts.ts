@@ -2,6 +2,7 @@
  * Where posts are kept, in Netlify Blobs.
  *
  *   drafts/<id>             the working copy, which only the studio and Claude read
+ *   history/<id>/<time>_<author>    earlier copies of the draft
  *   published/<slug>        a snapshot taken when I publish, which the public pages read
  *   images/<name>           every upload
  *   published-images/<name> the uploads that a published post uses
@@ -18,8 +19,16 @@ import { imagesIn } from "./images.ts";
 
 export const CACHE_TAG = "blog";
 
+/** Who made a change: me in the studio, or Claude through its connection. */
+export type Author = "Chris" | "Claude";
+
+/** What a save can change. The note is Claude's message to me, and is never published. */
+export type Changes = Partial<Fields> & { note?: string };
+
 export interface Post extends Fields {
   id: string;
+  note: string;
+  editedBy: Author;
   createdAt: string;
   updatedAt: string;
   /** The published copy, or null while the post is only a draft. */
@@ -66,8 +75,12 @@ export function openBlog(context: Pick<Context, "deploy">) {
   };
 }
 
+/** Long enough that a stretch of typing becomes one earlier copy, not hundreds. */
+const HISTORY_GAP = 10 * 60 * 1000;
+const HISTORY_KEPT = 30;
+
 /** The private half. Callers must check who's asking first. */
-export function openStudio(context: Pick<Context, "deploy">) {
+export function openStudio(context: Pick<Context, "deploy">, author: Author) {
   const blobs = openBlobs(context);
   const blog = openBlog(context);
 
@@ -86,6 +99,41 @@ export function openStudio(context: Pick<Context, "deploy">) {
       throw new PostError("This post was changed somewhere else. Reload it before saving.");
     }
     return { post, version: etag };
+  }
+
+  /** Earlier copies, newest first. The time and author are in the key, so this reads no copies. */
+  async function history(id: string) {
+    const prefix = `history/${id}/`;
+    const { blobs: entries } = await blobs.list({ prefix });
+    return entries
+      .map(({ key }) => {
+        const [at, editedBy] = key.slice(prefix.length).split("_");
+        return { key, at, editedBy: editedBy as Author };
+      })
+      .sort((a, b) => b.at.localeCompare(a.at));
+  }
+
+  /** Keeps a copy when someone else takes over, or when the last copy is getting old. */
+  async function keepCopy(post: Post, always = false) {
+    if (!post.title && !post.body) return;
+    const copies = await history(post.id);
+    const age = Date.now() - Date.parse(copies[0]?.at ?? post.createdAt);
+    if (!always && post.editedBy === author && age < HISTORY_GAP) return;
+
+    await blobs.setJSON(`history/${post.id}/${post.updatedAt}_${post.editedBy}`, post);
+    await Promise.all(copies.slice(HISTORY_KEPT - 1).map(({ key }) => blobs.delete(key)));
+  }
+
+  async function update(id: string, version: string, changes: Changes, alwaysKeep = false) {
+    const { post } = await get(id);
+    if (post.live && changes.slug !== undefined && changes.slug !== post.live.slug) {
+      throw new PostError("The address can't change while the post is published.");
+    }
+    const updatedAt = new Date().toISOString();
+    const saved = await write({ ...post, ...changes, editedBy: author, updatedAt }, version);
+    // Only once the save has worked, so a refused one leaves nothing behind.
+    await keepCopy(post, alwaysKeep);
+    return saved;
   }
 
   /** Makes the public images match what published posts use, then refreshes the site. */
@@ -114,7 +162,7 @@ export function openStudio(context: Pick<Context, "deploy">) {
       return posts.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     },
 
-    async create(fields: Partial<Fields> = {}): Promise<Versioned> {
+    async create(fields: Changes = {}): Promise<Versioned> {
       const now = new Date().toISOString();
       const post: Post = {
         id: randomUUID(),
@@ -122,7 +170,9 @@ export function openStudio(context: Pick<Context, "deploy">) {
         slug: "",
         description: "",
         body: "",
+        note: "",
         ...fields,
+        editedBy: author,
         createdAt: now,
         updatedAt: now,
         live: null,
@@ -131,12 +181,18 @@ export function openStudio(context: Pick<Context, "deploy">) {
       return get(post.id);
     },
 
-    async update(id: string, version: string, changes: Partial<Fields>) {
-      const { post } = await get(id);
-      if (post.live && changes.slug !== undefined && changes.slug !== post.live.slug) {
-        throw new PostError("The address can't change while the post is published.");
-      }
-      return write({ ...post, ...changes, updatedAt: new Date().toISOString() }, version);
+    update,
+    history,
+
+    /** Brings an earlier copy back. What it replaces is kept too. */
+    async restore(id: string, version: string, at: string) {
+      const copy = (await history(id)).find((entry) => entry.at === at);
+      const post: Post | null | undefined = copy && (await blobs.get(copy.key, { type: "json" }));
+      if (!post) throw new PostError("That earlier copy is gone.");
+      const { title, slug, description, body } = post;
+      const current = (await get(id)).post;
+      const address = current.live ? {} : { slug };
+      return update(id, version, { title, description, body, ...address }, true);
     },
 
     /** Puts the current draft on the site, replacing any earlier published copy. */
@@ -180,6 +236,7 @@ export function openStudio(context: Pick<Context, "deploy">) {
     async remove(id: string) {
       const { post } = await get(id);
       if (post.live) throw new PostError("Unpublish the post before deleting it.");
+      for (const { key } of await history(id)) await blobs.delete(key);
       await blobs.delete(`drafts/${id}`);
     },
   };

@@ -7,5 +7,5 @@ import sitemap from "@astrojs/sitemap";
 export default defineConfig({
   site: "https://www.chrisrusselljr.com",
   adapter: netlify(),
-  integrations: [sitemap({ filter: (page) => !/\/(manage|studio|blog)\//.test(page) })],
+  integrations: [sitemap({ filter: (page) => !/\/(studio|blog)\//.test(page) })],
 });

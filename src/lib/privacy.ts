@@ -1,4 +1,6 @@
-/** Whether this browser has asked not to be counted, on /privacy/ or in its own settings. */
+/** Whether this browser should be left out of the count. */
+import { isOwner } from "./owner";
+
 const KEY = "dont-count-me";
 
 /** Private windows can refuse storage, so a failure means no choice was saved. */
@@ -20,4 +22,13 @@ export const browserSaysNo = () =>
   (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl === true ||
   navigator.doNotTrack === "1";
 
-export const isCountingOff = () => hasOptedOut() || browserSaysNo();
+export const isCountingOff = () => hasOptedOut() || browserSaysNo() || isMine();
+
+/** My own visits would drown out everyone else's. */
+function isMine() {
+  try {
+    return isOwner();
+  } catch {
+    return false;
+  }
+}

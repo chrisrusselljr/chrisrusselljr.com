@@ -41,7 +41,14 @@
     Content-Type = "application/mcp-server-card+json"
 
 # Stops another site from showing the studio in a frame and tricking me into a click.
+# The studio frames its own preview, so this site is still allowed.
 [[headers]]
   for = "/studio/*"
   [headers.values]
-    Content-Security-Policy = "frame-ancestors 'none'"
+    Content-Security-Policy = "frame-ancestors 'self'"
+
+# The guestbook used to have its own sign-in page.
+[[redirects]]
+  from = "/guestbook/manage/*"
+  to = "/studio/?next=/guestbook/"
+  status = 302

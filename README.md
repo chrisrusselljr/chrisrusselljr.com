@@ -44,8 +44,10 @@ flowchart LR
 
 ## The writing studio
 
-I write posts at `/studio/`, or from Claude, and they show up as soon as I publish them. Nothing needs
-to be rebuilt.
+Claude writes the first draft, I finish it at `/studio/`, and it shows up as soon as I publish it.
+Nothing needs to be rebuilt.
+
+![The studio: writing on the left, and the page readers will see on the right](docs/studio.png)
 
 ```mermaid
 flowchart LR
@@ -57,11 +59,15 @@ flowchart LR
 ```
 
 - **The editor** is [Tiptap](https://tiptap.dev): rich text on screen, plain Markdown underneath.
+- **The preview** beside it is the site's own page, drawn with the site's own code, so it shows what
+  readers will get.
 - **Drafts** are kept in Netlify Blobs, not in this repository. Public pages can only read the
   published copies, so an unfinished post or its pictures can't leak.
 - **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can write
   drafts, read the guestbook and visitor numbers and, if I allow it when connecting, publish posts and delete notes. It
   can't delete drafts.
+- **Working together:** Claude's changes appear while the post is open, with a note about what to look
+  at. Earlier versions are kept, so either of us can change anything without losing the other's work.
 - **Why not a ready-made CMS?** The ones that save to Git would put drafts in this public repository.
   The hosted ones, and [EmDash](https://github.com/emdash-cms/emdash), need a database or an account
   that a one-person blog doesn't.
@@ -104,7 +110,7 @@ link was shared, end it with `?utm_source=linkedin`.
 ## Where things are
 
 ```
-netlify/functions/                the API: guestbook, messages, sign-in, the studio, and Claude's connection
+netlify/functions/                the API: guestbook, messages, sign-in, the studio, stats, and Claude's connection
 netlify/lib/                      the rules behind it: checks, storage, email, sign-in, posts and stats
 netlify/edge-functions/           counts visits by AI agents, and gives them the home page as Markdown
 public/resume.json                my resume, which the agent guide and MCP server also use
@@ -113,7 +119,7 @@ src/config.ts                     name, description and links
 src/components/                   small pieces shared by pages, such as the pop-up message
 src/layouts/                      page shell, and how a post looks
 src/pages/                        one file per page, with the 2021 posts in blog/
-src/studio/                       the editor, which runs in the browser
+src/studio/                       the editor and its preview, which run in the browser
 src/styles/                       colors, type, and the text of posts
 tests/                            guestbook, message, sign-in, studio, stats and agent tests
 ```

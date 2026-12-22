@@ -40,7 +40,9 @@ async function serve(request: Request, context: Context) {
 
   const draft =
     isSignedIn(request, context) && (await blobs.get(`images/${name}`, { type: "arrayBuffer" }));
-  return draft ? image(name, draft, { "Cache-Control": "no-store" }) : fail(404, "Not found.");
+  return draft
+    ? image(name, draft, { "Cache-Control": "private, max-age=3600" })
+    : fail(404, "Not found.");
 }
 
 function image(name: string, bytes: ArrayBuffer, headers: Record<string, string>) {

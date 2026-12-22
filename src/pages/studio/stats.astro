@@ -1,9 +1,9 @@
 ---
 // Who's reading, and how far they get. netlify/lib/stats.ts explains what's counted.
-import Base from "../../layouts/Base.astro";
+import Studio from "../../layouts/Studio.astro";
 ---
 
-<Base title="Readers" description="For Chris." noindex>
+<Studio title="Readers">
   <h1>Readers</h1>
   <label class="range">
     Show
@@ -51,10 +51,7 @@ import Base from "../../layouts/Base.astro";
     <p class="hint">Only agents that say who they are.</p>
     <table id="agents"></table>
   </div>
-  <p class="back">
-    <a href="/studio/">Back to the studio</a>
-  </p>
-</Base>
+</Studio>
 
 <script>
   import type { PostSummary, Summary } from "../../../netlify/lib/report";
@@ -244,9 +241,6 @@ import Base from "../../layouts/Base.astro";
     display: flex;
     justify-content: space-between;
     margin-top: 4px;
-  }
-  .back {
-    margin-top: 40px;
   }
   #totals {
     display: grid;

@@ -1,10 +1,14 @@
 /** Runs the edit page: loads a post, saves it as I type, and publishes it. */
 import type { Editor } from "@tiptap/core";
-import { call, type Draft, find, make, type PostState } from "./api";
+import { showToast } from "../scripts/toast";
+import { askClaude, call, type Draft, find, make, type PostState, timeAgo } from "./api";
 import { createEditor } from "./editor";
 import { uploadImage } from "./images";
+import { createPreview, type Device } from "./preview";
 
-const SAVE_DELAY = 1000;
+const SAVE_DELAY = 800;
+/** How often to look for changes Claude has made while this page is open. */
+const CHECK_EVERY = 5000;
 
 const id = new URLSearchParams(location.search).get("id") ?? "";
 const path = `posts/${encodeURIComponent(id)}`;
@@ -14,17 +18,24 @@ const slug = find<HTMLInputElement>("#slug");
 const description = find<HTMLTextAreaElement>("#description");
 const status = find("#status");
 const publish = find<HTMLButtonElement>("#publish");
-const unpublish = find<HTMLButtonElement>("#unpublish");
+const publishing = find<HTMLDialogElement>("#publishing");
+const history = find<HTMLDialogElement>("#history");
+
+type Text = Pick<Draft, "title" | "slug" | "description" | "body">;
 
 let editor: Editor;
+let preview: ReturnType<typeof createPreview>;
 let state: PostState;
+/** The text as last saved. The body is as the editor writes it, so opening a post isn't a change. */
+let saved: Text;
 let timer: number | undefined;
 /** Saves run one at a time, because each needs the version the last one returned. */
 let queue: Promise<unknown> = Promise.resolve();
+let busy = false;
 /** Until I type an address myself, it follows the title. */
 let slugFollowsTitle = false;
-/** Set after a clash, when saving again would only fail again. */
-let stopped = false;
+/** Set while there's a newer version that I haven't dealt with. */
+let clash = false;
 
 const slugify = (text: string) =>
   text
@@ -35,21 +46,29 @@ const slugify = (text: string) =>
     .slice(0, 80)
     .replace(/^-|-$/g, "");
 
+const onScreen = (): Text => ({
+  title: title.value.trim(),
+  slug: slugify(slug.value),
+  description: description.value.trim(),
+  body: editor.getMarkdown(),
+});
+
 /** What's on screen that hasn't been saved. */
-function changes() {
-  const now = {
-    title: title.value.trim(),
-    slug: slug.value,
-    description: description.value.trim(),
-    body: editor.getMarkdown(),
-  };
-  const keys = Object.keys(now) as (keyof typeof now)[];
+function changes(): Partial<Text> {
+  const now = onScreen();
+  const keys = Object.keys(now) as (keyof Text)[];
   return Object.fromEntries(
     keys.filter((key) => now[key] !== saved[key]).map((key) => [key, now[key]]),
   );
 }
-/** The fields as last saved. The body is as the editor writes it, so that opening a post isn't a change. */
-let saved: Pick<Draft, "title" | "slug" | "description" | "body">;
+const hasChanges = () => Object.keys(changes()).length > 0;
+
+const showError = (error: unknown) => {
+  status.textContent = (error as Error).message;
+  find("#problem").textContent = (error as Error).message; // the bar is hard to see behind a dialog
+};
+
+// Saving
 
 function save() {
   clearTimeout(timer);
@@ -58,35 +77,57 @@ function save() {
     .catch(() => {}) // the save that failed has already said so
     .then(async () => {
       const changed = changes();
-      if (stopped || !Object.keys(changed).length) return;
+      if (clash || !Object.keys(changed).length) return;
       status.textContent = "Saving…";
+      busy = true;
       try {
         show(await call<PostState>("PUT", path, { version: state.version, changes: changed }));
         saved = { ...saved, ...changed };
       } catch (error) {
-        stopped = (error as Error).message.includes("somewhere else");
-        throw error;
+        // The usual reason is that Claude saved first. Then I choose which to keep.
+        if (!(await findClash())) throw error;
+      } finally {
+        busy = false;
       }
     });
   queue.catch(showError);
   return queue;
 }
 
-function saveSoon() {
-  if (stopped) return;
-  status.textContent = "Not saved yet";
+function changed() {
+  showSearchResult();
+  preview.update();
+  if (clash) return;
+  status.textContent = "Typing…";
   clearTimeout(timer);
   timer = window.setTimeout(save, SAVE_DELAY);
 }
 
-const showError = (error: unknown) => {
-  status.textContent = (error as Error).message;
-};
+async function findClash() {
+  const newer = await call<PostState>("GET", path);
+  clash = newer.version !== state.version;
+  find("#clash").hidden = !clash;
+  if (clash) status.textContent = "Not saved";
+  return clash;
+}
+
+/** Runs an action after any unsaved typing has been saved. */
+async function afterSaving(action: () => Promise<void>) {
+  try {
+    await save();
+    if (!clash) await action();
+  } catch (error) {
+    showError(error);
+  }
+}
+
+// Showing
 
 /** Updates everything around the text. The text itself is left alone. */
 function show(next: PostState) {
   state = next;
-  const { live } = state.post;
+  find("#problem").textContent = "";
+  const { live, note } = state.post;
   status.textContent = !live
     ? "Draft saved"
     : state.edited
@@ -94,18 +135,60 @@ function show(next: PostState) {
       : "On the site";
   publish.textContent = live ? "Publish changes" : "Publish";
   publish.disabled = state.blockers.length > 0 || (live !== null && !state.edited);
-  unpublish.hidden = !live;
   slug.readOnly = live !== null;
 
+  find("#note").hidden = !note;
+  find("#note-text").textContent = note ?? "";
+
+  find("#unpublish").hidden = !live;
   const view = find<HTMLAnchorElement>("#view");
   view.hidden = !live;
   if (live) view.href = `/blog/${live.slug}/`;
 
-  const item = (text: string) => make("li", { textContent: text });
-  find("#blockers").replaceChildren(...state.blockers.map(item));
-  find("#suggestions").replaceChildren(...state.suggestions.map(item));
-  find("#checks").hidden = !state.blockers.length && !state.suggestions.length;
+  const items = (messages: string[]) => messages.map((text) => make("li", { textContent: text }));
+  find("#blockers").replaceChildren(...items(state.blockers));
+  find("#suggestions").replaceChildren(...items(state.suggestions));
+  showSearchResult();
 }
+
+/** Replaces everything on screen with what's saved, after Claude or the history changed it. */
+function load(next: PostState) {
+  const { post } = next;
+  title.value = post.title;
+  slug.value = post.slug;
+  description.value = post.description;
+  editor.commands.setContent(post.body, { contentType: "markdown", emitUpdate: false });
+  slugFollowsTitle = !post.live && post.slug === slugify(post.title);
+  saved = { ...post, body: editor.getMarkdown() };
+  clash = false;
+  find("#clash").hidden = true;
+  show(next);
+  preview.update();
+}
+
+/** Roughly how a search engine would list the post. */
+function showSearchResult() {
+  find("#result-title").textContent = title.value || "Untitled";
+  find("#result-address").textContent = `chrisrusselljr.com › blog › ${slug.value || "…"}`;
+  find("#result-description").textContent = description.value || "Add a description below.";
+  const words = editor.getText().split(/\s+/).filter(Boolean).length;
+  find("#words").textContent =
+    `${words.toLocaleString()} words, ${Math.max(1, Math.round(words / 230))} min read`;
+}
+
+/** Shows Claude's changes as they arrive, unless I'm in the middle of something. */
+async function checkForChanges() {
+  if (document.hidden || busy || clash || hasChanges()) return;
+  const next = await call<PostState>("GET", path);
+  if (next.version === state.version || busy || hasChanges()) return;
+  const cursor = editor.state.selection.from;
+  load(next);
+  editor.commands.setTextSelection(Math.min(cursor, editor.state.doc.content.size));
+  if (next.post.note) find("#note").scrollIntoView({ block: "end" });
+  showToast(next.post.editedBy === "Claude" ? "Claude updated this draft" : "Draft updated");
+}
+
+// Buttons
 
 async function addImages(files: File[]) {
   try {
@@ -119,74 +202,158 @@ async function addImages(files: File[]) {
   }
 }
 
-/** Runs a button's action after any unsaved typing has been saved. */
-async function afterSaving(action: () => Promise<void>) {
-  try {
-    await save();
-    if (!stopped) await action();
-  } catch (error) {
-    showError(error);
-  }
+async function openHistory() {
+  const { copies } = await call<{ copies: { at: string; editedBy: string }[] }>(
+    "GET",
+    `${path}/history`,
+  );
+  const rows = copies.map(({ at, editedBy }) => {
+    const button = make("button", { type: "button", className: "plain" }, "Bring back");
+    button.addEventListener("click", () =>
+      afterSaving(async () => {
+        load(await call<PostState>("POST", `${path}/restore`, { version: state.version, at }));
+        history.close();
+        showToast("Brought back. What you had is in the history too.");
+      }),
+    );
+    return make(
+      "li",
+      {},
+      make("span", {}, `${editedBy === "Claude" ? "Claude's" : "Your"} version, ${timeAgo(at)}`),
+      button,
+    );
+  });
+  find("#copies").replaceChildren(...rows);
+  find("#no-copies").hidden = rows.length > 0;
+  history.showModal();
 }
+
+function connectButtons() {
+  title.addEventListener("input", () => {
+    if (slugFollowsTitle) slug.value = slugify(title.value);
+    changed();
+  });
+  title.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    editor.commands.focus("start");
+  });
+  slug.addEventListener("input", () => {
+    slugFollowsTitle = false;
+    changed();
+  });
+  slug.addEventListener("blur", () => (slug.value = slugify(slug.value)));
+  description.addEventListener("input", changed);
+
+  const picker = find<HTMLInputElement>("#image-file");
+  find("#image-button").addEventListener("click", () => picker.click());
+  picker.addEventListener("change", async () => {
+    await addImages([...(picker.files ?? [])]);
+    picker.value = "";
+  });
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-view]")) {
+    button.addEventListener("click", () => setView(button.dataset.view!));
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-device]")) {
+    button.addEventListener("click", () => {
+      preview.setDevice(button.dataset.device as Device);
+      press("[data-device]", button);
+    });
+  }
+
+  find("#dismiss").addEventListener("click", () =>
+    afterSaving(async () => {
+      show(await call<PostState>("PUT", path, { version: state.version, changes: { note: "" } }));
+    }),
+  );
+  find("#use-newer").addEventListener("click", async () => {
+    try {
+      load(await call<PostState>("GET", path));
+    } catch (error) {
+      showError(error);
+    }
+  });
+  find("#keep-mine").addEventListener("click", async () => {
+    try {
+      state = await call<PostState>("GET", path);
+      saved = state.post; // so that everything of mine that differs gets saved over it
+      clash = false;
+      find("#clash").hidden = true;
+      await save();
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  find("#open-history").addEventListener("click", () => afterSaving(openHistory));
+  find("#open-publishing").addEventListener("click", () =>
+    afterSaving(async () => publishing.showModal()),
+  );
+  for (const dialog of [publishing, history]) {
+    dialog.querySelector(".close")!.addEventListener("click", () => dialog.close());
+  }
+  publish.addEventListener("click", () =>
+    afterSaving(async () => {
+      publish.disabled = true;
+      try {
+        show(await call<PostState>("POST", `${path}/publish`, { version: state.version }));
+      } catch (error) {
+        publish.disabled = false; // so that I can try again
+        throw error;
+      }
+      publishing.close();
+      showToast("It's on your site.", { text: "View it", href: `/blog/${state.post.slug}/` });
+    }),
+  );
+  find("#unpublish").addEventListener("click", () =>
+    afterSaving(async () => {
+      if (!confirm("Take this post off the site? Links to it will stop working.")) return;
+      show(await call<PostState>("POST", `${path}/unpublish`, { version: state.version }));
+    }),
+  );
+
+  addEventListener("keydown", (event) => {
+    if (event.key !== "s" || !(event.metaKey || event.ctrlKey)) return;
+    event.preventDefault();
+    save();
+  });
+  addEventListener("beforeunload", (event) => {
+    if (hasChanges()) event.preventDefault();
+  });
+}
+
+function setView(view: string) {
+  find("#panes").dataset.view = view;
+  press("[data-view]", find(`button[data-view="${view}"]`));
+}
+
+const press = (group: string, pressed: HTMLElement) => {
+  for (const button of document.querySelectorAll(`button${group}`)) {
+    button.setAttribute("aria-pressed", String(button === pressed));
+  }
+};
 
 async function start() {
-  state = await call<PostState>("GET", path);
-  const { post } = state;
-  title.value = post.title;
-  slug.value = post.slug;
-  description.value = post.description;
-  slugFollowsTitle = !post.live && post.slug === slugify(post.title);
-  editor = createEditor({ body: post.body, onChange: saveSoon, onFiles: addImages });
-  saved = { ...post, body: editor.getMarkdown() };
-  show(state);
-  find("#editor").hidden = false;
-  if (!post.title) title.focus();
+  const first = await call<PostState>("GET", path);
+  find<HTMLAnchorElement>("#ask-claude").href = askClaude(
+    `Work with me on a draft for chrisrusselljr.com. Read it with get_post (id ${id}), then tell me what you'd improve before you change anything.`,
+  );
+  editor = createEditor({
+    body: "",
+    onChange: changed,
+    onFiles: addImages,
+    chooseImage: () => find("#image-file").click(),
+  });
+  preview = createPreview(id, editor, () => title.value.trim());
+  load(first);
+  connectButtons();
+  find("#panes").hidden = false;
+  const isSmall = matchMedia("(width < 900px)").matches;
+  setView(isSmall ? "write" : "split");
+  if (isSmall) preview.setDevice("phone");
+  if (!first.post.title) title.focus();
+  setInterval(() => checkForChanges().catch(showError), CHECK_EVERY);
 }
-
-title.addEventListener("input", () => {
-  if (slugFollowsTitle) slug.value = slugify(title.value);
-  saveSoon();
-});
-title.addEventListener("keydown", (event) => {
-  if (event.key !== "Enter") return;
-  event.preventDefault();
-  editor.commands.focus("start");
-});
-slug.addEventListener("input", () => {
-  slugFollowsTitle = false;
-  saveSoon();
-});
-slug.addEventListener("blur", () => {
-  slug.value = slugify(slug.value);
-  saveSoon();
-});
-description.addEventListener("input", saveSoon);
-
-const picker = find<HTMLInputElement>("#image-file");
-find("#image-button").addEventListener("click", () => picker.click());
-picker.addEventListener("change", async () => {
-  await addImages([...(picker.files ?? [])]);
-  picker.value = "";
-});
-
-find("#preview").addEventListener("click", () =>
-  afterSaving(async () => location.assign(`/studio/preview/${id}/`)),
-);
-publish.addEventListener("click", () =>
-  afterSaving(async () => {
-    status.textContent = "Publishing…";
-    show(await call<PostState>("POST", `${path}/publish`, { version: state.version }));
-  }),
-);
-unpublish.addEventListener("click", () =>
-  afterSaving(async () => {
-    if (!confirm("Take this post off the site? Links to it will stop working.")) return;
-    show(await call<PostState>("POST", `${path}/unpublish`, { version: state.version }));
-  }),
-);
-
-addEventListener("beforeunload", (event) => {
-  if (editor && Object.keys(changes()).length) event.preventDefault();
-});
 
 start().catch(showError);

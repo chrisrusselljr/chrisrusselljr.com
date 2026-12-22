@@ -13,12 +13,14 @@ if (!isSignedIn(Astro.request, context)) {
   return Astro.redirect(`/studio/?next=${encodeURIComponent(Astro.url.pathname)}`);
 }
 
-const found = await openStudio(context)
+const found = await openStudio(context, "Chris")
   .get(Astro.params.id!)
   .catch(() => null);
 if (!found) return Astro.redirect("/studio/"); // deleted, or a mistyped address
 
 const { post } = found;
+/** The editor shows this page beside the text, and updates it while I type. */
+const isInEditor = Astro.url.searchParams.has("live");
 const html = await renderMarkdown(post.body);
 ---
 
@@ -29,9 +31,11 @@ const html = await renderMarkdown(post.body);
   updatedAt={post.live ? new Date(post.updatedAt) : undefined}
   noindex
 >
-  <p slot="before" class="note">
-    Private preview. <a href={`/studio/edit/?id=${post.id}`}>Back to editing</a>
-  </p>
+  {!isInEditor && (
+    <p slot="before" class="note">
+      Private preview. <a href={`/studio/edit/?id=${post.id}`}>Back to editing</a>
+    </p>
+  )}
   <Fragment set:html={html} />
 </Article>
 

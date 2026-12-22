@@ -1,7 +1,7 @@
 ---
 layout: "../../layouts/Post.astro"
 title: "Empowerment"
-description: "Make a plan for yourself, or you'll become part of someone else's. A short note on owning your career path."
+description: "Make a plan for your career, or you'll end up as part of someone else's."
 pubDate: "December 16, 2021"
 updatedDate: "December 22, 2026"
 ---

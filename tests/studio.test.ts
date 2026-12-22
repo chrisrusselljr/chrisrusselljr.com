@@ -203,6 +203,39 @@ test("saving over someone else's newer version is refused", async () => {
   assert.equal((await act(cookie, saved, "publish")).status, 409);
 });
 
+test("an earlier version can be brought back, and so can what it replaced", async () => {
+  const cookie = await signIn();
+  const token = (await (await connect(cookie)).trade()).data.access_token;
+  const { post, version } = await draft(cookie);
+  const params = { id: post.id };
+  const history = async () =>
+    (await call(posts, "GET", "/", { cookie, params: { ...params, action: "history" } })).data
+      .copies;
+
+  const note = "I shortened the start.";
+  await useTool(token, "update_draft", { id: post.id, version, body: "Shorter.", note });
+  const { data: theirs } = await call(posts, "GET", "/", { cookie, params });
+  assert.deepEqual([theirs.post.editedBy, theirs.post.note], ["Claude", note]);
+
+  const [mine] = await history();
+  assert.equal(mine.editedBy, "Chris");
+  const { data: restored } = await call(posts, "POST", "/", {
+    cookie,
+    params: { ...params, action: "restore" },
+    body: { version: theirs.version, at: mine.at },
+  });
+  assert.equal(restored.post.body, READY.body);
+  assert.equal((await history())[0].editedBy, "Claude");
+});
+
+test("Claude's note to me is never published", async () => {
+  const cookie = await signIn();
+  const saved = await draft(cookie, { ...READY, note: "Private" });
+  assert.equal((await act(cookie, saved, "publish")).status, 200);
+  const live = await openBlog(contextFor()).get(READY.slug);
+  assert.equal(JSON.stringify(live).includes("Private"), false);
+});
+
 test("a post needs its details and an address of its own", async () => {
   const cookie = await signIn();
   assert.equal(
