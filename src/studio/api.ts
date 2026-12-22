@@ -33,7 +33,7 @@ export async function call<T>(method: string, path: string, body?: object | Blob
   });
   if (res.status === 401 && path !== "session") askToSignIn();
   // Going stale when a session ends is fine: the marker only decides which links show.
-  if (res.ok && path !== "session") setOwner(true);
+  if (res.ok && (path !== "session" || method === "POST")) setOwner(true);
   const data = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
   if (!res.ok) throw new Error(data.error);
   return data;

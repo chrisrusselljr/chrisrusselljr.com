@@ -104,3 +104,18 @@ test("a message reaches my inbox, and I can reply to it", async ({ page }) => {
     reply_to: "grace@example.com",
   });
 });
+
+test("the footer has my way in, and the guide for AI agents", async ({ page, request }) => {
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  const guide = await footer.getByRole("link", { name: "For AI agents" }).getAttribute("href");
+  expect(await (await request.get(guide!)).text()).toContain("/agents/mcp");
+
+  await footer.getByRole("link", { name: "Sign in" }).click();
+  await expect(page.getByLabel("Password")).toBeVisible();
+
+  for (const guess of ["/login", "/admin"]) {
+    await page.goto(guess);
+    await expect(page).toHaveURL("/studio/");
+  }
+});

@@ -150,7 +150,10 @@ import Studio from "../../layouts/Studio.astro";
       const password = find<HTMLInputElement>("#password");
       await call("POST", "session", { password: password.value });
       password.value = "";
-      await load();
+      status.textContent = ""; // an earlier wrong password
+      const next = nextPage();
+      if (next) location.replace(next);
+      else await load();
     });
   });
 
