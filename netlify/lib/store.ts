@@ -78,6 +78,14 @@ export function openStore(context: Context) {
       return existed;
     },
 
+    /** Deletes something for its writer, and keeps no copy. */
+    async erase(id: string) {
+      await store.delete(PREFIX + id);
+      await store.delete(`emails/${id}`);
+      await owners.forgetOwner(id);
+      await refreshCache(GUESTBOOK_TAG);
+    },
+
     listDeleted: () => trash.list<Note>(),
     emptyTrash: trash.empty,
 

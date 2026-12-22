@@ -65,7 +65,8 @@ import { isGoogleOn } from "../../netlify/lib/visitors.ts";
     });
     form.append(asVisitor);
 
-    function show(visitor: Visitor | null) {
+    function show(visitor: Visitor | null, wrote: string[] = []) {
+      form.dispatchEvent(new CustomEvent("visitor", { detail: wrote })); // for scripts/delete.ts
       find(".offer").hidden = visitor !== null;
       find(".who").hidden = visitor === null;
       find(".who strong").textContent = visitor?.name ?? "";
@@ -84,9 +85,9 @@ import { isGoogleOn } from "../../netlify/lib/visitors.ts";
     async function check() {
       const res = await fetch("/api/visitor").catch(() => null);
       if (!res?.ok) return;
-      const { visitor }: { visitor: Visitor | null } = await res.json();
+      const { visitor, wrote }: { visitor: Visitor | null; wrote: string[] } = await res.json();
       if (!visitor) forgetSignIn();
-      show(visitor);
+      show(visitor, wrote);
     }
 
     const link = find<HTMLAnchorElement>("a");
