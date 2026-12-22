@@ -1,5 +1,6 @@
 ---
-// My posts, and the copies of Claude I've connected. Also where I sign in.
+// Every post, and where people sign in. netlify/lib/passkeys.ts explains how.
+import KeyRound from "@lucide/astro/icons/key-round";
 import Plus from "@lucide/astro/icons/plus";
 import Studio from "../../layouts/Studio.astro";
 ---
@@ -9,15 +10,25 @@ import Studio from "../../layouts/Studio.astro";
     Loading…
   </p>
 
-  <form id="sign-in" hidden>
+  <div id="sign-in" hidden>
     <h1>Sign in</h1>
-    <input type="text" value="Studio" autocomplete="username" hidden />
-    <label>
-      Password <input id="password" type="password" autocomplete="current-password" required />
-    </label>
-    <button>Sign in</button>
+    <button type="button" id="use-passkey">
+      <KeyRound size={17} aria-hidden="true" />
+      Sign in with a passkey
+    </button>
     <p id="sign-in-status" role="status"></p>
-  </form>
+    <details>
+      <summary>Use a password</summary>
+      <form id="with-password">
+        <p class="hint">For Chris, until it’s turned off.</p>
+        <input type="text" value="Studio" autocomplete="username" hidden />
+        <label>
+          Password <input id="password" type="password" autocomplete="current-password" required />
+        </label>
+        <button>Sign in</button>
+      </form>
+    </details>
+  </div>
 
   <div id="studio" hidden>
     <header>
@@ -31,9 +42,14 @@ import Studio from "../../layouts/Studio.astro";
       </button>
     </header>
 
+    <p id="no-passkey" class="hint" hidden>
+      <a href="/studio/account/">Add a passkey</a> to sign in with your fingerprint, phone or
+      security key next time.
+    </p>
+
     <h2>Drafts</h2>
     <p id="no-drafts" class="hint">
-      Nothing in progress. Only you can see drafts.
+      Nothing in progress. Drafts stay private to people who can sign in.
     </p>
     <ul id="drafts"></ul>
 
@@ -42,30 +58,25 @@ import Studio from "../../layouts/Studio.astro";
       Nothing published from here yet.
     </p>
     <ul id="published"></ul>
-
-    <h2>Claude</h2>
-    <p id="connect-help" class="hint">
-      Claude can write drafts here for you to finish. In Claude’s settings, add a custom connector
-      with this address: <code id="address"></code>
-    </p>
-    <ul id="connections"></ul>
   </div>
 </Studio>
 
 <script>
+  import { setRole } from "../../lib/owner";
   import { curlQuotes } from "../../lib/text";
   import { askClaude, call, type Draft, find, make, SignedOut, timeAgo } from "../../studio/api";
+  import { type Account, passkeysHere, signIn, type SignedIn } from "../../studio/passkeys";
   import { attempt, removeButton } from "../../studio/rows";
 
   type Summary = Omit<Draft, "body"> & { edited: boolean };
-  type Connection = { id: string; app: string; canPublish: boolean; createdAt: string };
 
   const status = find("#status");
+  let me: SignedIn["me"];
 
   function postRow({ id, title, description, note, editedBy, updatedAt, live, edited }: Summary) {
-    const about = [`${editedBy === "Claude" ? "Claude" : "You"} edited ${timeAgo(updatedAt)}`];
+    const about = [`${editedBy === me.name ? "You" : editedBy} edited ${timeAgo(updatedAt)}`];
     if (live && edited) about.push("has changes that aren’t on the site yet");
-    if (note) about.push("has a note from Claude");
+    if (note) about.push("has a note");
     const link = make(
       "a",
       { href: `/studio/edit/?id=${id}` },
@@ -93,18 +104,7 @@ import Studio from "../../layouts/Studio.astro";
     find("#no-published").hidden = published.length > 0;
   }
 
-  function connectionRow({ id, app, canPublish, createdAt }: Connection) {
-    const can = canPublish ? "Can write and publish" : "Can write drafts";
-    const about = make("small", { textContent: `${can}, connected ${timeAgo(createdAt)}` });
-    return make(
-      "li",
-      {},
-      make("div", {}, app, about),
-      removeButton("Disconnect", { question: `Disconnect ${app}?`, path: `connections/${id}` }),
-    );
-  }
-
-  /** Only ever goes to a page I'd sign in for, whatever the address bar says. */
+  /** Only ever goes to a page someone would sign in for, whatever the address bar says. */
   function nextPage() {
     const next = new URLSearchParams(location.search).get("next");
     if (!next) return null;
@@ -114,30 +114,28 @@ import Studio from "../../layouts/Studio.astro";
   }
 
   async function load() {
-    const [{ posts }, { connections }] = await Promise.all([
+    const [{ posts }, account] = await Promise.all([
       call<{ posts: Summary[] }>("GET", "posts"),
-      call<{ connections: Connection[] }>("GET", "connections"),
+      call<Account>("GET", "account"),
     ]);
+    me = account.me;
+    setRole(me.role);
     const next = nextPage();
     if (next) return location.replace(next);
 
+    find("#no-passkey").hidden = passkeysHere(account).length > 0;
     showPosts(posts);
-    find("#connections").replaceChildren(...connections.map(connectionRow));
-    find("#address").textContent = `${location.origin}/mcp`;
-    find("#connect-help").hidden = connections.length > 0;
     status.textContent = "";
     find("#sign-in").hidden = true;
     find("#studio").hidden = false;
     dispatchEvent(new Event("signed-in")); // shows "Sign out" in the bar
   }
 
-  find("#sign-in").addEventListener("submit", async (event) => {
-    event.preventDefault();
+  /** Signs in one way or another, then goes on to wherever this was headed. */
+  async function enter(how: () => Promise<unknown>) {
     const problem = find("#sign-in-status");
     try {
-      const password = find<HTMLInputElement>("#password");
-      await call("POST", "session", { password: password.value });
-      password.value = "";
+      await how();
       problem.textContent = "";
       const next = nextPage();
       if (next) location.replace(next);
@@ -145,6 +143,16 @@ import Studio from "../../layouts/Studio.astro";
     } catch (error) {
       problem.textContent = (error as Error).message;
     }
+  }
+
+  find("#use-passkey").addEventListener("click", () => enter(signIn));
+  find("#with-password").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const password = find<HTMLInputElement>("#password");
+    enter(async () => {
+      await call("POST", "session", { password: password.value });
+      password.value = "";
+    });
   });
 
   find("#new").addEventListener("click", () =>
@@ -174,11 +182,20 @@ import Studio from "../../layouts/Studio.astro";
     margin-bottom: 20px;
     color: var(--quiet);
   }
-  form {
+  #sign-in {
     display: grid;
     gap: 20px;
     max-width: 360px;
     margin: 8vh auto 0;
+  }
+  form {
+    display: grid;
+    gap: 20px;
+    margin-top: 10px;
+  }
+  summary {
+    color: var(--quiet);
+    cursor: pointer;
   }
   header {
     display: flex;
@@ -198,9 +215,6 @@ import Studio from "../../layouts/Studio.astro";
   .hint {
     margin-top: 10px;
     color: var(--quiet);
-  }
-  .hint code {
-    color: var(--text);
   }
   ul {
     list-style: none;

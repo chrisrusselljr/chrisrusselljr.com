@@ -1,14 +1,14 @@
 /**
  * Images for posts.
  *
- *   GET  /media/:name          an image. Until a post that uses it is published, only I can see it,
- *                              or whoever has a preview link to a draft that uses it (?pass=)
+ *   GET  /media/:name          an image. Until a post that uses it is published, only people who can
+ *                              sign in and their apps see it, or whoever has a preview link to a
+ *                              draft that uses it (?pass=)
  *   POST /api/studio/images    upload one, as raw bytes with ?width= and ?height=
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
-import { isSignedIn } from "../lib/auth.ts";
-import { openConnections } from "../lib/connections.ts";
+import { mayRead, openConnections } from "../lib/connections.ts";
 import {
   detectExtension,
   imagesIn,
@@ -19,7 +19,7 @@ import {
 } from "../lib/images.ts";
 import { CACHE_TAG, openBlobs, openStudio } from "../lib/posts.ts";
 import { fail, reply } from "../lib/reply.ts";
-import { ownerOnly } from "../lib/studio.ts";
+import { signedInOnly } from "../lib/studio.ts";
 
 export const config: Config = { path: ["/media/:name", "/api/studio/images"] };
 
@@ -52,11 +52,11 @@ async function serve(request: Request, context: Context) {
 }
 
 async function maySeeDraft(name: string, request: Request, context: Context) {
-  if (isSignedIn(request, context)) return true;
+  if (await mayRead(request, context)) return true;
   const given = new URL(request.url).searchParams.get("pass");
   const pass = await openConnections(context).checkPass("preview", given);
   if (!pass?.post) return false;
-  const found = await openStudio(context, "Claude")
+  const found = await openStudio(context, "")
     .get(pass.post)
     .catch(() => null);
   return found !== null && imagesIn(found.post.body).includes(name);
@@ -66,7 +66,7 @@ function image(name: string, bytes: ArrayBuffer, headers: Record<string, string>
   return new Response(bytes, { headers: { "Content-Type": imageType(name), ...headers } });
 }
 
-const upload = ownerOnly(async (request, context) => {
+const upload = signedInOnly(async (request, context) => {
   if (request.method !== "POST") return fail(405, "Not allowed.");
 
   const side = z.coerce.number().int().min(1).max(20_000);

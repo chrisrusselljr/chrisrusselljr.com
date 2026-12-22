@@ -3,7 +3,7 @@
  * keeps notes in a throwaway store and catches emails, so nothing here is real.
  */
 import { defineConfig, devices } from "@playwright/test";
-import { CAUGHT_EMAILS, PASSWORD } from "./tests/browser/fixtures.ts";
+import { CAUGHT_EMAILS, PASSKEY, PASSWORD } from "./tests/browser/fixtures.ts";
 
 const PORT = 4399;
 const JOURNEYS = "journeys/*.spec.ts";
@@ -28,7 +28,7 @@ export default defineConfig({
   ],
   webServer: {
     // Starts from an empty guestbook. --ignore-lock lets it run beside `npm run dev`.
-    command: `rm -rf .netlify/blobs-serve ${CAUGHT_EMAILS} && astro dev --ignore-lock --port ${PORT}`,
+    command: `rm -rf .netlify/blobs-serve ${CAUGHT_EMAILS} ${PASSKEY} && astro dev --ignore-lock --port ${PORT}`,
     url: `http://localhost:${PORT}/api/guestbook`,
     env: {
       GUESTBOOK_KEY: PASSWORD,

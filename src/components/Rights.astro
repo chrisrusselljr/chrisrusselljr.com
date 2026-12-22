@@ -1,0 +1,53 @@
+---
+// What an app or a token may do. netlify/lib/accounts.ts explains each one.
+interface Props {
+  legend: string;
+}
+
+const { legend } = Astro.props;
+const RIGHTS = [
+  { value: "draft", label: "Write, edit and delete drafts" },
+  { value: "publish", label: "Publish and unpublish posts" },
+  { value: "moderate", label: "Look after the guestbook and replies" },
+];
+---
+
+<fieldset>
+  <legend>{legend}</legend>
+  <p class="hint">Reading everything here, private drafts included, always comes with it.</p>
+  {RIGHTS.map(({ value, label }) => (
+    <label>
+      <input type="checkbox" name="can" value={value} checked={value === "draft"} />
+      {label}
+    </label>
+  ))}
+</fieldset>
+
+<style>
+  fieldset {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    padding: 0;
+    color: var(--bright);
+  }
+  .hint {
+    margin: 0;
+    color: var(--quiet);
+  }
+  label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--text);
+  }
+  input {
+    flex: none;
+    width: 20px;
+    min-height: 20px;
+  }
+</style>

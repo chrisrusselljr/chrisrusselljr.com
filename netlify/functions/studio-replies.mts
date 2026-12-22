@@ -1,5 +1,5 @@
 /**
- * Looks after replies. Every route needs me to be signed in.
+ * Looks after replies. Every route needs a sign-in, and a writer can only read.
  *
  *   GET    /api/studio/replies                  the latest 200, every agent, and who may reply
  *   PUT    /api/studio/replies                  { from: "everyone" | "people" | "nobody" }
@@ -7,11 +7,13 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
+import { record } from "../lib/activity.ts";
+import type { Me } from "../lib/auth.ts";
 import { FILE_POSTS } from "../lib/check.ts";
 import { openBlog } from "../lib/posts.ts";
 import { openReplies, WhoMayReply } from "../lib/replies.ts";
 import { fail, reply } from "../lib/reply.ts";
-import { ownerOnly } from "../lib/studio.ts";
+import { mustHave, signedInOnly } from "../lib/studio.ts";
 
 export const config: Config = {
   path: ["/api/studio/replies", "/api/studio/replies/agents/:agent"],
@@ -19,7 +21,7 @@ export const config: Config = {
 
 const Settings = z.object({ from: WhoMayReply });
 
-export default ownerOnly(async (request: Request, context: Context) => {
+export default signedInOnly(async (request: Request, context: Context, me: Me) => {
   const store = openReplies(context);
   const { agent } = context.params;
 
@@ -41,13 +43,17 @@ export default ownerOnly(async (request: Request, context: Context) => {
       })),
     });
   }
+  mustHave(me, "moderate");
+  const who = me.person.name;
   if (request.method === "PUT" && !agent) {
     const { from } = Settings.parse(await request.json());
     await store.setWhoMayReply(from);
+    await record(context, { who, did: `let ${from} reply to posts` });
     return reply({ from });
   }
   if (request.method === "DELETE" && agent) {
     await store.blockAgent(agent);
+    await record(context, { who, did: "blocked an AI agent and deleted its replies" });
     return reply({ ok: true });
   }
   return fail(405, "Not allowed.");

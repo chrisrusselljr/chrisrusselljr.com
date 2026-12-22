@@ -1,5 +1,6 @@
 /**
- * The studio's own API for posts. Every route needs me to be signed in.
+ * The studio's own API for posts. Every route needs a sign-in, and a
+ * writer can't publish or unpublish.
  *
  *   GET    /api/studio/posts                  all posts, without their text
  *   POST   /api/studio/posts                  start a draft
@@ -13,10 +14,12 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
+import { record } from "../lib/activity.ts";
+import type { Me } from "../lib/auth.ts";
 import { Fields, Note, findBlockers, findSuggestions } from "../lib/check.ts";
 import { hasUnpublishedEdits, openStudio, type Versioned } from "../lib/posts.ts";
 import { fail, reply } from "../lib/reply.ts";
-import { ownerOnly } from "../lib/studio.ts";
+import { mustHave, signedInOnly } from "../lib/studio.ts";
 
 export const config: Config = {
   path: ["/api/studio/posts", "/api/studio/posts/:id", "/api/studio/posts/:id/:action"],
@@ -26,8 +29,9 @@ const Version = z.object({ version: z.string() });
 const Update = Version.extend({ changes: Fields.partial().extend({ note: Note.optional() }) });
 const Restore = Version.extend({ at: z.string() });
 
-export default ownerOnly(async (request: Request, context: Context) => {
-  const studio = openStudio(context, "Chris");
+export default signedInOnly(async (request: Request, context: Context, me: Me) => {
+  const { name } = me.person;
+  const studio = openStudio(context, name);
   const { id, action } = context.params;
   const route = [request.method, id && ":id", action].filter(Boolean).join(" ");
 
@@ -58,13 +62,25 @@ export default ownerOnly(async (request: Request, context: Context) => {
       const { version, at } = Restore.parse(await request.json());
       return describe(await studio.restore(id, version, at));
     }
-    case "DELETE :id":
+    case "DELETE :id": {
+      mustHave(me, "draft");
+      const { post } = await studio.get(id);
       await studio.remove(id);
+      await record(context, { who: name, did: `deleted the draft “${post.title || "Untitled"}”` });
       return reply({ ok: true });
-    case "POST :id publish":
-      return describe(await studio.publish(id, Version.parse(await request.json()).version));
-    case "POST :id unpublish":
-      return describe(await studio.unpublish(id, Version.parse(await request.json()).version));
+    }
+    case "POST :id publish": {
+      mustHave(me, "publish");
+      const saved = await studio.publish(id, Version.parse(await request.json()).version);
+      await record(context, { who: name, did: `published “${saved.post.title}”` });
+      return describe(saved);
+    }
+    case "POST :id unpublish": {
+      mustHave(me, "publish");
+      const saved = await studio.unpublish(id, Version.parse(await request.json()).version);
+      await record(context, { who: name, did: `unpublished “${saved.post.title}”` });
+      return describe(saved);
+    }
     default:
       return fail(405, "Not allowed.");
   }

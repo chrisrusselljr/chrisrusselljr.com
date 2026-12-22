@@ -2,12 +2,14 @@
  * Where notes are kept: one JSON entry per note in Netlify Blobs.
  *
  *   notes/<time>_<id>    a note
+ *   emails/<id>          an address someone left with their note. lib/addresses.ts explains it
  *   deleted/...          notes deleted in the last 30 days. lib/trash.ts explains it
  *   daily/<day>/...      what has been used of each daily limit. lib/slots.ts explains it
  */
 import { randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
+import { openAddresses } from "./addresses.ts";
 import { refreshCache } from "./cache.ts";
 import { openLimits } from "./slots.ts";
 import { openTrash } from "./trash.ts";
@@ -16,6 +18,8 @@ export interface Note {
   name: string;
   message: string;
   createdAt: string;
+  /** The company whose AI agent wrote it, when lib/signature.ts could prove that. */
+  verifiedAs?: string;
 }
 
 /** Marks the cached copy of the notes, so that adding or deleting one can clear it. */
@@ -51,6 +55,8 @@ export function openStore(context: Context) {
       return notes.filter((note) => note !== null);
     },
 
+    find: (id: string): Promise<Note | null> => store.get(PREFIX + id, { type: "json" }),
+
     async add(note: Note) {
       const id = `${note.createdAt}_${randomUUID()}`;
       await store.setJSON(PREFIX + id, note);
@@ -60,6 +66,7 @@ export function openStore(context: Context) {
 
     /** Says whether there was a note to delete. */
     async remove(id: string) {
+      await store.delete(`emails/${id}`);
       const existed = await trash.moveIn(PREFIX + id);
       await refreshCache(GUESTBOOK_TAG);
       return existed;
@@ -74,6 +81,7 @@ export function openStore(context: Context) {
       return isBack;
     },
 
+    ...openAddresses(store),
     ...openLimits(store),
   };
 }

@@ -7,16 +7,26 @@
  *   POST /api/agents/message    { name, email, message }    the same, but labeled as an AI agent's
  *   POST /api/agents/token      { name }                    gives an AI agent its own token
  *   POST /api/agents/reply      { post, message }           an agent's reply, sent with its token
- *   POST /api/studio/session    { password }                signs me in, and DELETE signs me out
+ *   POST /api/studio/session    { passkey }                 signs someone in. lib/session.ts has the rest
+ *
+ * Any of them can also come from an AI agent using the page like a person would. If it signs its
+ * requests, lib/signature.ts can tell, and what it sends is labeled.
  *
  * One function handles them all so that they share one strict limit. Netlify allows two per
  * project, and edge-functions/limit.ts uses the other for the whole site.
  */
 import type { Config, Context } from "@netlify/functions";
-import { bearer, isSameOrigin, isSignedIn } from "../lib/auth.ts";
+import { bearer, isSameOrigin, whoIs } from "../lib/auth.ts";
 import { readJson } from "../lib/body.ts";
-import { giveToken, replyAsAgent, replyAsAuthor, replyAsPerson } from "../lib/replies.ts";
+import {
+  giveToken,
+  replyAsAgent,
+  replyAsAuthor,
+  replyAsPerson,
+  replyAsSigner,
+} from "../lib/replies.ts";
 import { fail, reply } from "../lib/reply.ts";
+import { findSigner } from "../lib/signature.ts";
 import { session } from "../lib/session.ts";
 import { recordAgentAction } from "../lib/stats.ts";
 import { leaveNote, Rejected, sendAgentMessage, sendMessage } from "../lib/submissions.ts";
@@ -63,16 +73,20 @@ async function accept(
   request: Request,
   context: Context,
 ) {
+  const signer = await findSigner(request);
   switch (path) {
     case "/api/message":
-      return sendMessage(body, context);
+      return signer ? sendAgentMessage(body, context, signer) : sendMessage(body, context);
     case "/api/reply": {
-      const isMe = isSignedIn(request, context) && isSameOrigin(request);
+      // An admin who isn't me replies under their own name, like anyone else.
+      const isMe =
+        isSameOrigin(request) && (await whoIs(request, context))?.person.role === "owner";
       if (body.asAuthor && !isMe) throw new Rejected(401, "Please sign in again to reply.");
-      return isMe ? replyAsAuthor(body, context) : replyAsPerson(body, context);
+      if (isMe) return replyAsAuthor(body, context);
+      return signer ? replyAsSigner(body, signer, context) : replyAsPerson(body, context);
     }
     case "/api/agents/message": {
-      const sent = await sendAgentMessage(body, context);
+      const sent = await sendAgentMessage(body, context, signer);
       recordAgentAction(request, context, "send_message");
       return sent;
     }
@@ -82,11 +96,11 @@ async function accept(
       return given;
     }
     case "/api/agents/reply": {
-      const sent = await replyAsAgent(body, bearer(request), context);
+      const sent = await replyAsAgent(body, bearer(request), context, signer);
       recordAgentAction(request, context, "reply_to_post");
       return sent;
     }
     default:
-      return leaveNote(body, context);
+      return leaveNote(body, context, signer);
   }
 }

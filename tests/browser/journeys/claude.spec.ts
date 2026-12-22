@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect, type Page, test } from "@playwright/test";
-import { forgetLimits, PASSWORD } from "../fixtures.ts";
+import { forgetLimits, signIn, SLOW } from "../fixtures.ts";
 
 test.skip(({ browserName }) => browserName === "webkit", "Safari can't sign in to a local copy");
 
@@ -35,11 +35,11 @@ async function connect(page: Page, canPublish: boolean) {
     code_challenge_method: "S256",
     state: "abc",
   });
-  await page.goto(`${server.authorization_endpoint}?${asked}`);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  const { pathname } = new URL(server.authorization_endpoint);
+  await signIn(page, `${pathname}?${asked}`);
   await expect(page.getByText("You’ll be sent back to localhost:4398")).toBeVisible();
-  await page.getByLabel("Claude can also publish").setChecked(canPublish);
+  await page.getByLabel("Publish and unpublish").setChecked(canPublish);
+  await page.getByLabel("Look after the guestbook").setChecked(canPublish);
   await page.getByRole("button", { name: "Allow" }).click();
   await expect(page.getByText("Back in Claude")).toBeVisible();
 
@@ -65,8 +65,8 @@ async function connect(page: Page, canPublish: boolean) {
 /** Removes Claude in the studio. Each test ends with this, because the next one shares the studio. */
 async function disconnect(page: Page) {
   page.on("dialog", (dialog) => dialog.accept());
-  await page.goto("/studio/");
-  const row = page.getByRole("listitem").filter({ hasText: "Can write drafts" });
+  await page.goto("/studio/account/");
+  const row = page.getByRole("listitem").filter({ hasText: "Can read and write drafts" });
   await row.getByRole("button", { name: "Disconnect" }).click();
   await expect(row).toHaveCount(0);
 }
@@ -101,7 +101,8 @@ test("Claude drafts a post, I see it change as I watch, and only I can publish i
 
   const body = "Agents do the work. People decide.";
   await use("update_draft", { id: draft.id, version: draft.version, body });
-  await expect(page.locator("#toast")).toContainText("Claude updated this draft");
+  // The editor looks for changes every five seconds.
+  await expect(page.locator("#toast")).toContainText("Claude Code updated this draft", SLOW);
   await expect(page.getByRole("textbox", { name: "Post" })).toHaveText(body);
 
   const { tools } = await claude.listTools();
@@ -140,7 +141,7 @@ test("Claude adds a picture to a draft and checks how it looks, in a browser of 
   const { id, previewUrl } = await use("create_draft", { title, body });
   const view = await own.newPage();
   await view.goto(previewUrl);
-  await expect(view.getByLabel("Password")).toBeVisible();
+  await expect(view).toHaveURL(/\/studio\/\?next=/);
 
   await view.goto((await use("get_preview_link", { id })).url);
   await expect(view.getByRole("heading", { level: 1 })).toHaveText(title);
@@ -154,6 +155,6 @@ test("Claude adds a picture to a draft and checks how it looks, in a browser of 
   // The link was only as good as the connection it came from.
   await disconnect(page);
   await view.reload();
-  await expect(view.getByLabel("Password")).toBeVisible();
+  await expect(view).toHaveURL(/\/studio\/\?next=/);
   await own.close();
 });

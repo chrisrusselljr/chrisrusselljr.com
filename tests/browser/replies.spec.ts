@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { PASSWORD } from "./fixtures.ts";
+import { signIn } from "./fixtures.ts";
 
 test("I look after replies from the studio", async ({ page, request, baseURL }, { project }) => {
   test.slow(); // the local server prepares each page the first time it's opened
@@ -19,10 +19,7 @@ test("I look after replies from the studio", async ({ page, request, baseURL }, 
     data: { post, message: `${project.name} agents disagree` },
   });
 
-  await page.goto("/studio/replies/");
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL("/studio/replies/");
+  await signIn(page, "/studio/replies/");
   const row = (text: string) => page.getByRole("listitem").filter({ hasText: text });
   await expect(row(message)).toContainText(person);
   await expect(row(message).getByRole("link")).toHaveAttribute("href", `/blog/${post}/#replies`);

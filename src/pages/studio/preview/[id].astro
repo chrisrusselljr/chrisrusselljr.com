@@ -1,9 +1,8 @@
 ---
-// A draft exactly as it will look on the site. Only I can open it, or a browser that Claude gave a
-// link to, which ends in ?pass= and works for half an hour.
+// A draft exactly as it will look on the site. People who can sign in and their apps can open it, and
+// so can a browser that an app gave a link to, which ends in ?pass= and works for half an hour.
 import Article from "../../../layouts/Article.astro";
-import { isSignedIn } from "../../../../netlify/lib/auth.ts";
-import { openConnections } from "../../../../netlify/lib/connections.ts";
+import { mayRead, openConnections } from "../../../../netlify/lib/connections.ts";
 import { renderMarkdown } from "../../../../netlify/lib/markdown.ts";
 import { openStudio } from "../../../../netlify/lib/posts.ts";
 
@@ -14,11 +13,11 @@ Astro.response.headers.set("Cache-Control", "no-store");
 const given = Astro.url.searchParams.get("pass");
 const pass = await openConnections(context).checkPass("preview", given);
 const hasPass = pass?.post === Astro.params.id;
-if (!hasPass && !isSignedIn(Astro.request, context)) {
+if (!hasPass && !(await mayRead(Astro.request, context))) {
   return Astro.redirect(`/studio/?next=${encodeURIComponent(Astro.url.pathname)}`);
 }
 
-const found = await openStudio(context, "Chris")
+const found = await openStudio(context, "")
   .get(Astro.params.id!)
   .catch(() => null);
 if (!found) return Astro.redirect("/studio/"); // deleted, or a mistyped address

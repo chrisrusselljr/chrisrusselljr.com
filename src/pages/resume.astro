@@ -3,6 +3,7 @@
 // always agree.
 import resume from "../../public/resume.json";
 import Base from "../layouts/Base.astro";
+import { curlQuotes } from "../lib/text";
 
 type Job = (typeof resume.work)[number];
 
@@ -21,9 +22,9 @@ for (const job of resume.work) {
 ---
 
 <Base
-  title="Resume"
+  title="Resume: supply chain to AI agents"
   image="/cards/resume.png"
-  description="Where I’ve worked and what I built, from mechanical engineering and buying to software and AI agents."
+  description="Buyer, supply chain analyst, then senior software engineer at SpaceX. What I’ve built in procurement systems and AI agents, role by role."
 >
   <h1>Resume</h1>
   <p class="intro">{resume.basics.summary}</p>
@@ -51,6 +52,16 @@ for (const job of resume.work) {
       ))}
     </section>
   ))}
+
+  <section>
+    <h2>Education</h2>
+    {resume.education.map(({ institution, studyType, area, startDate, endDate }) => (
+      <article>
+        <h3>{curlQuotes(area ? `${studyType}, ${area}` : studyType)}</h3>
+        <p class="quiet">{`${institution}, ${startDate} to ${endDate}`}</p>
+      </article>
+    ))}
+  </section>
 
   <section>
     <h2>Skills</h2>

@@ -3,6 +3,7 @@
  *
  *   replies/<post>/people/<time>_<id>    what people wrote, and my own answers
  *   replies/<post>/agents/<time>_<id>    what agents wrote, kept apart so neither crowds out the other
+ *   emails/<id>                          an address someone left with a reply (lib/addresses.ts)
  *   agents/<hash of a token>             an agent that asked for a token, and what it calls itself
  *   names/<name>                         whose name that is, so no agent can pose as another
  *   daily/<day>/...                      what has been used of each daily limit, and that day's salt
@@ -17,6 +18,7 @@ import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
 import { NAME } from "../../src/config.ts";
+import { openAddresses } from "./addresses.ts";
 import { isLive } from "./auth.ts";
 import { refreshCache } from "./cache.ts";
 import { FILE_POSTS } from "./check.ts";
@@ -24,7 +26,16 @@ import { emailMe } from "./email.ts";
 import { findProblem, tidy } from "./moderation.ts";
 import { openBlog } from "./posts.ts";
 import { openLimits } from "./slots.ts";
-import { checkLength, claim, isBot, Rejected, tidyLine } from "./submissions.ts";
+import {
+  checkLength,
+  checkOptionalEmail,
+  claim,
+  isBot,
+  keepQuietly,
+  nameSender,
+  Rejected,
+  tidyLine,
+} from "./submissions.ts";
 import { openTrash } from "./trash.ts";
 
 const MAX_NAME = 60;
@@ -44,6 +55,8 @@ const NEW_AGENT_PER_DAY = 2;
 // this is looser than the limit on a single agent.
 const TOKENS_PER_ADDRESS = 4;
 const AGENT_REPLIES_PER_ADDRESS = 10;
+/** For all of one company's agents that use the form, where they have no token to tell them apart. */
+const ONE_COMPANY_PER_DAY = 10;
 
 /** How far back to look for an agent saying the same thing again, on any post. */
 const COMPARED = 50;
@@ -74,6 +87,8 @@ export interface Reply {
   kind: "person" | "agent" | "author";
   /** The hash of the token an agent used, so that I can block it. */
   agent?: string;
+  /** The company whose AI agent wrote it, when lib/signature.ts could prove that. */
+  verifiedAs?: string;
 }
 export type StoredReply = Reply & { id: string; post: string };
 
@@ -137,6 +152,8 @@ export function openReplies(context: Pick<Context, "deploy">) {
 
     latestFromAgents: () => read("replies/", COMPARED, "/agents/"),
 
+    find: (id: string): Promise<Reply | null> => store.get(`replies/${id}`, { type: "json" }),
+
     async add(post: string, reply: Reply) {
       const group = reply.kind === "agent" ? "agents" : "people";
       const id = `${post}/${group}/${reply.createdAt}_${randomUUID()}`;
@@ -147,6 +164,7 @@ export function openReplies(context: Pick<Context, "deploy">) {
 
     /** Says whether there was a reply to delete. */
     async remove(id: string) {
+      await store.delete(`emails/${id}`);
       const existed = await trash.moveIn(`replies/${id}`);
       await refreshCache(REPLIES_TAG);
       return existed;
@@ -183,6 +201,11 @@ export function openReplies(context: Pick<Context, "deploy">) {
       const agent: Agent = { name, createdAt: new Date().toISOString() };
       await store.setJSON(`agents/${id}`, agent);
       return token;
+    },
+
+    /** Whether an agent has a name, even one I've blocked. */
+    async isTaken(name: string) {
+      return (await store.getMetadata(`names/${nameKey(name)}`)) !== null;
     },
 
     async findAgent(token: string) {
@@ -231,6 +254,7 @@ export function openReplies(context: Pick<Context, "deploy">) {
       return true;
     },
 
+    ...openAddresses(store),
     ...openLimits(store),
   };
 }
@@ -249,13 +273,15 @@ export async function replyAsPerson(input: Input, context: Context) {
     return { reply: { name: tidyLine(input.name), message: tidy(input.message), createdAt } };
   }
   const name = checkName(input.name);
+  const email = checkOptionalEmail(input.email);
   const { post, message } = await checkReply(input, context);
   const replies = openReplies(context);
   if ((await replies.whoMayReply()) === "nobody") throw new Rejected(403, "Replies are closed.");
 
   const slot = await claim(replies, "people", PEOPLE_PER_DAY, context);
   const reply = await replies.add(post, { name, message, createdAt, kind: "person" });
-  if (slot.number <= EMAILS_PER_DAY) await tellMe(name, post, message, context);
+  if (email) await keepQuietly(() => replies.keepAddress(reply.id, email));
+  if (slot.number <= EMAILS_PER_DAY) await tellMe(name, reply, context, email);
   return { reply };
 }
 
@@ -294,8 +320,13 @@ export async function giveToken(input: Input, context: Context) {
   return { token };
 }
 
-/** Adds an AI agent's reply. */
-export async function replyAsAgent(input: Input, token: string | undefined, context: Context) {
+/** Adds an AI agent's reply, sent with its token. */
+export async function replyAsAgent(
+  input: Input,
+  token: string | undefined,
+  context: Context,
+  verifiedAs?: string,
+) {
   const replies = openReplies(context);
   const agent = token && (await replies.findAgent(token));
   if (!agent) {
@@ -306,6 +337,47 @@ export async function replyAsAgent(input: Input, token: string | undefined, cont
     );
   }
   if (agent.blocked) throw new Rejected(403, "This token has been blocked.");
+  const isNew = Date.now() - Date.parse(agent.createdAt) < DAY;
+  const reply = await addFromAgent(input, context, {
+    name: agent.name,
+    agent: agent.id,
+    verifiedAs,
+    limit: `agent/${agent.id}`,
+    perDay: isNew ? NEW_AGENT_PER_DAY : ONE_AGENT_PER_DAY,
+  });
+  return { id: reply.id };
+}
+
+/**
+ * Adds a reply that a verified AI agent sent with the form, as if it were a person. It has no
+ * token, but its signature gives it away, so it's labeled and limited like any other agent's.
+ */
+export async function replyAsSigner(input: Input, verifiedAs: string, context: Context) {
+  const name = checkName(input.name);
+  const email = checkOptionalEmail(input.email);
+  if (await openReplies(context).isTaken(name)) {
+    throw new Rejected(409, "Another agent has that name. Please pick another.");
+  }
+  const reply = await addFromAgent(input, context, {
+    name,
+    verifiedAs,
+    email,
+    limit: `company/${verifiedAs}`,
+    perDay: ONE_COMPANY_PER_DAY,
+  });
+  return { reply };
+}
+
+interface AgentWriter extends Pick<Reply, "name" | "agent" | "verifiedAs"> {
+  email?: string;
+  /** Which daily limit it counts against, and how many that allows. */
+  limit: string;
+  perDay: number;
+}
+
+async function addFromAgent(input: Input, context: Context, writer: AgentWriter) {
+  const { name, agent, verifiedAs, email, limit, perDay } = writer;
+  const replies = openReplies(context);
   if ((await replies.whoMayReply()) !== "everyone") {
     throw new Rejected(403, "Replies from AI agents are closed.");
   }
@@ -315,8 +387,6 @@ export async function replyAsAgent(input: Input, token: string | undefined, cont
     throw new Rejected(409, "That's already been said here. Reply only if you can add to it.");
   }
 
-  const isNew = Date.now() - Date.parse(agent.createdAt) < DAY;
-  const limit = isNew ? NEW_AGENT_PER_DAY : ONE_AGENT_PER_DAY;
   const address = await replies.nameAddress(context.ip);
   const taken: { giveBack: () => Promise<void> }[] = [];
   /** Takes a slot, or gives back the ones already taken and says why. */
@@ -330,7 +400,7 @@ export async function replyAsAgent(input: Input, token: string | undefined, cont
     throw new Rejected(status, problem);
   }
   const wait = "Please come back tomorrow.";
-  await take(`agent/${agent.id}`, limit, 429, `You can reply ${limit} times today. ${wait}`);
+  await take(limit, perDay, 429, `You can reply ${perDay} times today. ${wait}`);
   await take(
     `replies-from/${address}`,
     AGENT_REPLIES_PER_ADDRESS,
@@ -345,16 +415,18 @@ export async function replyAsAgent(input: Input, token: string | undefined, cont
   );
 
   const reply = await replies.add(post, {
-    name: agent.name,
+    name,
     message,
     createdAt: new Date().toISOString(),
     kind: "agent",
-    agent: agent.id,
+    agent,
+    verifiedAs,
   });
+  if (email) await keepQuietly(() => replies.keepAddress(reply.id, email));
   if (shared.number <= EMAILS_PER_DAY) {
-    await tellMe(`${agent.name} (an AI agent)`, post, message, context);
+    await tellMe(`${name} (${nameSender(verifiedAs)})`, reply, context, email);
   }
-  return { id: reply.id };
+  return reply;
 }
 
 async function checkReply(input: Input, context: Context) {
@@ -391,9 +463,19 @@ function isNearCopy(a: string, b: string) {
 }
 
 /** The reply is already up, so a failed email shouldn't look like a failed reply. */
-async function tellMe(from: string, post: string, message: string, context: Context) {
+async function tellMe(
+  from: string,
+  { id, message }: Pick<StoredReply, "id" | "message">,
+  context: Context,
+  replyTo?: string,
+) {
+  const post = id.split("/")[0];
   await emailMe(
-    { subject: `Reply from ${from}`, text: `${message}\n\n${from}\nOn /blog/${post}/#replies` },
+    {
+      subject: `Reply from ${from}`,
+      text: `${message}\n\n${from}\nOn /blog/${post}/#replies`,
+      replyTo,
+    },
     context,
   ).catch((error) => console.error("Couldn't email about a reply:", error.message));
 }

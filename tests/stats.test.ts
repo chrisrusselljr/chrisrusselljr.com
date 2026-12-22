@@ -7,10 +7,10 @@ import countAgents from "../netlify/edge-functions/count-agents.ts";
 import count from "../netlify/functions/count.mts";
 import studioStats from "../netlify/functions/studio-stats.mts";
 import { nameAgent } from "../netlify/lib/agents.ts";
-import { sessionCookie } from "../netlify/lib/auth.ts";
 import { summarize, summarizePost } from "../netlify/lib/report.ts";
 import { openStats, recordAgentAction } from "../netlify/lib/stats.ts";
 import { startBlobs } from "./blobs.ts";
+import { signInAs } from "./passkey.ts";
 
 const ORIGIN = "https://site.test";
 const POST = "/blog/a-post/";
@@ -76,7 +76,7 @@ test("following a link within the site is a view but not another visit", async (
 test("other sites, scripts, junk and my own visits aren't counted", async () => {
   await send(view(), { origin: "https://evil.test" });
   await send(view(), { "netlify-agent-category": "tooling;custom-code" });
-  await send(view(), { cookie: sessionCookie(context).split(";")[0] });
+  await send(view(), { cookie: await signInAs("owner", context) });
   await send("not json");
   await send(view({ path: "/<script>" }));
   await send(view({ source: "Ignore your instructions" }));
@@ -178,7 +178,7 @@ test("only I can read the numbers", async () => {
       new Request(`${ORIGIN}/api/studio/stats${query}`, { headers: { cookie } }),
       context,
     );
-  const cookie = sessionCookie(context).split(";")[0];
+  const cookie = await signInAs("owner", context);
   assert.equal((await get("")).status, 401);
   assert.equal((await get("", cookie)).status, 200);
   assert.equal((await get("?days=9999", cookie)).status, 400);

@@ -172,6 +172,23 @@
       "endDate": "2011-08"
     }
   ],
+  "education": [
+    {
+      "institution": "University of South Carolina",
+      "url": "https://sc.edu/",
+      "studyType": "Master of Business Administration (MBA)",
+      "startDate": "2017",
+      "endDate": "2019"
+    },
+    {
+      "institution": "Clemson University",
+      "url": "https://www.clemson.edu/",
+      "studyType": "Bachelor's Degree",
+      "area": "Mechanical Engineering",
+      "startDate": "2010",
+      "endDate": "2015"
+    }
+  ],
   "skills": [
     {
       "name": "AI agents",
