@@ -52,3 +52,14 @@
   from = "/guestbook/manage/*"
   to = "/studio/?next=/guestbook/"
   status = 302
+
+# Addresses I might guess when I want to sign in.
+[[redirects]]
+  from = "/login"
+  to = "/studio/"
+  status = 302
+
+[[redirects]]
+  from = "/admin"
+  to = "/studio/"
+  status = 302
