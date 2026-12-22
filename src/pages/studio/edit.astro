@@ -1,28 +1,27 @@
 ---
 // Where I write a post, beside the page readers will see. This page is empty until I'm
 // signed in, and then src/studio/edit-page.ts fills it.
-import {
-  Bold,
-  ChevronLeft,
-  Code,
-  Heading2,
-  Heading3,
-  RotateCcwClock,
-  Image,
-  Italic,
-  Link,
-  List,
-  ListOrdered,
-  Minus,
-  Monitor,
-  Quote,
-  Redo2,
-  Smartphone,
-  SquareCode,
-  Table,
-  Undo2,
-  X,
-} from "@lucide/astro";
+// One import each, because the full set of icons makes local pages slow to open.
+import Bold from "@lucide/astro/icons/letter-b";
+import ChevronLeft from "@lucide/astro/icons/chevron-left";
+import Code from "@lucide/astro/icons/code";
+import Heading2 from "@lucide/astro/icons/heading-2";
+import Heading3 from "@lucide/astro/icons/heading-3";
+import Image from "@lucide/astro/icons/image";
+import Italic from "@lucide/astro/icons/italic";
+import Link from "@lucide/astro/icons/link";
+import List from "@lucide/astro/icons/list";
+import ListOrdered from "@lucide/astro/icons/list-ordered";
+import Minus from "@lucide/astro/icons/minus";
+import Monitor from "@lucide/astro/icons/monitor";
+import Quote from "@lucide/astro/icons/quote";
+import Redo2 from "@lucide/astro/icons/redo-2";
+import RotateCcwClock from "@lucide/astro/icons/rotate-ccw-clock";
+import Smartphone from "@lucide/astro/icons/smartphone";
+import SquareCode from "@lucide/astro/icons/square-code";
+import Table from "@lucide/astro/icons/table";
+import Undo2 from "@lucide/astro/icons/undo-2";
+import X from "@lucide/astro/icons/x";
 import Studio from "../../layouts/Studio.astro";
 import { BLOCKS } from "../../studio/blocks";
 

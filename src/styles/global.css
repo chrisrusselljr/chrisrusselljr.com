@@ -65,8 +65,11 @@ p {
 a {
   color: var(--link);
   text-decoration: none;
+  text-decoration-thickness: 1px;
   text-underline-offset: 4px;
 }
+/* Underlined in running text, so that color isn't the only sign of a link. */
+p a,
 a:hover,
 a[aria-current] {
   text-decoration: underline;

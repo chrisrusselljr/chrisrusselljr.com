@@ -1,6 +1,6 @@
 ---
 // My posts, and the copies of Claude I've connected. Also where I sign in.
-import { Plus } from "@lucide/astro";
+import Plus from "@lucide/astro/icons/plus";
 import Studio from "../../layouts/Studio.astro";
 ---
 
@@ -150,7 +150,10 @@ import Studio from "../../layouts/Studio.astro";
       const password = find<HTMLInputElement>("#password");
       await call("POST", "session", { password: password.value });
       password.value = "";
-      await load();
+      status.textContent = ""; // an earlier wrong password
+      const next = nextPage();
+      if (next) location.replace(next);
+      else await load();
     });
   });
 

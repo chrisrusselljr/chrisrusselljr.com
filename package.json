@@ -12,7 +12,8 @@
     "preview": "astro preview",
     "check": "prettier --check . && astro check",
     "format": "prettier --write .",
-    "test": "node --test tests/*.test.ts"
+    "test": "node --test tests/*.test.ts",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@astrojs/netlify": "^8.3.0",
@@ -46,8 +47,10 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
     "@netlify/edge-functions": "^5.1.1",
     "@netlify/functions": "^7.1.1",
+    "@playwright/test": "^1.66.1",
     "@types/hast": "^3.0.5",
     "@types/node": "^24.19.5",
     "prettier": "^3.10.3",

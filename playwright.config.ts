@@ -1,0 +1,32 @@
+/**
+ * Browser tests, run headless against a full local copy of the site. The local server
+ * keeps notes in a throwaway store and catches emails, so nothing here is real.
+ */
+import { defineConfig, devices } from "@playwright/test";
+import { CAUGHT_EMAILS, PASSWORD } from "./tests/browser/fixtures.ts";
+
+const PORT = 4399;
+
+export default defineConfig({
+  testDir: "tests/browser",
+  forbidOnly: Boolean(process.env.CI),
+  // One at a time, because the tests share one guestbook.
+  workers: 1,
+  reporter: process.env.CI ? [["github"], ["list"]] : "list",
+  use: { baseURL: `http://localhost:${PORT}`, screenshot: "only-on-failure" },
+  projects: [
+    { name: "desktop", use: devices["Desktop Chrome"] },
+    { name: "phone", use: devices["Pixel 7"] },
+  ],
+  webServer: {
+    // Starts from an empty guestbook. --ignore-lock lets it run beside `npm run dev`.
+    command: `rm -rf .netlify/blobs-serve ${CAUGHT_EMAILS} && astro dev --ignore-lock --port ${PORT}`,
+    url: `http://localhost:${PORT}/api/guestbook`,
+    env: {
+      GUESTBOOK_KEY: PASSWORD,
+      RESEND_API_KEY: "not-a-real-key",
+      CAUGHT_EMAILS,
+      NODE_OPTIONS: "--import ./tests/browser/catch-email.mjs",
+    },
+  },
+});
