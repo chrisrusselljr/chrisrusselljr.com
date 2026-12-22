@@ -1,6 +1,6 @@
 /**
  * The studio's own API for posts. Every route needs a sign-in, and a
- * writer can't delete, publish or unpublish.
+ * writer can't publish or unpublish.
  *
  *   GET    /api/studio/posts                  all posts, without their text
  *   POST   /api/studio/posts                  start a draft
@@ -63,7 +63,7 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
       return describe(await studio.restore(id, version, at));
     }
     case "DELETE :id": {
-      mustHave(me, "publish");
+      mustHave(me, "draft");
       const { post } = await studio.get(id);
       await studio.remove(id);
       await record(context, { who: name, did: `deleted the draft “${post.title || "Untitled"}”` });
