@@ -1,3 +1,5 @@
+import { curlQuotes } from "../lib/text";
+
 /** Posts a form as JSON. Throws an error whose message can be shown to the visitor. */
 export async function sendForm(form: HTMLFormElement, url: string) {
   let res: Response;
@@ -8,7 +10,7 @@ export async function sendForm(form: HTMLFormElement, url: string) {
       body: JSON.stringify(Object.fromEntries(new FormData(form))),
     });
   } catch {
-    throw new Error("That didn't send. Please check your connection and try again.");
+    throw new Error("That didn’t send. Please check your connection and try again.");
   }
   const data = await res.json().catch(() => null);
   if (res.ok && data) return data;
@@ -16,8 +18,8 @@ export async function sendForm(form: HTMLFormElement, url: string) {
   const reason =
     res.status === 429
       ? "That was a lot of tries. Please wait a few minutes and send it again."
-      : "That didn't send. Please try again.";
-  throw new Error(data?.error ?? reason);
+      : "That didn’t send. Please try again.";
+  throw new Error(curlQuotes(data?.error ?? reason));
 }
 
 /** Runs `send` when the form is submitted, and shows its error in the form if it fails. */

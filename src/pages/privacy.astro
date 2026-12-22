@@ -34,8 +34,8 @@ import Base from "../layouts/Base.astro";
     </p>
     <p>
       <strong>If you send anything:</strong> to stop one person or agent from flooding the site, I
-      keep a scrambled form of your network address with that day's count. It isn't linked to what
-      you wrote, and it's deleted the next night.
+      keep a scrambled form of your network address with that day’s count. It isn’t linked to what
+      you wrote, and it’s deleted the next night.
     </p>
     <p>
       AI agents that say who they are get counted too, by name and by the page or tool they used.
@@ -53,13 +53,13 @@ import Base from "../layouts/Base.astro";
 
   function show() {
     if (browserSaysNo()) {
-      status.textContent = "Your browser asks sites not to track you, so you aren't counted.";
+      status.textContent = "Your browser asks sites not to track you, so you aren’t counted.";
       return;
     }
     button.hidden = false;
-    button.textContent = hasOptedOut() ? "Count me again" : "Don't count me";
+    button.textContent = hasOptedOut() ? "Count me again" : "Don’t count me";
     status.textContent = hasOptedOut()
-      ? "You aren't counted in this browser. The choice is saved only here."
+      ? "You aren’t counted in this browser. The choice is saved only here."
       : "";
   }
 
@@ -68,7 +68,7 @@ import Base from "../layouts/Base.astro";
       setOptedOut(!hasOptedOut());
       show();
     } catch {
-      status.textContent = "This browser won't save your choice.";
+      status.textContent = "This browser won’t save your choice.";
     }
   });
   show();

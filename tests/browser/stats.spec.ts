@@ -85,7 +85,7 @@ test("reading a post counts where the time went, what was clicked and where I ca
 
 test("the switch on the privacy page stops the count", async ({ page }) => {
   await page.goto("/privacy/");
-  await page.getByRole("button", { name: "Don't count me" }).click();
+  await page.getByRole("button", { name: "Don’t count me" }).click();
   await expect(page.getByRole("button", { name: "Count me again" })).toBeVisible();
 
   const before = await viewsOf("/message/");

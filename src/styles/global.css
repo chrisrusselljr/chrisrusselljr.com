@@ -31,6 +31,7 @@
   --quiet: light-dark(#66696d, #a3a8ae);
   --bright: light-dark(#1a1c1e, #eff0f1);
   --link: light-dark(#245a4c, #9ccdbd);
+  accent-color: var(--link);
   --warning: light-dark(#855600, #f0c078);
 
   --serif: "Newsreader", Georgia, serif;
@@ -64,6 +65,7 @@ h2,
 h3 {
   margin: 0;
   color: var(--bright);
+  font-family: var(--serif);
   font-weight: 500;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -159,6 +161,7 @@ footer {
 }
 footer a {
   color: inherit;
+  white-space: nowrap;
 }
 
 form {
@@ -207,9 +210,7 @@ button {
   border-radius: 10px;
   background: var(--bright);
   color: var(--bg);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 500;
+  font: 500 15px/1.6 var(--sans);
   cursor: pointer;
 }
 button:hover {

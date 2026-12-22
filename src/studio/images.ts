@@ -9,7 +9,7 @@ const MAX_SIDE = 2000;
  */
 export async function uploadImage(file: File) {
   const picture = await createImageBitmap(file).catch(() => {
-    throw new Error("This browser can't open that image. Try a JPEG or PNG.");
+    throw new Error("This browser can’t open that image. Try a JPEG or PNG.");
   });
   const isGif = file.type === "image/gif";
   const scale = isGif ? 1 : Math.min(1, MAX_SIDE / Math.max(picture.width, picture.height));

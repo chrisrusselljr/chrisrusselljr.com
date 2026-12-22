@@ -219,7 +219,7 @@ async function openHistory() {
     return make(
       "li",
       {},
-      make("span", {}, `${editedBy === "Claude" ? "Claude's" : "Your"} version, ${timeAgo(at)}`),
+      make("span", {}, `${editedBy === "Claude" ? "Claude’s" : "Your"} version, ${timeAgo(at)}`),
       button,
     );
   });
@@ -303,7 +303,7 @@ function connectButtons() {
         throw error;
       }
       publishing.close();
-      showToast("It's on your site.", { text: "View it", href: `/blog/${state.post.slug}/` });
+      showToast("It’s on your site.", { text: "View it", href: `/blog/${state.post.slug}/` });
     }),
   );
   find("#unpublish").addEventListener("click", () =>

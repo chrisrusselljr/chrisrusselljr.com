@@ -27,7 +27,7 @@ import SendButton from "../../components/SendButton.astro";
 
   <section aria-label="Notes">
     <p id="owner" hidden>
-      You're signed in, so you can delete notes.{" "}
+      You’re signed in, so you can delete notes.{" "}
       <button type="button" class="plain">
         Sign out
       </button>
@@ -78,7 +78,7 @@ import SendButton from "../../components/SendButton.astro";
         setOwner(false); // My sign-in ran out.
         location.href = "/studio/?next=/guestbook/";
       } else {
-        button.textContent = "Didn't delete. Try again";
+        button.textContent = "Didn’t delete. Try again";
       }
     });
     return button;
@@ -94,7 +94,7 @@ import SendButton from "../../components/SendButton.astro";
       owner.hidden = !isOwner();
       list.replaceChildren(...notes.map(render));
     } catch {
-      empty.textContent = "The notes didn't load. Please refresh the page to try again.";
+      empty.textContent = "The notes didn’t load. Please refresh the page to try again.";
     }
   }
 

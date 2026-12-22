@@ -12,7 +12,7 @@ test("a hiring manager sees who Chris is, and gets in touch", async ({ page }) =
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
   await expect(page.getByText("Senior software engineer at")).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("term").first()).toHaveText(/to now$/);
-  const linkedIn = page.getByRole("link", { name: "LinkedIn" });
+  const linkedIn = page.getByRole("link", { name: "LinkedIn" }).first();
   await expect(linkedIn).toHaveAttribute("href", LINKEDIN);
 
   await page.getByRole("link", { name: "send me a message" }).click();
@@ -36,7 +36,7 @@ test("a guest rewords a note that was turned away", async ({ page }, { project }
   await page.getByLabel("Your name").fill("Ada");
   await page.getByLabel("Your note").fill(`${text}, no sh1t`);
   await page.getByRole("button", { name: "Sign the guestbook" }).click();
-  await expect(page.getByText("Let's keep it friendly.")).toBeVisible();
+  await expect(page.getByText("Let’s keep it friendly.")).toBeVisible();
 
   await page.getByLabel("Your note").fill(text);
   await page.getByRole("button", { name: "Sign the guestbook" }).click();

@@ -6,7 +6,7 @@ If you add something to the site, add its journey here.
 
 | Who                            | What they do                                                                       | Test                                                             |
 | ------------------------------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Reader with a shared link      | Sees what it is and who wrote it, reads, looks up the author, finds another post   | [reader](reader.spec.ts)                                         |
+| Reader with a shared link      | Sees what it is and who wrote it, reads, looks up the author, reads another post   | [reader](reader.spec.ts)                                         |
 |                                | Shares the post, or replies to it                                                  | [look](../look.spec.ts), [post-replies](../post-replies.spec.ts) |
 | Someone curious about the work | Goes from the home page to a post, or follows by RSS                               | [reader](reader.spec.ts)                                         |
 | Someone with a broken link     | Is told, and gets a way out                                                        | [reader](reader.spec.ts)                                         |

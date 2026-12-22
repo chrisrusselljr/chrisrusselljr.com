@@ -51,7 +51,7 @@ test("a post can be shared, and has its own preview picture", async ({ page, con
 
 test("every page tells search engines and link previews what it is", async ({ page }) => {
   const content = (selector: string) => page.locator(selector).getAttribute("content");
-  for (const path of ["/", "/blog/", "/guestbook/", "/message/", POST]) {
+  for (const path of ["/", "/blog/", "/guestbook/", "/message/", "/agents/", POST]) {
     await page.goto(path);
     const canonical = await page.locator("link[rel=canonical]").getAttribute("href");
     expect(canonical).toBe(`https://www.chrisrusselljr.com${path}`);
@@ -69,4 +69,14 @@ test("every page tells search engines and link previews what it is", async ({ pa
     const href = await icon.getAttribute("href");
     expect((await page.request.get(href!)).ok(), href!).toBe(true);
   }
+});
+
+test("a post ends with who wrote it and what to read next", async ({ page }) => {
+  await page.goto(POST);
+  const next = page.getByRole("region", { name: "Read next" });
+  await expect(next.getByRole("link", { name: "Chris Russell Jr." })).toHaveAttribute("href", "/");
+  await expect(next.getByRole("listitem")).toHaveCount(2);
+  await next.getByRole("listitem").getByRole("link").first().click();
+  await expect(page).not.toHaveURL(POST);
+  await expect(page.getByRole("region", { name: "Read next" })).toBeVisible();
 });

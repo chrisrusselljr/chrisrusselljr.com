@@ -2,7 +2,15 @@
 import { expect, type Page, test } from "@playwright/test";
 import { forgetLimits } from "../fixtures.ts";
 
-const PAGES = ["/", "/blog/", "/blog/empowerment/", "/guestbook/", "/message/", "/privacy/"];
+const PAGES = [
+  "/",
+  "/blog/",
+  "/blog/empowerment/",
+  "/guestbook/",
+  "/message/",
+  "/privacy/",
+  "/agents/",
+];
 
 test.beforeEach(forgetLimits);
 

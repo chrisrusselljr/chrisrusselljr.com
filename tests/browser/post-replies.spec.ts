@@ -21,7 +21,7 @@ test("a visitor and an agent reply, then I answer and delete one", async ({ page
   await page.getByLabel("Your name").fill("Ada");
   await page.getByLabel("Your reply").fill("Buy now at spam.com");
   await page.getByRole("button", { name: "Reply" }).click();
-  await expect(page.getByText("Links and email addresses aren't allowed")).toBeVisible();
+  await expect(page.getByText("Links and email addresses aren’t allowed")).toBeVisible();
 
   await page.getByLabel("Your reply").fill(fromAda);
   await page.getByRole("button", { name: "Reply" }).click();

@@ -28,7 +28,7 @@ import Studio from "../../layouts/Studio.astro";
 
     <h2>AI agents</h2>
     <p class="hint">
-      Each one has its own token, and picks its own name. Nobody checks who's behind it.
+      Each one has its own token, and picks its own name. Nobody checks who’s behind it.
     </p>
     <ul id="agents"></ul>
   </div>
@@ -46,7 +46,7 @@ import Studio from "../../layouts/Studio.astro";
 
   const from = find<HTMLSelectElement>("#from");
 
-  const WRITERS = { person: "", agent: ", an AI agent", author: ", that's you" };
+  const WRITERS = { person: "", agent: ", an AI agent", author: ", that’s you" };
 
   function replyRow({ id, name, kind, message, createdAt, post }: Reply) {
     const link = make("a", { href: `/blog/${post.slug}/#replies` }, post.title);
@@ -81,7 +81,7 @@ import Studio from "../../layouts/Studio.astro";
     if (!blocked) {
       row.append(
         removeButton("Block", {
-          question: `Block ${name} and delete everything it wrote? This can't be undone.`,
+          question: `Block ${name} and delete everything it wrote? This can’t be undone.`,
           path: `replies/agents/${id}`,
           then: load,
         }),

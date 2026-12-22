@@ -12,17 +12,17 @@ test("signing in says what went wrong", async ({ page, context }) => {
   const signInButton = page.getByRole("button", { name: "Sign in" });
   await page.getByLabel("Password").fill("not my password");
   await signInButton.click();
-  await expect(page.getByText("That password isn't right.")).toBeVisible();
+  await expect(page.getByText("That password isn’t right.")).toBeVisible();
 
   await page.route("**/api/studio/session", (route) => route.fulfill({ status: 429 }), {
     times: 1,
   });
   await signInButton.click();
-  await expect(page.getByText("Wait a few minutes")).toBeVisible();
+  await expect(page.getByText("Please wait a few minutes")).toBeVisible();
 
   await context.setOffline(true);
   await signInButton.click();
-  await expect(page.getByText("Check your connection")).toBeVisible();
+  await expect(page.getByText("check your connection")).toBeVisible();
   await context.setOffline(false);
 
   await page.getByLabel("Password").fill(PASSWORD);
@@ -51,7 +51,7 @@ test("what I type while offline is saved once I'm back", async ({ page, context 
   await context.setOffline(true);
   await title.fill("Written on a plane");
   const status = page.getByRole("status").first();
-  await expect(status).toContainText("Check your connection");
+  await expect(status).toContainText("check your connection");
 
   await context.setOffline(false);
   await expect(status).toHaveText("Draft saved");

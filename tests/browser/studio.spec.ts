@@ -9,6 +9,9 @@ test("I write a draft, watch the preview, and publish it", async ({ page, browse
   const address = `/blog/a-post-from-${name}/`;
 
   await page.goto("/studio/");
+  await page.getByLabel("Password").fill("not my password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("That password isn’t right.")).toBeVisible();
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "New post" }).click();
@@ -42,7 +45,7 @@ test("I write a draft, watch the preview, and publish it", async ({ page, browse
     expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
   }
   await dialog.getByRole("button", { name: "Publish" }).click();
-  await expect(page.locator("#toast")).toContainText("It's on your site.");
+  await expect(page.locator("#toast")).toContainText("It’s on your site.");
 
   await visitor.goto("/blog/");
   await visitor.getByRole("link", { name: title }).click();

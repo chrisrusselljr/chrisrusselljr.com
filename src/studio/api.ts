@@ -1,5 +1,9 @@
 /** How the studio's pages talk to the functions in netlify/functions. */
 import { setOwner } from "../lib/owner";
+import { curlQuotes } from "../lib/text";
+
+/** Thrown when I need to sign in first, or my password was wrong. */
+export class SignedOut extends Error {}
 
 export interface Draft {
   id: string;
@@ -32,17 +36,17 @@ export async function call<T>(method: string, path: string, body?: object | Blob
     headers: body && !isFile ? { "Content-Type": "application/json" } : {},
     body: isFile ? body : body && JSON.stringify(body),
   }).catch(() => {
-    throw new Error("Couldn’t reach the site. Check your connection and try again.");
+    throw new Error("That didn’t reach the site. Please check your connection and try again.");
   });
   if (res.status === 401 && path !== "session") askToSignIn();
   // Going stale when a session ends is fine: the marker only decides which links show.
   if (res.ok && (path !== "session" || method === "POST")) setOwner(true);
   const error =
     res.status === 429
-      ? "That was a lot of tries. Wait a few minutes and try again."
+      ? "That was a lot of tries. Please wait a few minutes and try again."
       : "Something went wrong. Please try again.";
   const data = await res.json().catch(() => ({ error }));
-  if (!res.ok) throw new Error(data.error);
+  if (!res.ok) throw new (res.status === 401 ? SignedOut : Error)(curlQuotes(data.error));
   return data;
 }
 

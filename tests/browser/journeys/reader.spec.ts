@@ -19,9 +19,13 @@ test("a shared link opens on the post, and leads on to the rest of the site", as
   await page.goBack();
   await expect(page).toHaveURL(`${POST}?utm_source=linkedin`);
 
-  await page.getByRole("navigation").getByRole("link", { name: "Writing" }).click();
-  await page.getByRole("link", { name: "Empowerment" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Empowerment");
+  // The end of the post leads to another one.
+  const next = page.getByRole("region", { name: "Read next" });
+  await next.getByRole("link", { name: "All posts" }).scrollIntoViewIfNeeded();
+  const link = next.getByRole("listitem").getByRole("link").first();
+  const title = await link.textContent();
+  await link.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title!);
 });
 
 test("the home page leads to a post in one step", async ({ page }) => {
@@ -48,8 +52,8 @@ test("the feed has every post, and its links work", async ({ page, baseURL }) =>
 test("a broken link says so, and offers a way out", async ({ page }) => {
   expect((await page.goto("/blog/a-post-that-moved/"))?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("That page isn’t here");
-  await page.getByRole("link", { name: "Go to the home page" }).click();
-  await expect(page).toHaveURL("/");
+  await page.getByRole("link", { name: "my writing" }).click();
+  await expect(page).toHaveURL("/blog/");
 });
 
 test("everything still works for someone who blocks storage", async ({ page }) => {
