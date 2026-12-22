@@ -61,30 +61,33 @@ const website = {
   </header>
 
   <p>
-    I started out as a mechanical engineer, then became a buyer. I was automating my own purchasing
-    reports before software was my job, and now I build the systems that buyers use.
+    I build software for people who buy things for a living, and I used to be one of them. I trained
+    as a mechanical engineer, became a buyer, and kept automating my own reports until writing
+    software was the job.
   </p>
   <p>
-    I’ve built supplier recommendations, approval rules and purchasing data pipelines, and the
-    integrations that let AI agents work inside engineering software.
+    So I start with the person using it and what they’re trying to get done. Often the best thing I
+    can build is one less form to fill in, or one less approval to wait for.
   </p>
   <p>
-    What interests me most right now is agent-first software, where AI agents do the work and people
-    make the decisions that matter. I think that’s where business software is heading.
+    These days that also means AI agents. I’ve built the integrations that let them work inside
+    engineering software, and the tests that show whether they do it well. I think business software
+    should be agent-first: agents do the legwork, and people make the decisions that matter.
   </p>
 
   <dl>
     <div>
       <dt>2020 to now</dt>
       <dd>
-        <strong>SpaceX</strong> Joined as a buyer, became an analyst, then a software engineer. I’ve
-        worked on procurement and finance systems, and helped start the AI Platform team.
+        <strong>SpaceX</strong> Joined as a buyer of machined parts for Dragon, became an analyst,
+        then a software engineer in procurement and finance. Helped start the AI Platform team.
       </dd>
     </div>
     <div>
       <dt>2019 to 2020</dt>
       <dd>
-        <strong>Volvo Cars</strong> Buyer for steel, paint, stamping and raw materials.
+        <strong>Volvo Cars</strong> Bought steel, paint and stampings, and kept supply running
+        through three prototype builds.
       </dd>
     </div>
     <div>
@@ -95,6 +98,13 @@ const website = {
       </dd>
     </div>
   </dl>
+  <p class="more">
+    The longer version is on{" "}
+    <a href={LINKEDIN} target="_blank">
+      LinkedIn
+    </a>
+    .
+  </p>
 
   <section>
     <h2>Writing</h2>
@@ -108,8 +118,8 @@ const website = {
   </section>
 
   <p>
-    Passing through? <a href="/guestbook/">Sign the guestbook</a>, or{" "}
-    <a href="/message/">send me a message</a>.
+    Working on something like this? <a href="/message/">Send me a message</a>. Or just say hi in the{" "}
+    <a href="/guestbook/">guestbook</a>.
   </p>
 </Base>
 
@@ -131,8 +141,11 @@ const website = {
   p + p {
     margin-top: 22px;
   }
+  .more {
+    margin-bottom: 40px;
+  }
   dl {
-    margin: 40px 0;
+    margin: 40px 0 20px;
     border-bottom: 1px solid var(--line);
   }
   dl div {
