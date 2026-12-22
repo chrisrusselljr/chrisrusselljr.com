@@ -11,7 +11,7 @@ const profile = {
     name: NAME,
     description: DESCRIPTION,
     url: Astro.site,
-    image: new URL("/images/chris-600.webp", Astro.site),
+    image: new URL("/images/chris.webp", Astro.site),
     jobTitle: "Senior Software Engineer",
     worksFor: { "@type": "Organization", name: "SpaceX" },
     sameAs: [LINKEDIN, GITHUB],
@@ -23,12 +23,12 @@ const profile = {
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(profile)} />
   <header>
     <img
-      src="/images/chris-380.webp"
-      srcset="/images/chris-380.webp 380w, /images/chris-600.webp 600w"
+      src="/images/chris-small.webp"
+      srcset="/images/chris-small.webp 380w, /images/chris.webp 724w"
       sizes="(max-width: 555px) 75vw, 380px"
       width="380"
       height="380"
-      alt="Chris smiling in a white shirt, with beach dunes behind"
+      alt="Chris smiling at the camera in a white shirt, with a marsh behind"
       fetchpriority="high"
     />
     <h1>Hi, I'm Chris</h1>
