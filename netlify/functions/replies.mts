@@ -1,11 +1,13 @@
 /**
- * Reads the replies to a post, and lets me delete one.
+ * Reads the replies to a post, and lets me or an admin delete one.
  *
  *   GET    /api/replies?post=empowerment    the replies, cached so a crowd can't overload it
- *   DELETE /api/replies                     { id }, once I'm signed in
+ *   DELETE /api/replies                     { id }, once signed in
  */
 import type { Config, Context } from "@netlify/functions";
-import { isSameOrigin, isSignedIn } from "../lib/auth.ts";
+import { rightsOf } from "../lib/accounts.ts";
+import { record } from "../lib/activity.ts";
+import { isSameOrigin, whoIs } from "../lib/auth.ts";
 import { readJson } from "../lib/body.ts";
 import { cacheAs } from "../lib/cache.ts";
 import { isPublished, openReplies, REPLIES_TAG } from "../lib/replies.ts";
@@ -34,11 +36,14 @@ export default async function replies(request: Request, context: Context): Promi
     }
 
     case "DELETE": {
-      if (!isSignedIn(request, context)) return fail(401, "Please sign in first.");
+      const me = await whoIs(request, context);
+      if (!me) return fail(401, "Please sign in first.");
+      if (!rightsOf(me.person).includes("moderate")) return fail(403, "Ask Chris to do that.");
       if (!isSameOrigin(request)) return fail(403, "Not allowed.");
       const body = await readJson(request, 1000);
       if (typeof body?.id !== "string") return fail(400, "Which reply?");
       await store.remove(body.id);
+      await record(context, { who: me.person.name, did: "deleted a reply" });
       return reply({ ok: true });
     }
 

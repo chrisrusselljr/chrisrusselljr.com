@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect, type Page, test } from "@playwright/test";
-import { forgetLimits, PASSWORD } from "../fixtures.ts";
+import { forgetLimits, signIn, SLOW } from "../fixtures.ts";
 
 test.skip(({ browserName }) => browserName === "webkit", "Safari can't sign in to a local copy");
 
@@ -34,11 +34,11 @@ async function connect(page: Page, canPublish: boolean) {
     code_challenge_method: "S256",
     state: "abc",
   });
-  await page.goto(`${server.authorization_endpoint}?${asked}`);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  const { pathname } = new URL(server.authorization_endpoint);
+  await signIn(page, `${pathname}?${asked}`);
   await expect(page.getByText("You’ll be sent back to localhost:4398")).toBeVisible();
-  await page.getByLabel("Claude can also publish posts").setChecked(canPublish);
+  await page.getByLabel("Publish and unpublish").setChecked(canPublish);
+  await page.getByLabel("Delete guestbook notes").setChecked(canPublish);
   await page.getByRole("button", { name: "Allow" }).click();
   await expect(page.getByText("Back in Claude")).toBeVisible();
 
@@ -87,7 +87,8 @@ test("Claude drafts a post, I see it change as I watch, and only I can publish i
 
   const body = "Agents do the work. People decide.";
   await use("update_draft", { id: draft.id, version: draft.version, body });
-  await expect(page.locator("#toast")).toContainText("Claude updated this draft");
+  // The editor looks for changes every five seconds.
+  await expect(page.locator("#toast")).toContainText("Claude Code updated this draft", SLOW);
   await expect(page.getByRole("textbox", { name: "Post" })).toHaveText(body);
 
   const { tools } = await claude.listTools();
@@ -95,8 +96,8 @@ test("Claude drafts a post, I see it change as I watch, and only I can publish i
 
   // Then I change my mind about the whole thing.
   page.on("dialog", (dialog) => dialog.accept());
-  await page.goto("/studio/");
-  const row = page.getByRole("listitem").filter({ hasText: "Can write drafts" });
+  await page.goto("/studio/account/");
+  const row = page.getByRole("listitem").filter({ hasText: "Can read and write drafts" });
   await row.getByRole("button", { name: "Disconnect" }).first().click();
   await expect(row).toHaveCount(0);
   await expect(claude.listTools()).rejects.toThrow();

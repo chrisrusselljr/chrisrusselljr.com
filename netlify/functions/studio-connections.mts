@@ -1,29 +1,68 @@
 /**
- * The copies of Claude I've connected.
+ * The apps that can act for people here. Everyone sees and disconnects their own, and I can
+ * disconnect anyone's.
  *
  *   GET    /api/studio/connections        list them
- *   POST   /api/studio/connections        allow a new one. Returns where to go next
+ *   GET    /api/studio/connections/app    ?client_id= &redirect_uri=, says which app is asking
+ *   POST   /api/studio/connections        allow an app. Returns where to go next
  *   DELETE /api/studio/connections/:id    disconnect one
  */
 import type { Config, Context } from "@netlify/functions";
+import { type Right, rightsOf } from "../lib/accounts.ts";
+import { record } from "../lib/activity.ts";
+import { findApp } from "../lib/apps.ts";
+import type { Me } from "../lib/auth.ts";
 import { approve, ConnectRequest, openConnections } from "../lib/connections.ts";
 import { fail, reply } from "../lib/reply.ts";
-import { ownerOnly } from "../lib/studio.ts";
+import { mustBeFresh, signedInOnly } from "../lib/studio.ts";
 
 export const config: Config = {
   path: ["/api/studio/connections", "/api/studio/connections/:id"],
 };
 
-export default ownerOnly(async (request: Request, context: Context) => {
-  const connections = openConnections(context);
-  const { id } = context.params;
+/** Reads like "read and draft" or "read, draft, publish and moderate". */
+const list = new Intl.ListFormat("en-GB");
+const power = (can: Right[]) => list.format(["read", ...can]);
 
-  if (request.method === "GET" && !id) return reply({ connections: await connections.list() });
-  if (request.method === "POST" && !id) {
-    return reply({ url: approve(ConnectRequest.parse(await request.json()), context) });
+export default signedInOnly(async (request: Request, context: Context, me: Me) => {
+  const connections = openConnections(context);
+  const { person } = me;
+  const { id } = context.params;
+  const { origin, searchParams } = new URL(request.url);
+
+  switch ([request.method, id].filter(Boolean).join(" ")) {
+    case "GET":
+      return reply({ connections: await connections.list(person.id) });
+
+    case "GET app": {
+      const redirect = searchParams.get("redirect_uri") ?? "";
+      const app = await findApp(searchParams.get("client_id") ?? undefined, redirect);
+      const { host, protocol } = new URL(redirect);
+      return reply({
+        app: app.name,
+        isClaude: app.isClaude,
+        host,
+        isLocal: protocol === "http:",
+        rights: rightsOf(person),
+      });
+    }
+
+    case "POST": {
+      const asked = ConnectRequest.parse(await request.json());
+      mustBeFresh(me);
+      const { url, app, can } = await approve(asked, person, origin, context);
+      await record(context, { who: person.name, did: `let ${app} ${power(can)}` });
+      return reply({ url });
+    }
   }
+
   if (request.method === "DELETE" && id) {
+    const found = await connections.get(id);
+    if (!found || (found.person !== person.id && person.role !== "owner")) {
+      return fail(404, "That's already disconnected.");
+    }
     await connections.remove(id);
+    await record(context, { who: person.name, did: `disconnected ${found.app}` });
     return reply({ ok: true });
   }
   return fail(405, "Not allowed.");

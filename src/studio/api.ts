@@ -1,8 +1,8 @@
 /** How the studio's pages talk to the functions in netlify/functions. */
-import { setOwner } from "../lib/owner";
 import { curlQuotes } from "../lib/text";
+import { signIn } from "./passkeys";
 
-/** Thrown when I need to sign in first, or my password was wrong. */
+/** Thrown when someone needs to sign in first, or their passkey or password was wrong. */
 export class SignedOut extends Error {}
 
 export interface Draft {
@@ -11,9 +11,10 @@ export interface Draft {
   slug: string;
   description: string;
   body: string;
-  /** Claude's private message to me about this draft. */
+  /** An app's private message about this draft. */
   note?: string;
-  editedBy?: "Chris" | "Claude";
+  /** A person's name, or an app's. */
+  editedBy?: string;
   updatedAt: string;
   live: { slug: string; at: string } | null;
 }
@@ -28,8 +29,16 @@ export interface PostState {
   suggestions: string[];
 }
 
-/** Paths are inside /api/studio/, unless they start with a slash. */
-export async function call<T>(method: string, path: string, body?: object | Blob): Promise<T> {
+/**
+ * Paths are inside /api/studio/, unless they start with a slash. If the server wants to be sure who
+ * this is, it asks for a passkey and then tries once more.
+ */
+export async function call<T>(
+  method: string,
+  path: string,
+  body?: object | Blob,
+  isRetry = false,
+): Promise<T> {
   const isFile = body instanceof Blob;
   const res = await fetch(path.startsWith("/") ? path : `/api/studio/${path}`, {
     method,
@@ -39,13 +48,15 @@ export async function call<T>(method: string, path: string, body?: object | Blob
     throw new Error("That didn’t reach the site. Please check your connection and try again.");
   });
   if (res.status === 401 && path !== "session") askToSignIn();
-  // Going stale when a session ends is fine: the marker only decides which links show.
-  if (res.ok && (path !== "session" || method === "POST")) setOwner(true);
   const error =
     res.status === 429
       ? "That was a lot of tries. Please wait a few minutes and try again."
       : "Something went wrong. Please try again.";
   const data = await res.json().catch(() => ({ error }));
+  if (data?.confirm && !isRetry) {
+    await signIn();
+    return call(method, path, body, true);
+  }
   if (!res.ok) throw new (res.status === 401 ? SignedOut : Error)(curlQuotes(data?.error ?? error));
   return data;
 }

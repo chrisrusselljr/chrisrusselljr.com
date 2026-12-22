@@ -1,6 +1,6 @@
 ---
 // Visitors read notes here and leave their own, which show up right away.
-// When I'm signed in, each note also has a Delete button.
+// For me and other admins, each note also has a Delete button.
 import Base from "../../layouts/Base.astro";
 import BotTrap from "../../components/BotTrap.astro";
 import SendButton from "../../components/SendButton.astro";
@@ -42,7 +42,7 @@ import SendButton from "../../components/SendButton.astro";
 </Base>
 
 <script>
-  import { isOwner, setOwner } from "../../lib/owner";
+  import { canModerate, setRole } from "../../lib/owner";
   import { onSubmit, sendForm } from "../../scripts/send";
   import { showToast } from "../../scripts/toast";
 
@@ -62,7 +62,7 @@ import SendButton from "../../components/SendButton.astro";
     const date = new Date(note.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" });
     const agent = note.verifiedAs ? `, AI agent, verified as ${note.verifiedAs}` : "";
     item.append(el("p", note.message), el("small", `${note.name}, ${date}${agent}`));
-    if (isOwner()) item.append(deleteButton(note, item));
+    if (canModerate()) item.append(deleteButton(note, item));
     return item;
   }
 
@@ -80,7 +80,7 @@ import SendButton from "../../components/SendButton.astro";
         empty.hidden = list.childElementCount > 0;
         showToast("Note deleted");
       } else if (res?.status === 401) {
-        setOwner(false); // My sign-in ran out.
+        setRole(null); // The sign-in ran out.
         location.href = "/studio/?next=/guestbook/";
       } else {
         button.textContent = "Didn’t delete. Try again";
@@ -96,7 +96,7 @@ import SendButton from "../../components/SendButton.astro";
       const { notes } = await res.json();
       empty.textContent = "No notes yet. Yours could be the first.";
       empty.hidden = notes.length > 0;
-      owner.hidden = !isOwner();
+      owner.hidden = !canModerate();
       list.replaceChildren(...notes.map(render));
     } catch {
       empty.textContent = "The notes didn’t load. Please refresh the page to try again.";
@@ -114,7 +114,7 @@ import SendButton from "../../components/SendButton.astro";
 
   owner.querySelector("button")!.addEventListener("click", async () => {
     await fetch("/api/studio/session", { method: "DELETE" });
-    setOwner(false);
+    setRole(null);
     await showNotes();
   });
 

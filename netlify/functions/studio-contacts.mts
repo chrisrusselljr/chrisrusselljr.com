@@ -1,21 +1,23 @@
 /**
- * The email addresses people left with a note or a reply. Every route needs me to be signed in.
+ * The email addresses people left with a note or a reply. Only for me.
  *
  *   GET    /api/studio/contacts    everyone who left one, newest first
  *   DELETE /api/studio/contacts    { source, id }    forget the address, and keep what they wrote
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
+import type { Me } from "../lib/auth.ts";
 import { openReplies } from "../lib/replies.ts";
 import { fail, reply } from "../lib/reply.ts";
 import { openStore } from "../lib/store.ts";
-import { ownerOnly } from "../lib/studio.ts";
+import { mustBeOwner, signedInOnly } from "../lib/studio.ts";
 
 export const config: Config = { path: "/api/studio/contacts" };
 
 const Contact = z.object({ source: z.enum(["guestbook", "replies"]), id: z.string().min(1) });
 
-export default ownerOnly(async (request: Request, context: Context) => {
+export default signedInOnly(async (request: Request, context: Context, me: Me) => {
+  mustBeOwner(me); // they were only promised to me
   const stores = { guestbook: openStore(context), replies: openReplies(context) };
 
   if (request.method === "GET") {

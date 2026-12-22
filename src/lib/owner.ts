@@ -1,16 +1,22 @@
 /**
- * Remembers in this browser that it's mine, so the public pages can show me a way back
- * to the studio. It unlocks nothing: the server checks the real sign-in every time.
+ * Remembers in this browser that someone here can sign in, and as what, so the public pages can
+ * show a way back to the studio. It unlocks nothing: the server checks the real sign-in every time.
  */
-export function isOwner() {
+import type { Role } from "../../netlify/lib/accounts";
+
+function read() {
   try {
-    return localStorage.getItem("owner") === "yes";
+    return localStorage.getItem("role") as Role | null;
   } catch {
-    return false; // Some visitors block storage, and they aren't me.
+    return null; // Some visitors block storage, and they don't sign in here.
   }
 }
 
-export function setOwner(yes: boolean) {
-  if (yes) localStorage.setItem("owner", "yes");
-  else localStorage.removeItem("owner");
+export const isOwner = () => read() === "owner";
+export const canSignIn = () => read() !== null;
+export const canModerate = () => isOwner() || read() === "admin";
+
+export function setRole(role: Role | null) {
+  if (role) localStorage.setItem("role", role);
+  else localStorage.removeItem("role");
 }

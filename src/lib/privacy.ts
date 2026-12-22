@@ -1,5 +1,5 @@
 /** Whether this browser should be left out of the count. */
-import { isOwner } from "./owner";
+import { canSignIn } from "./owner";
 
 const KEY = "dont-count-me";
 
@@ -23,4 +23,4 @@ export const browserSaysNo = () =>
   navigator.doNotTrack === "1";
 
 /** My own visits would drown out everyone else's. */
-export const isCountingOff = () => hasOptedOut() || browserSaysNo() || isOwner();
+export const isCountingOff = () => hasOptedOut() || browserSaysNo() || canSignIn();

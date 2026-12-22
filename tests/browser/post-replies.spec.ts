@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { PASSWORD } from "./fixtures.ts";
+import { signIn } from "./fixtures.ts";
 
 const POST = "/blog/five-tips-for-effective-team-members/";
 const slug = POST.split("/")[2];
@@ -53,10 +53,7 @@ test("a visitor and an agent reply, then I answer and delete one", async ({ page
     expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
   }
 
-  await page.goto(`/studio/?next=${POST}`);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(POST);
+  await signIn(page, POST);
   await expect(page.getByLabel("Your name")).toHaveCount(0);
   await page.getByLabel("Your reply").fill(fromMe);
   await page.getByRole("button", { name: "Reply", exact: true }).click();

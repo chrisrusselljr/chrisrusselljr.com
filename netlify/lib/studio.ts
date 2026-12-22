@@ -1,23 +1,67 @@
-/** Shared by the studio's functions: sign-in checks, and turning mistakes into replies. */
+/** Shared by the studio's functions: who may do what, and turning mistakes into replies. */
 import type { Context } from "@netlify/functions";
 import { ZodError } from "zod";
-import { isSameOrigin, isSignedIn } from "./auth.ts";
+import { type Right, rightsOf } from "./accounts.ts";
+import { isSameOrigin, type Me, whoIs } from "./auth.ts";
 import { PostError } from "./posts.ts";
-import { fail } from "./reply.ts";
+import { fail, reply } from "./reply.ts";
 
 type Handler = (request: Request, context: Context) => Promise<Response>;
+type SignedInHandler = (request: Request, context: Context, me: Me) => Promise<Response>;
 
-/** Wraps a function so that it only runs for me, from this site's own pages. */
-export function ownerOnly(handler: Handler): Handler {
+/** Something isn't allowed. The message is shown as it is. */
+export class Refused extends Error {
+  readonly status: number;
+  /** Set when using a passkey again would make it allowed. The studio then asks for it. */
+  readonly confirm: boolean;
+
+  constructor(status: number, message: string, confirm = false) {
+    super(message);
+    this.status = status;
+    this.confirm = confirm;
+  }
+}
+
+/** Turns the mistakes people can fix into replies. */
+export function refusals(handler: Handler): Handler {
   return async (request, context) => {
-    if (!isSignedIn(request, context)) return fail(401, "Please sign in.");
-    if (request.method !== "GET" && !isSameOrigin(request)) return fail(403, "Not allowed.");
     try {
       return await handler(request, context);
     } catch (error) {
+      if (error instanceof Refused) {
+        const { message, status, confirm } = error;
+        return reply(confirm ? { error: message, confirm } : { error: message }, status);
+      }
       if (error instanceof PostError) return fail(409, error.message);
       if (error instanceof ZodError) return fail(400, error.issues[0].message);
       throw error;
     }
   };
+}
+
+/** Wraps a function so that it only runs for someone signed in, from this site's own pages. */
+export function signedInOnly(handler: SignedInHandler): Handler {
+  return refusals(async (request, context) => {
+    const me = await whoIs(request, context);
+    if (!me) return fail(401, "Please sign in.");
+    if (request.method !== "GET" && !isSameOrigin(request)) return fail(403, "Not allowed.");
+    return handler(request, context, me);
+  });
+}
+
+export function mustHave({ person }: Me, right: Right) {
+  if (!rightsOf(person).includes(right))
+    throw new Refused(403, "Ask Chris to do that. You can write drafts.");
+}
+
+/** For deciding who gets in. */
+export function mustBeOwner({ person }: Me) {
+  if (person.role !== "owner") throw new Refused(403, "Only Chris can do that.");
+}
+
+/** For anything that lets someone or something in. A borrowed, unlocked laptop isn't enough. */
+export function mustBeFresh({ isFresh, person }: Me) {
+  if (isFresh) return;
+  if (!person.passkeys.length) throw new Refused(403, "Please sign out, then in again first.");
+  throw new Refused(403, "Please use your passkey to confirm it's you.", true);
 }

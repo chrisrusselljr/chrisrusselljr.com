@@ -98,10 +98,10 @@ const isHome = Astro.url.pathname === "/";
     </footer>
     <Toast />
     <script>
-      import { isOwner } from "../lib/owner";
+      import { canSignIn } from "../lib/owner";
 
-      // Links for me alone. They stay out of the studio's preview, which shows what readers see.
-      if (isOwner() && window === top) {
+      // Links for people who can sign in. They stay out of the studio's preview, which shows what readers see.
+      if (canSignIn() && window === top) {
         for (const link of document.querySelectorAll<HTMLElement>("[data-owner]")) {
           link.hidden = false;
         }

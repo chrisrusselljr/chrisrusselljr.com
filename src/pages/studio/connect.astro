@@ -1,26 +1,27 @@
 ---
-// Claude sends me here to ask for access. netlify/lib/connections.ts explains the steps.
+// An app sends someone here to ask for access. netlify/lib/connections.ts explains the steps.
+import Rights from "../../components/Rights.astro";
 import Studio from "../../layouts/Studio.astro";
 ---
 
-<Studio title="Connect Claude">
-  <h1>Connect Claude</h1>
+<Studio title="Connect an app">
+  <h1>
+    Connect <span id="app">an app</span>
+  </h1>
   <p id="status" class="status" role="status">
     Loading…
   </p>
   <form hidden>
     <p>
-      This lets Claude write and edit your posts, including private drafts, and read the guestbook,
-      replies and visitor numbers. You’ll be sent back to <strong id="host"></strong>.
+      You’ll be sent back to <strong id="host"></strong>.
     </p>
     <p id="local" hidden>
-      That’s a program on this computer. Only continue if you just started this from Claude Code.
+      That’s a program on this computer. Only continue if you just started this from there.
     </p>
-    <label class="choice">
-      <input type="checkbox" id="can-publish" checked />
-      Claude can also publish posts, unpublish them, and delete guestbook notes and replies when I
-      ask
-    </label>
+    <p id="stranger" hidden>
+      This isn’t Claude. Only continue if you know this app and just asked it to connect.
+    </p>
+    <Rights legend="Let it do these for me" />
     <div class="actions">
       <button>Allow</button>
       <a href="/studio/">Cancel</a>
@@ -30,26 +31,45 @@ import Studio from "../../layouts/Studio.astro";
 
 <script>
   import { call, find } from "../../studio/api";
+  import { ticked } from "../../studio/connections";
+
+  type Asking = {
+    app: string;
+    isClaude: boolean;
+    host: string;
+    isLocal: boolean;
+    rights: string[];
+  };
 
   const status = find("#status");
-  const form = find("form");
+  const form = find<HTMLFormElement>("form");
   const asked = Object.fromEntries(new URLSearchParams(location.search));
   const showError = (error: Error) => (status.textContent = error.message);
 
   async function start() {
-    await call("GET", "connections"); // sends me to sign in first if I haven't
-    const to = URL.parse(asked.redirect_uri ?? "");
-    if (!to) throw new Error("Start this from Claude, by adding a connector.");
-    find("#host").textContent = to.host;
-    find("#local").hidden = to.hostname === "claude.ai";
+    await call("GET", "account"); // goes to sign in first if need be
+    if (!asked.redirect_uri) throw new Error("Start this from the app you want to connect.");
+    const query = new URLSearchParams({
+      redirect_uri: asked.redirect_uri,
+      client_id: asked.client_id ?? "",
+    });
+    const asking = await call<Asking>("GET", `connections/app?${query}`);
+    find("#app").textContent = asking.app;
+    find("#host").textContent = asking.host;
+    find("#local").hidden = !asking.isLocal;
+    find("#stranger").hidden = asking.isClaude;
+    for (const box of form.querySelectorAll<HTMLInputElement>("[name=can]")) {
+      const isMine = asking.rights.includes(box.value);
+      box.disabled = !isMine; // nobody can give away what they don't have
+      box.checked = isMine && (asking.isClaude || box.value === "draft");
+    }
     status.textContent = "";
     form.hidden = false;
   }
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const canPublish = find<HTMLInputElement>("#can-publish").checked;
-    call<{ url: string }>("POST", "connections", { ...asked, canPublish })
+    call<{ url: string }>("POST", "connections", { ...asked, can: ticked(form) })
       .then(({ url }) => location.assign(url))
       .catch(showError);
   });
@@ -65,17 +85,6 @@ import Studio from "../../layouts/Studio.astro";
   }
   form[hidden] {
     display: none;
-  }
-  .choice {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    color: var(--text);
-  }
-  .choice input {
-    flex: none;
-    width: 20px;
-    min-height: 20px;
   }
   .actions {
     display: flex;

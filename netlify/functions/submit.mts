@@ -7,7 +7,7 @@
  *   POST /api/agents/message    { name, email, message }    the same, but labeled as an AI agent's
  *   POST /api/agents/token      { name }                    gives an AI agent its own token
  *   POST /api/agents/reply      { post, message }           an agent's reply, sent with its token
- *   POST /api/studio/session    { password }                signs me in, and DELETE signs me out
+ *   POST /api/studio/session    { passkey }                 signs someone in. lib/session.ts has the rest
  *
  * Any of them can also come from an AI agent using the page like a person would. If it signs its
  * requests, lib/signature.ts can tell, and what it sends is labeled.
@@ -16,7 +16,7 @@
  * project, and edge-functions/limit.ts uses the other for the whole site.
  */
 import type { Config, Context } from "@netlify/functions";
-import { bearer, isSameOrigin, isSignedIn } from "../lib/auth.ts";
+import { bearer, isSameOrigin, whoIs } from "../lib/auth.ts";
 import { readJson } from "../lib/body.ts";
 import {
   giveToken,
@@ -78,7 +78,9 @@ async function accept(
     case "/api/message":
       return signer ? sendAgentMessage(body, context, signer) : sendMessage(body, context);
     case "/api/reply": {
-      const isMe = isSignedIn(request, context) && isSameOrigin(request);
+      // An admin who isn't me replies under their own name, like anyone else.
+      const isMe =
+        isSameOrigin(request) && (await whoIs(request, context))?.person.role === "owner";
       if (body.asAuthor && !isMe) throw new Rejected(401, "Please sign in again to reply.");
       if (isMe) return replyAsAuthor(body, context);
       return signer ? replyAsSigner(body, signer, context) : replyAsPerson(body, context);

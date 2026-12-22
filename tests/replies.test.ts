@@ -10,10 +10,10 @@ import type { Context } from "@netlify/functions";
 import repliesApi from "../netlify/functions/replies.mts";
 import studioReplies from "../netlify/functions/studio-replies.mts";
 import submit from "../netlify/functions/submit.mts";
-import { sessionCookie } from "../netlify/lib/auth.ts";
 import { FILE_POSTS } from "../netlify/lib/check.ts";
 import { openReplies, type StoredReply } from "../netlify/lib/replies.ts";
 import { startBlobs } from "./blobs.ts";
+import { signInAs } from "./passkey.ts";
 
 const SITE = "http://localhost";
 const POST = "empowerment";
@@ -37,7 +37,7 @@ beforeEach(async () => {
   stopBlobs = await startBlobs();
   process.env.GUESTBOOK_KEY = "only-ever-used-in-these-tests";
   process.env.RESEND_API_KEY = "test";
-  me = sessionCookie(from("1.1.1.1")).split(";")[0];
+  me = await signInAs("owner", from("1.1.1.1"));
 
   background = [];
   emails = [];

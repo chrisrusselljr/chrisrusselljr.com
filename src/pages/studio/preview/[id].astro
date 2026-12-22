@@ -1,7 +1,8 @@
 ---
-// A draft exactly as it will look on the site. Only I can open it.
+// A draft exactly as it will look on the site. Only people who can sign in, and their
+// apps, can open it.
 import Article from "../../../layouts/Article.astro";
-import { isSignedIn } from "../../../../netlify/lib/auth.ts";
+import { mayRead } from "../../../../netlify/lib/connections.ts";
 import { renderMarkdown } from "../../../../netlify/lib/markdown.ts";
 import { openStudio } from "../../../../netlify/lib/posts.ts";
 
@@ -9,11 +10,11 @@ export const prerender = false;
 
 const { context } = Astro.locals.netlify;
 Astro.response.headers.set("Cache-Control", "no-store");
-if (!isSignedIn(Astro.request, context)) {
+if (!(await mayRead(Astro.request, context))) {
   return Astro.redirect(`/studio/?next=${encodeURIComponent(Astro.url.pathname)}`);
 }
 
-const found = await openStudio(context, "Chris")
+const found = await openStudio(context, "")
   .get(Astro.params.id!)
   .catch(() => null);
 if (!found) return Astro.redirect("/studio/"); // deleted, or a mistyped address
