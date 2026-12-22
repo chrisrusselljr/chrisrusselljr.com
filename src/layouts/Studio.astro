@@ -18,10 +18,11 @@ interface Props {
 }
 
 const { title, fills = false } = Astro.props;
-const links = [
+const links: { href: string; label: string; isMine?: true }[] = [
   { href: "/studio/", label: "Posts" },
   { href: "/studio/replies/", label: "Replies" },
   { href: "/studio/stats/", label: "Readers" },
+  { href: "/studio/people/", label: "People", isMine: true }, // only I can open it
   { href: "/studio/account/", label: "Account" },
 ];
 ---
@@ -39,21 +40,19 @@ const links = [
   <body class:list={["studio", { fills }]}>
     <header class="bar">
       <slot name="bar">
-        <nav class="pages" aria-label="Studio">
-          {links.map(({ href, label }) => (
-            <a href={href} aria-current={Astro.url.pathname === href ? "page" : undefined}>
+        {/* Not a nav element, which global.css styles for the public site. The links show once signed in. */}
+        <div class="pages" role="navigation" aria-label="Studio">
+          {links.map(({ href, label, isMine }) => (
+            <a
+              href={href}
+              aria-current={Astro.url.pathname === href ? "page" : undefined}
+              data-owner-only={isMine}
+              hidden
+            >
               {label}
             </a>
           ))}
-          <a
-            href="/studio/people/"
-            id="people-link"
-            aria-current={Astro.url.pathname === "/studio/people/" ? "page" : undefined}
-            hidden
-          >
-            People
-          </a>
-        </nav>
+        </div>
         <a href="/" aria-label="View site">
           <span class="label">View site</span>
           <ExternalLink size={15} aria-hidden="true" />
@@ -81,7 +80,9 @@ const links = [
   if (button) {
     const showLinks = () => {
       button.hidden = !canSignIn();
-      document.querySelector<HTMLElement>("#people-link")!.hidden = !isOwner();
+      for (const link of document.querySelectorAll<HTMLElement>(".pages a")) {
+        link.hidden = "ownerOnly" in link.dataset ? !isOwner() : !canSignIn();
+      }
     };
     showLinks();
     addEventListener("signed-in", showLinks);

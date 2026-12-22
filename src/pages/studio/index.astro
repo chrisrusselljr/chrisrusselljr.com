@@ -20,7 +20,7 @@ import Studio from "../../layouts/Studio.astro";
     <details>
       <summary>Use a password</summary>
       <form id="with-password">
-        <p class="hint">For Chris, until a passkey is set up.</p>
+        <p class="hint">For Chris, until it’s turned off.</p>
         <input type="text" value="Studio" autocomplete="username" hidden />
         <label>
           Password <input id="password" type="password" autocomplete="current-password" required />
@@ -188,6 +188,7 @@ import Studio from "../../layouts/Studio.astro";
   form {
     display: grid;
     gap: 20px;
+    margin-top: 10px;
   }
   summary {
     color: var(--quiet);
