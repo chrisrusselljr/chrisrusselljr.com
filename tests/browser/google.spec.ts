@@ -125,8 +125,23 @@ test.describe("someone new", () => {
   test("signs in without a tick, and isn't remembered", async ({ page, context }) => {
     await page.goto("/guestbook/");
     await expect(box(page)).not.toBeChecked();
+    await page.waitForTimeout(2000);
+    await expect(page.getByRole("complementary", { name: "Can I remember you?" })).toBeHidden();
     await checkLook(page);
     await signIn(page);
+    const cookies = (await context.cookies()).map(({ name }) => name);
+    expect(cookies).not.toContain("__Host-reader");
+  });
+
+  test("ticks the box and then cancels, and isn't remembered", async ({ page, context }) => {
+    await page.goto("/guestbook/");
+    await box(page).check();
+    await page.getByRole("link", { name: "Continue with Google" }).click();
+    const answer = page.waitForResponse("**/api/reader");
+    await page.getByRole("link", { name: "Cancel" }).click();
+    expect((await answer).status()).toBe(401);
+    await expect(box(page)).not.toBeChecked();
+    await expect(page.getByText("remember you.", { exact: false })).toHaveCount(0);
     const cookies = (await context.cookies()).map(({ name }) => name);
     expect(cookies).not.toContain("__Host-reader");
   });

@@ -21,6 +21,9 @@ export function readAnswer(): Answer | null {
   }
 }
 
+/** Thrown when there's no Google account to link. */
+export class NotSignedIn extends Error {}
+
 /** With `account`, a yes also covers the Google account they're signed in with. */
 export async function sendAnswer(answer: Answer, { account = false } = {}) {
   const earlier = localStorage.getItem(KEY);
@@ -42,6 +45,7 @@ export async function sendAnswer(answer: Answer, { account = false } = {}) {
   }
   if (earlier) localStorage.setItem(KEY, earlier);
   else localStorage.removeItem(KEY);
+  if (account && response?.status === 401) throw new NotSignedIn();
   throw new Error("That didn’t save. Please try again.");
 }
 

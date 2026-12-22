@@ -14,7 +14,7 @@
 </label>
 
 <script>
-  import { mayAskAgain, sendAnswer } from "../lib/remember";
+  import { mayAskAgain, NotSignedIn, sendAnswer } from "../lib/remember";
   import { showToast } from "../scripts/toast";
 
   /** Set while someone who ticked the box is away at Google. It ends with the tab. */
@@ -26,13 +26,11 @@
   /** Finishes what they asked for, now that they're back. */
   async function link() {
     sessionStorage.removeItem(TICKED);
-    const response = await fetch("/api/visitor");
-    // They may have pressed Cancel at Google.
-    if (!response.ok || !(await response.json()).visitor) return;
     try {
       await sendAnswer("yes", { account: true });
       showToast("You’re signed in, and I’ll remember you.");
-    } catch {
+    } catch (error) {
+      if (error instanceof NotSignedIn) return; // they pressed Cancel at Google
       showToast("You’re signed in, but I couldn’t save that you want to be remembered.", {
         isProblem: true,
       });
@@ -40,7 +38,7 @@
   }
 
   if (label && box && mayAskAgain()) {
-    if (sessionStorage.getItem(TICKED)) link().catch(() => {});
+    if (sessionStorage.getItem(TICKED)) link();
     label.hidden = false;
     // The browser can restore a tick when someone comes back to the page.
     box.checked = false;
@@ -68,8 +66,13 @@
   input {
     width: 18px;
     height: 18px;
+    min-height: 0;
     margin: 3px 0 0;
+    align-self: start;
     accent-color: var(--link);
+  }
+  a {
+    text-decoration: underline;
   }
   strong {
     color: var(--bright);

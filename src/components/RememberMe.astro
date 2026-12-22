@@ -29,7 +29,13 @@
 
   // A moment later, so that it doesn't compete with the page itself.
   if (location.pathname !== "/privacy/") {
-    setTimeout(() => (notice.hidden = !shouldAsk()), 1500);
+    setTimeout(() => (notice.hidden = !shouldAsk() || isAskedHere()), 1500);
+  }
+  /** Whether the box beside "Continue with Google" is on the screen. One question at a time. */
+  function isAskedHere() {
+    const box = document.querySelector(".remember-account:not([hidden])");
+    const { top, bottom } = box?.getBoundingClientRect() ?? { top: Infinity, bottom: 0 };
+    return top < innerHeight && bottom > 0;
   }
   // They can also answer beside "Continue with Google".
   addEventListener("remember-answer", () => (notice.hidden = true));
