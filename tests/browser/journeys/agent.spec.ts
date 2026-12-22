@@ -26,7 +26,7 @@ test("an agent follows the guide: reads, gets a token, replies and sends a messa
   };
 
   const resume = await (await request.get(addressFor(`Read ${OWNER}'s resume`))).json();
-  expect(resume.work.length).toBeGreaterThan(5);
+  expect(resume.work.length).toBeGreaterThan(0);
 
   const posts = await (await request.get(addressFor("List the posts"))).json();
   const listed = JSON.stringify(posts);

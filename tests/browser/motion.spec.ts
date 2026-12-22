@@ -1,6 +1,11 @@
 /** The small touches in src/styles/motion.css, and that they stay out of the way. */
 import { expect, type Page, test } from "@playwright/test";
+import { FILE_POSTS } from "../../src/file-posts.ts";
+import { curlQuotes } from "../../src/lib/text.ts";
+import { POST } from "../posts.ts";
 import { forgetLimits } from "./fixtures.ts";
+
+const TITLE = curlQuotes(FILE_POSTS[POST]);
 
 test.beforeEach(forgetLimits);
 
@@ -23,13 +28,12 @@ async function moved(page: Page, follow: () => Promise<unknown>) {
   return root.getAttribute("data-moved");
 }
 
-const openPost = (page: Page) => () =>
-  page.getByRole("link", { name: "Five Tips for Effective Team Members" }).click();
+const openPost = (page: Page) => () => page.getByRole("link", { name: TITLE }).click();
 
 test("the title that's followed travels to its post, and nothing else does", async ({ page }) => {
   const parts = await moved(page, openPost(page));
   expect(parts).toContain("group(title)");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Five Tips/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(TITLE);
 });
 
 test("the menu's dot travels to the next page", async ({ page }) => {
