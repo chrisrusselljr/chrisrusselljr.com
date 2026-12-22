@@ -66,7 +66,8 @@ import Studio from "../../layouts/Studio.astro";
     if (!isOnly) {
       row.append(
         removeButton("Remove", {
-          question: "Remove this passkey? It stops working, and other browsers are signed out.",
+          question:
+            "Remove this passkey? It stops working, and other browsers are signed out. Apps stay connected.",
           path: "account/passkeys",
           body: { id },
           then: load,
@@ -113,7 +114,7 @@ import Studio from "../../layouts/Studio.astro";
   find("#sign-out-others").addEventListener("click", () =>
     attempt(async () => {
       await call("DELETE", "account/sessions");
-      showToast("Signed out everywhere else");
+      showToast("Signed out everywhere else. Apps stay connected.");
     }),
   );
 

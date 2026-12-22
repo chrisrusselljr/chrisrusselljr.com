@@ -99,18 +99,13 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
     }
 
     case "POST":
+      await accounts.removeInvitesFor(id); // so that only the newest link works
       await did(`made a new sign-in link for ${name}`);
       return makeLink({ name, role: person.role, person: id, isReset: true });
 
     case "DELETE": {
       await accounts.remove(id); // first, because everything else stops working without it
-      const [apps, invites] = await Promise.all([connections.list(id), accounts.listInvites()]);
-      await Promise.all([
-        ...apps.map((app) => connections.remove(app.id)),
-        ...invites
-          .filter((invite) => invite.person === id)
-          .map(({ key }) => accounts.removeInvite(key)),
-      ]);
+      await Promise.all([connections.removeAllFor(id), accounts.removeInvitesFor(id)]);
       await did(`removed ${name}`);
       return reply({ ok: true });
     }

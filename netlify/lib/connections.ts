@@ -18,6 +18,7 @@ import { Refused } from "./studio.ts";
 
 const CODE_SECONDS = 60;
 const ACCESS_SECONDS = 60 * 60;
+const REPEAT_SECONDS = 60;
 const REFRESH_SECONDS = 90 * 24 * 60 * 60;
 
 /** What an app can be allowed to do, in OAuth's words. Reading, drafts included, always comes with it. */
@@ -33,7 +34,7 @@ export interface Connection {
   /** The app's own id, if it has one. */
   client?: string | null;
   /** The latest refresh token, and the one before in case the app missed the reply. */
-  refresh: string[];
+  refresh: { now: string; before?: string; at: number };
 }
 
 /** An app that's asking for something, and who it's asking for. */
@@ -70,6 +71,7 @@ interface Code {
   redirectUri: string;
   challenge: string;
   can: Right[];
+  expires: number;
 }
 
 /** A token is only for this site's MCP server, so an app that wants another gets nothing. */
@@ -93,9 +95,10 @@ export async function approve(
     redirectUri: asked.redirect_uri,
     challenge: asked.code_challenge,
     can: within(asked.can, person),
+    expires: Date.now() + CODE_SECONDS * 1000,
   };
   const url = new URL(asked.redirect_uri);
-  url.searchParams.set("code", seal("code", code, CODE_SECONDS, context));
+  url.searchParams.set("code", await seal("code", code, CODE_SECONDS, context));
   if (asked.state) url.searchParams.set("state", asked.state);
   url.searchParams.set("iss", origin); // so an app can tell which site answered
   return { url: url.href, app: app.name, can: code.can };
@@ -106,25 +109,78 @@ export function openConnections(context: Context) {
   const key = (id: string) => `connections/${id}`;
   const read = (id: string): Promise<Connection | null> => blobs.get(key(id), { type: "json" });
 
-  function tokens({ id, can }: Connection, refresh: string) {
+  async function tokens({ id, can }: Connection, refresh: string) {
     return {
       token_type: "Bearer",
-      access_token: seal("access", { id }, ACCESS_SECONDS, context),
+      access_token: await seal("access", { id }, ACCESS_SECONDS, context),
       expires_in: ACCESS_SECONDS,
-      refresh_token: seal("refresh", { id, refresh }, REFRESH_SECONDS, context),
+      refresh_token: await seal("refresh", { id, refresh }, REFRESH_SECONDS, context),
       scope: ["read", ...can].join(" "),
     };
+  }
+
+  /** Everything connected, or one person's. Newest first, and without anything secret. */
+  async function list(person?: string) {
+    const { blobs: entries } = await blobs.list({ prefix: "connections/" });
+    const all = await Promise.all(
+      entries.map(({ key }): Promise<Connection | null> => blobs.get(key, { type: "json" })),
+    );
+    return all
+      .filter((connection) => connection !== null)
+      .filter((connection) => connection.person) // made before people had accounts, so it's over
+      .filter((connection) => !person || connection.person === person)
+      .map(({ id, person, app, can, createdAt }) => {
+        return { id, person, app, can, createdAt };
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  /**
+   * Trades a refresh token for new tokens, or returns null if it's no longer valid. Each works
+   * once, or for a minute more in case the app missed the reply. After that, two copies of it are
+   * in use and one may be stolen, so the app is disconnected.
+   */
+  async function renew(form: URLSearchParams): Promise<Awaited<ReturnType<typeof tokens>> | null> {
+    const given = await unseal<{ id: string; refresh: string }>(
+      "refresh",
+      form.get("refresh_token"),
+      context,
+    );
+    if (!given) return null;
+    const entry = await blobs.getWithMetadata(key(given.id), { type: "json" });
+    const connection: Connection | undefined = entry?.data;
+    if (!connection?.person) return null;
+    if (connection.client && form.get("client_id") !== connection.client) return null;
+    if (!(await openAccounts(context).get(connection.person))) return null;
+
+    const { now, before, at } = connection.refresh;
+    if (given.refresh !== now) {
+      if (given.refresh === before && Date.now() - at < REPEAT_SECONDS * 1000) {
+        return tokens(connection, now);
+      }
+      await blobs.delete(key(given.id));
+      return null;
+    }
+    const refresh = randomUUID();
+    const next = { ...connection, refresh: { now: refresh, before: now, at: Date.now() } };
+    const { modified } = await blobs.setJSON(key(given.id), next, { onlyIfMatch: entry!.etag! });
+    return modified ? tokens(next, refresh) : renew(form); // the app asked twice at once
   }
 
   return {
     /** Trades a code for tokens, or returns null if anything about it is wrong. */
     async start(form: URLSearchParams, origin: string) {
-      const code = unseal<Code>("code", form.get("code"), context);
+      const code = await unseal<Code>("code", form.get("code"), context);
       const proof = createHash("sha256").update(form.get("code_verifier") ?? "");
       if (!code || form.get("redirect_uri") !== code.redirectUri) return null;
       if (code.client && form.get("client_id") !== code.client) return null;
       if (!isForUs(form.get("resource"), origin)) return null;
       if (proof.digest("base64url") !== code.challenge) return null;
+
+      // Using a code twice fails here, even if it's been disconnected in between.
+      const accounts = openAccounts(context);
+      if (!(await accounts.useOnce(code.id, code.expires))) return null;
+      if (!(await accounts.get(code.person))) return null;
 
       const refresh = randomUUID();
       const connection: Connection = {
@@ -134,36 +190,17 @@ export function openConnections(context: Context) {
         client: code.client,
         can: code.can,
         createdAt: new Date().toISOString(),
-        refresh: [refresh],
+        refresh: { now: refresh, at: Date.now() },
       };
-      // The connection takes the code's id, so using a code twice fails here.
-      const { modified } = await blobs.setJSON(key(code.id), connection, { onlyIfNew: true });
-      return modified ? tokens(connection, refresh) : null;
+      await blobs.setJSON(key(code.id), connection);
+      return tokens(connection, refresh);
     },
 
-    /** Trades a refresh token for new tokens, or returns null if it's no longer valid. */
-    async renew(form: URLSearchParams) {
-      const given = unseal<{ id: string; refresh: string }>(
-        "refresh",
-        form.get("refresh_token"),
-        context,
-      );
-      if (!given) return null;
-      const entry = await blobs.getWithMetadata(key(given.id), { type: "json" });
-      const connection: Connection | undefined = entry?.data;
-      if (!connection?.refresh.includes(given.refresh)) return null;
-      if (connection.client && form.get("client_id") !== connection.client) return null;
-      if (!(await openAccounts(context).get(connection.person))) return null;
-
-      const refresh = randomUUID();
-      const next = { ...connection, refresh: [refresh, given.refresh] };
-      const { modified } = await blobs.setJSON(key(given.id), next, { onlyIfMatch: entry!.etag! });
-      return modified ? tokens(next, refresh) : null;
-    },
+    renew,
 
     /** Who a request is acting for, or null if it isn't allowed in. */
     async find(request: Request): Promise<Caller | null> {
-      const access = unseal<{ id: string }>("access", bearer(request), context);
+      const access = await unseal<{ id: string }>("access", bearer(request), context);
       const connection = access && (await read(access.id));
       const person = connection && (await openAccounts(context).get(connection.person));
       if (!person) return null;
@@ -171,26 +208,14 @@ export function openConnections(context: Context) {
       return { person, app, can: within(connection.can, person) };
     },
 
-    /** Everything connected, or one person's. Newest first, and without anything secret. */
-    async list(person?: string) {
-      const { blobs: entries } = await blobs.list({ prefix: "connections/" });
-      const all = await Promise.all(
-        entries.map(({ key }): Promise<Connection | null> => blobs.get(key, { type: "json" })),
-      );
-      return all
-        .filter((connection) => connection !== null)
-        .filter((connection) => connection.person) // made before people had accounts, so it's over
-        .filter((connection) => !person || connection.person === person)
-        .map(({ id, person, app, can, createdAt }) => {
-          return { id, person, app, can, createdAt };
-        })
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    },
-
+    list,
     get: read,
 
     async remove(id: string) {
       await blobs.delete(key(id));
+    },
+    async removeAllFor(person: string) {
+      await Promise.all((await list(person)).map(({ id }) => blobs.delete(key(id))));
     },
   };
 }

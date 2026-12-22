@@ -145,9 +145,12 @@ flowchart LR
 
 - **My password** (`GUESTBOOK_KEY`) signs me in until I've used a passkey. Then I turn it off at
   `/studio/account/`, and there's nothing left to guess.
-- **If I lose every passkey,** I set a new `GUESTBOOK_KEY` in Netlify and deploy. It works as my
-  password again, so I can sign in, add a new passkey and remove the lost one. It also disconnects
-  every app. Two passkeys make this unlikely. For anyone else, I send a new link.
+- **If I lose every passkey,** I set a new `GUESTBOOK_KEY` in Netlify and deploy. It signs
+  everyone out, disconnects every app, and works as my password again, so I can add a new passkey and
+  remove the lost one. Two passkeys make this unlikely. For anyone else, I send a new link,
+  which also disconnects their apps.
+- **Old deploys** keep the code and the key they were built with, at an address of their own. After
+  changing the key because it leaked, I delete the older production deploys in Netlify.
 - **Apps** ask through [OAuth](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
   An app never gets more than the person who allowed it has, even if I change their role later.
 - **Previews** have their own accounts and passkeys, so nobody let in to one is let in to the live site.

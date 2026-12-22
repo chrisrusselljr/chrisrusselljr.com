@@ -6,12 +6,14 @@
  *   sessions/<person>/<expires>_<hash>    one signed-in browser
  *   invites/<hash>                        a link I've sent that hasn't been used
  *   used/<expires>_<id>                   things that only work once, and have been used
- *   password-off/<host>                   which GUESTBOOK_KEY I've turned off, now I have a passkey
+ *   password/<host>                       which GUESTBOOK_KEY I've used, and whether I turned it off
+ *   signing-secret                        half of what signs tokens. lib/auth.ts has the other half
  *   activity/<time>_<id>                  who did what. lib/activity.ts explains it
  *
  * Blobs has no transactions, so every change here is a single entry, written only if nobody else
  * has changed it since it was read.
  */
+import { randomBytes } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 
@@ -161,6 +163,12 @@ export function openAccounts(site: Pick<Context, "deploy">) {
       return invite && invite.expires > Date.now() ? invite : null;
     },
     removeInvite: (hash: string) => blobs.delete(`invites/${hash}`),
+    /** Removes every link for someone, so that an older one can't undo a newer one. */
+    async removeInvitesFor(person: string) {
+      const invites = await readAll<Invite>("invites/");
+      const theirs = invites.filter((invite) => invite.person === person);
+      await removeAll(theirs.map(({ key }) => `invites/${key}`));
+    },
     async listInvites() {
       const invites = await readAll<Invite>("invites/");
       return invites.filter(({ expires }) => expires > Date.now());
@@ -172,12 +180,30 @@ export function openAccounts(site: Pick<Context, "deploy">) {
       return modified;
     },
 
-    /** Whether I've turned this password off here. Setting a new one turns it back on. */
-    async isPasswordOff(host: string, passwordHash: string) {
-      return (await blobs.get(`password-off/${host}`, { type: "text" })) === passwordHash;
+    /** What's known about my password on this host, by its hash. A new password starts afresh. */
+    async findPassword(host: string, hash: string): Promise<{ isOff: boolean } | null> {
+      const found = await blobs.get(`password/${host}`, { type: "json" });
+      return found?.hash === hash ? found : null;
     },
-    turnOffPassword: (host: string, passwordHash: string) =>
-      blobs.set(`password-off/${host}`, passwordHash),
+    /** Notes that a new password has been used. Never turns one that's off back on. */
+    async usedPassword(host: string, hash: string) {
+      const entry = await blobs.getWithMetadata(`password/${host}`, { type: "json" });
+      if (entry?.data.hash === hash) return;
+      const condition = entry?.etag ? { onlyIfMatch: entry.etag } : { onlyIfNew: true as const };
+      await blobs.setJSON(`password/${host}`, { hash, isOff: false }, condition);
+    },
+    turnOffPassword: (host: string, hash: string) =>
+      blobs.setJSON(`password/${host}`, { hash, isOff: true }),
+
+    /** Random, made the first time it's needed, and never shown to anyone. */
+    async signingSecret(): Promise<string> {
+      const read = () => blobs.get("signing-secret", { type: "text" });
+      const found = await read();
+      if (found) return found;
+      const made = randomBytes(32).toString("base64url");
+      await blobs.set("signing-secret", made, { onlyIfNew: true });
+      return (await read())!; // another request may have made it first
+    },
 
     /** Deletes what has expired. Nothing depends on this: old entries are refused anyway. */
     async clearOld() {

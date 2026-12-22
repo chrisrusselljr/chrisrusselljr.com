@@ -3,7 +3,7 @@
  * passkeys are made up, but what checks them is real.
  */
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
@@ -149,17 +149,59 @@ test("my password works until I've signed in with a passkey and turned it off", 
 
 test("if I lose every passkey, a new password in Netlify lets me in to replace them", async () => {
   const { me, key: lost } = await owner();
+  const { token } = await connect(me);
   process.env.GUESTBOOK_KEY = "a-completely-new-password";
+  assert.equal(await isIn(me), false);
+  assert.equal(await tools(token), 401);
+
+  // Whoever has the lost passkey can't shut me out by turning off the new password first.
+  const thief = browser();
+  assert.equal(await signIn(thief, lost), 200);
+  assert.equal(await turnOffPassword(thief), 409);
+
   const again = browser();
   assert.equal(await usePassword(again), 401);
   assert.equal(await usePassword(again, "a-completely-new-password"), 200);
+  assert.match(emails.at(-1)!.text, /remove it/);
   const found = makeKey(ORIGIN);
   assert.equal(await addPasskey(again, found), 200);
   const remove = { part: "passkeys" };
   await again.call(account, "DELETE", `${ACCOUNT}/passkeys`, { id: lost.id }, remove);
-  assert.equal(await isIn(me), false);
+  assert.equal(await isIn(thief), false);
   assert.equal(await signIn(browser(), lost), 401);
   assert.equal(await signIn(browser(), found), 200);
+});
+
+/** What a token of this site's would be signed with, by someone who only knows the password. */
+const forge = (kind: string, body: string) =>
+  createHmac("sha256", PASSWORD).update(`preview:${kind}:${body}`).digest("base64url");
+
+test("knowing the password isn't enough to make a token once it's off", async () => {
+  await owner();
+  const code = {
+    id: "x1",
+    person: "owner",
+    app: "Claude",
+    client: null,
+    redirectUri: CLAUDE,
+    challenge: createHash("sha256").update("v").digest("base64url"),
+    can: ["draft", "publish", "moderate"],
+    expires: Date.now() + 60_000,
+  };
+  const sealed = JSON.stringify({ data: code, expires: code.expires });
+  const body = Buffer.from(sealed).toString("base64url");
+  const answer = await trade({ code: `${body}.${forge("code", body)}`, code_verifier: "v" });
+  assert.equal(answer.status, 400);
+});
+
+test("what a visitor is given can't be used to check a guess at the password", async () => {
+  const visitor = browser();
+  await askForPasskey(visitor);
+  const [body, signature] = visitor.jar.get("__Host-passkey")!.split(".");
+  assert.notEqual(signature, forge("ceremony", body));
+  // The other half of the key is different in each store, and stays there.
+  const store = getStore({ name: "accounts-preview", consistency: "strong" });
+  assert.equal((await store.get("signing-secret", { type: "text" })).length, 43);
 });
 
 test("a stranger can't add a passkey, whatever they ask for", async () => {
@@ -362,6 +404,57 @@ test("someone who lost their passkey gets a link from me, and the old one stops 
   assert.equal(await signIn(browser(), found), 200);
 });
 
+test("a new link for lost passkeys ends the older ones, and disconnects their apps", async () => {
+  const { me } = await owner();
+  const sam = browser();
+  await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "admin"));
+  const { token } = await connect(sam);
+  const { data } = await me.call(people, "GET", "/api/studio/people");
+  const { id } = data.people.find(({ name }: { name: string }) => name === "Sam");
+  const reset = async () => {
+    const { data } = await me.call(people, "POST", `/api/studio/people/${id}`, {}, { id });
+    return new URL(data.url).hash.slice(1);
+  };
+  const [older, newer] = [await reset(), await reset()];
+  assert.equal(await accept(browser(), makeKey(ORIGIN), older), 410);
+  assert.ok((await tools(token)).includes("publish_post"));
+  assert.equal(await accept(browser(), makeKey(ORIGIN), newer), 200);
+  assert.equal(await tools(token), 401);
+  assert.equal(await accept(browser(), makeKey(ORIGIN), older), 410);
+});
+
+test("a stolen refresh token stops working, and takes the app's connection with it", async () => {
+  const { me } = await owner();
+  const { token, refresh: first } = await connect(me);
+  const renew = (refresh_token: string) => trade({ grant_type: "refresh_token", refresh_token });
+  const second = (await renew(first)).data.refresh_token;
+  assert.equal((await renew(first)).status, 200); // the app missed the reply and asked again
+  const third = await renew(second);
+  assert.equal(third.status, 200);
+  mock.timers.enable({ apis: ["Date"], now: Date.now() + 2 * 60_000 });
+  assert.equal(((await tools(token)) as string[]).includes("publish_post"), true);
+  assert.equal((await renew(second)).status, 400);
+  assert.equal((await renew(third.data.refresh_token)).status, 400);
+  assert.equal(await tools(token), 401);
+});
+
+test("a code is spent for good, and useless once its person is gone", async () => {
+  const { me } = await owner();
+  const { trade } = await connect(me);
+  const [{ id }] = (await me.call(connections, "GET", "/")).data.connections;
+  assert.equal((await me.call(connections, "DELETE", "/", undefined, { id })).status, 200);
+  assert.equal((await trade()).status, 400);
+
+  const sam = browser();
+  await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "admin"));
+  const late = await allow(sam);
+  const { people: everyone } = (await me.call(people, "GET", "/api/studio/people")).data;
+  const { id: theirs } = everyone.find(({ name }: { name: string }) => name === "Sam");
+  await me.call(people, "DELETE", `/api/studio/people/${theirs}`, undefined, { id: theirs });
+  assert.equal((await late.trade()).status, 400);
+  assert.deepEqual((await me.call(connections, "GET", "/")).data.connections, []);
+});
+
 test("letting anyone or anything in needs a passkey from the last few minutes", async () => {
   const { me, key } = await owner();
   mock.timers.enable({ apis: ["Date"], now: Date.now() + 11 * 60_000 });
@@ -401,27 +494,37 @@ test("I can add a spare passkey, and remove any but the last", async () => {
   assert.equal(await signIn(browser(), key), 401);
 });
 
-/** Lets Claude act for someone, as the connect page does. Returns its token, or the refusal. */
-async function connect(who: Browser, can = ["draft", "publish", "moderate"]) {
-  const verifier = "v".repeat(43);
+const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
+
+async function trade(fields: Record<string, string>) {
+  const form = { grant_type: "authorization_code", redirect_uri: CLAUDE, ...fields };
+  const body = new URLSearchParams(form);
+  const request = new Request(`${ORIGIN}/oauth/token`, { method: "POST", body });
+  const response = await oauth(request, contextFor());
+  return { status: response.status, data: await response.json() };
+}
+
+const VERIFIER = "v".repeat(43);
+
+/** Lets Claude act for someone, as the connect page does. Returns its code, or the refusal. */
+async function allow(who: Browser, can = ["draft", "publish", "moderate"]) {
   const asked = {
     response_type: "code",
-    redirect_uri: "https://claude.ai/api/mcp/auth_callback",
-    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    redirect_uri: CLAUDE,
+    code_challenge: createHash("sha256").update(VERIFIER).digest("base64url"),
     code_challenge_method: "S256",
     can,
   };
   const { status, data } = await who.call(connections, "POST", "/", asked);
-  if (status !== 200) return { status, data, token: "" };
-  const form = new URLSearchParams({
-    grant_type: "authorization_code",
-    code: new URL(data.url).searchParams.get("code")!,
-    redirect_uri: asked.redirect_uri,
-    code_verifier: verifier,
-  });
-  const request = new Request(`${ORIGIN}/oauth/token`, { method: "POST", body: form });
-  const { access_token } = await (await oauth(request, contextFor())).json();
-  return { status, data, token: access_token as string };
+  const code = status === 200 ? new URL(data.url).searchParams.get("code")! : "";
+  return { status, data, trade: () => trade({ code, code_verifier: VERIFIER }) };
+}
+
+/** The same, and then collects Claude's tokens. */
+async function connect(who: Browser, can?: string[]) {
+  const { status, data, trade } = await allow(who, can);
+  const tokens = (await trade()).data;
+  return { status, data, trade, token: tokens.access_token, refresh: tokens.refresh_token };
 }
 
 /** The names of the tools a token can use, or the status it was refused with. */
@@ -511,10 +614,18 @@ test("what has ended is deleted at night, and nothing else is", async () => {
       .map(({ key }) => key.split("/")[0])
       .sort();
   await closeStats(new Request(ORIGIN), contextFor());
-  const before = ["activity", "invites", "password-off", "people", "sessions", "used"];
+  const before = [
+    "activity",
+    "invites",
+    "password",
+    "people",
+    "sessions",
+    "signing-secret",
+    "used",
+  ];
   assert.deepEqual([...new Set(await keys())], before);
   mock.timers.enable({ apis: ["Date"], now: Date.now() + 200 * 86_400_000 });
   await closeStats(new Request(ORIGIN), contextFor());
-  assert.deepEqual(await keys(), ["password-off", "people"]);
+  assert.deepEqual(await keys(), ["password", "people", "signing-secret"]);
   assert.equal(await signIn(browser(), key), 200);
 });

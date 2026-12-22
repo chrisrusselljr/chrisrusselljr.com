@@ -3,8 +3,10 @@
  * random secret in a cookie. Only its hash is stored, so a copy of the store can't sign anyone in.
  *
  * GUESTBOOK_KEY, named for the guestbook because that came first, does two things. It's my password,
- * until I turn that off, and it signs the short-lived tokens that apps use. Changing it lets me back
- * in if I lose every passkey, and disconnects every app.
+ * until I turn that off, and it's half of what signs tokens. Changing it lets me back in if I lose
+ * every passkey, signs everyone out and disconnects every app. The other half is random and kept in
+ * the store, so knowing my password isn't enough to make a token, and a token can't be used to guess
+ * my password.
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Context } from "@netlify/functions";
@@ -17,7 +19,7 @@ const SESSION_DAYS = 14;
 const FRESH_MINUTES = 10;
 
 /** What a token is for. A token of one kind is never accepted as another. */
-type Kind = "ceremony" | "code" | "access" | "refresh";
+type Kind = "session" | "ceremony" | "code" | "access" | "refresh";
 export type Site = Pick<Context, "deploy">;
 
 /** Someone who's signed in. */
@@ -44,18 +46,18 @@ export function isPassword(given: unknown) {
 }
 
 /** Makes a signed, expiring token that holds some data. */
-export function seal(kind: Kind, data: object, seconds: number, site: Site) {
+export async function seal(kind: Kind, data: object, seconds: number, site: Site) {
   const expires = Date.now() + seconds * 1000;
   const body = Buffer.from(JSON.stringify({ data, expires })).toString("base64url");
-  return `${body}.${sign(kind, body, site)}`;
+  return `${body}.${await sign(kind, body, site)}`;
 }
 
 /** Returns what's in a token, or null unless it's genuine, current and of this kind. */
-export function unseal<T>(kind: Kind, token: unknown, site: Site): T | null {
+export async function unseal<T>(kind: Kind, token: unknown, site: Site): Promise<T | null> {
   if (typeof token !== "string") return null;
   const [body, signature, ...rest] = token.split(".");
   if (!ownerKey() || !body || !signature || rest.length) return null;
-  if (!sameText(sign(kind, body, site), signature)) return null;
+  if (!sameText(await sign(kind, body, site), signature)) return null;
 
   const { data, expires } = JSON.parse(Buffer.from(body, "base64url").toString());
   return expires > Date.now() ? data : null;
@@ -66,26 +68,26 @@ export async function startSession(person: Person, site: Site, by: Way = "passke
   const seconds = SESSION_DAYS * 24 * 60 * 60;
   const expires = Date.now() + seconds * 1000;
   const secret = newSecret();
-  await openAccounts(site).addSession(person.id, expires, hashOf(secret), by);
+  await openAccounts(site).addSession(person.id, expires, await sign("session", secret, site), by);
   return cookie(COOKIE, `${person.id}.${expires}.${secret}`, seconds);
 }
 
 /** Ends the session a request came with, on the server too, and returns a cookie that clears it. */
 export async function endSession(request: Request, site: Site) {
-  const session = readSession(request);
+  const session = await readSession(request, site);
   if (session) await openAccounts(site).endSession(session.id, session.expires, session.hash);
   return cookie(COOKIE, "", 0);
 }
 
 /** Ends all of someone's sessions but the one this request came with. */
 export async function endOtherSessions(request: Request, site: Site) {
-  const session = readSession(request);
+  const session = await readSession(request, site);
   if (session) await openAccounts(site).endSessions(session.id, session.hash);
 }
 
 /** Who sent a request, or null if they aren't signed in. Their role is read fresh each time. */
 export async function whoIs(request: Request, site: Site): Promise<Me | null> {
-  const session = readSession(request);
+  const session = await readSession(request, site);
   if (!session || session.expires < Date.now()) return null;
   const accounts = openAccounts(site);
   const [found, person] = await Promise.all([
@@ -97,9 +99,12 @@ export async function whoIs(request: Request, site: Site): Promise<Me | null> {
   return { person, isFresh, by: found.by };
 }
 
-function readSession(request: Request) {
+/** Its hash is signed too, so that a new GUESTBOOK_KEY ends every session. */
+async function readSession(request: Request, site: Site) {
   const parts = readCookie(request, COOKIE)?.match(/^([\w-]{1,36})\.(\d{13})\.([\w-]{43})$/);
-  return parts ? { id: parts[1], expires: Number(parts[2]), hash: hashOf(parts[3]) } : null;
+  if (!parts || !ownerKey()) return null;
+  const [, id, expires, secret] = parts;
+  return { id, expires: Number(expires), hash: await sign("session", secret, site) };
 }
 
 export function readCookie(request: Request, name: string) {
@@ -125,9 +130,11 @@ export function isSameOrigin(request: Request) {
 }
 
 /** Previews sign differently, so a token from one never works on the live site. */
-function sign(kind: Kind, body: string, site: Site) {
+async function sign(kind: Kind, body: string, site: Site) {
+  const secret = await openAccounts(site).signingSecret();
+  const key = createHmac("sha256", secret).update(ownerKey()!).digest();
   const purpose = `${isLive(site) ? "live" : "preview"}:${kind}`;
-  return createHmac("sha256", ownerKey()!).update(`${purpose}:${body}`).digest("base64url");
+  return createHmac("sha256", key).update(`${purpose}:${body}`).digest("base64url");
 }
 
 /** Hashing first gives timingSafeEqual the equal lengths it needs. */

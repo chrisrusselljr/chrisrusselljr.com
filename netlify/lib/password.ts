@@ -18,7 +18,7 @@ const slowHash = (host: string) => scryptSync(ownerKey()!, `password:${host}`, 3
 /** Whether the password still signs me in here. */
 export async function worksHere(request: Request, context: Context) {
   const host = hostOf(request, context);
-  return !(await openAccounts(context).isPasswordOff(host, slowHash(host)));
+  return !(await openAccounts(context).findPassword(host, slowHash(host)))?.isOff;
 }
 
 /** Checks the password, and returns my account, which starts here if it's new. */
@@ -37,10 +37,15 @@ export async function usePassword(request: Request, given: unknown, context: Con
   const createdAt = new Date().toISOString();
   const blank: Person = { id: OWNER_ID, name: OWNER, role: "owner", createdAt, passkeys: [] };
   await accounts.add(blank); // does nothing when I'm already there
+  await accounts.usedPassword(host, slowHash(host));
   const me = (await accounts.get(OWNER_ID)) ?? blank;
   await record(context, { who: OWNER, did: "signed in with the password" });
   if (me.passkeys.some((passkey) => passkey.host === host)) {
-    await warnMe("Someone signed in with your password, though you have a passkey.", context);
+    await warnMe(
+      "Someone signed in with your password, though you have a passkey. If that was you because " +
+        "you lost one, remove it at /studio/account/ right away.",
+      context,
+    );
   }
   return me;
 }
@@ -53,6 +58,11 @@ export async function turnOff(request: Request, me: Me, context: Context) {
     throw new Refused(403, "Please sign in with a passkey first, to be sure that it works.", true);
   }
   const host = hostOf(request, context);
-  await openAccounts(context).turnOffPassword(host, slowHash(host));
+  const accounts = openAccounts(context);
+  // Otherwise whoever has a passkey I lost could turn off the new password before I've used it.
+  if (!(await accounts.findPassword(host, slowHash(host)))) {
+    throw new Refused(409, "Please sign in with the new password once before turning it off.");
+  }
+  await accounts.turnOffPassword(host, slowHash(host));
   await record(context, { who: OWNER, did: "turned off the password" });
 }

@@ -18,6 +18,7 @@ import type { Context } from "@netlify/functions";
 import { type Invite, openAccounts, OWNER_ID, type Passkey, type Person } from "./accounts.ts";
 import { record } from "./activity.ts";
 import { cookie, hashOf, isLive, readCookie, seal, unseal } from "./auth.ts";
+import { openConnections } from "./connections.ts";
 import { emailMe } from "./email.ts";
 import { Refused } from "./studio.ts";
 
@@ -47,14 +48,22 @@ export function hostOf(request: Request, context: Context) {
   throw new Refused(403, `Please sign in at www.${DOMAIN}.`);
 }
 
-function remember(purpose: Purpose, challenge: string, context: Context) {
+async function remember(purpose: Purpose, challenge: string, context: Context) {
   const expires = Date.now() + CHALLENGE_SECONDS * 1000;
   const ceremony = { ...purpose, challenge, expires };
-  return cookie(COOKIE, seal("ceremony", ceremony, CHALLENGE_SECONDS, context), CHALLENGE_SECONDS);
+  return cookie(
+    COOKIE,
+    await seal("ceremony", ceremony, CHALLENGE_SECONDS, context),
+    CHALLENGE_SECONDS,
+  );
 }
 
-function recall<T extends Purpose["for"]>(request: Request, context: Context, ...allowed: T[]) {
-  const found = unseal<Ceremony>("ceremony", readCookie(request, COOKIE), context);
+async function recall<T extends Purpose["for"]>(
+  request: Request,
+  context: Context,
+  ...allowed: T[]
+) {
+  const found = await unseal<Ceremony>("ceremony", readCookie(request, COOKIE), context);
   if (!found || !allowed.includes(found.for as T)) {
     throw new Refused(400, "That took too long. Please try again.");
   }
@@ -67,12 +76,12 @@ export async function askForPasskey(request: Request, context: Context) {
     rpID: hostOf(request, context),
     userVerification: "required",
   });
-  return { options, cookie: remember({ for: "sign-in" }, options.challenge, context) };
+  return { options, cookie: await remember({ for: "sign-in" }, options.challenge, context) };
 }
 
 /** The second step. Every mistake gets the same answer, so it can't be used to look for accounts. */
 export async function usePasskey(request: Request, response: UsedPasskey, context: Context) {
-  const { challenge, expires } = recall(request, context, "sign-in");
+  const { challenge, expires } = await recall(request, context, "sign-in");
   const host = hostOf(request, context);
   const accounts = openAccounts(context);
   const wrong = new Refused(401, "That passkey doesn't work here. It may have been removed.");
@@ -128,7 +137,7 @@ async function askForNew(
       .filter((key) => key.host === host)
       .map(({ id, transports }) => ({ id, transports })),
   });
-  return { options, cookie: remember(purpose, options.challenge, context) };
+  return { options, cookie: await remember(purpose, options.challenge, context) };
 }
 
 /** For someone with an invite link. */
@@ -156,7 +165,9 @@ export async function savePasskey(
   context: Context,
   signedIn?: Person,
 ) {
-  const ceremony = signedIn ? recall(request, context, "add") : recall(request, context, "join");
+  const ceremony = signedIn
+    ? await recall(request, context, "add")
+    : await recall(request, context, "join");
   const host = hostOf(request, context);
   const accounts = openAccounts(context);
 
@@ -210,6 +221,8 @@ async function join(passkey: Passkey, hash: string, context: Context) {
   if (isReset) {
     const person = await replacePasskeys(id, passkey, context);
     if (!person) throw noInvite(); // I removed them after sending it.
+    // Whoever has the lost passkey may have connected something, or have an older link.
+    await Promise.all([accounts.removeInvitesFor(id), openConnections(context).removeAllFor(id)]);
     await record(context, { who: name, did: "replaced their passkeys with a link" });
     await warnMe(`${name} used your link to replace their passkeys.`, context);
     return person;
@@ -243,7 +256,8 @@ async function add(passkey: Passkey, { id }: Person, context: Context) {
   });
   if (!person) throw new Refused(401, "Please sign in.");
   await record(context, { who: person.name, did: "added a passkey" });
-  if (id === OWNER_ID) await warnMe("A passkey was added to your account.", context);
+  const whose = id === OWNER_ID ? "your" : `${person.name}'s`;
+  await warnMe(`A passkey was added to ${whose} account.`, context);
   return person;
 }
 

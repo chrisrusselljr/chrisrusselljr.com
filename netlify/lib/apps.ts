@@ -22,7 +22,13 @@ export interface App {
 
 const Metadata = z.object({
   client_id: z.string(),
-  client_name: z.string().trim().min(1).max(60),
+  // Nothing invisible, which could scramble the site's name that's shown after it.
+  client_name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .regex(/^\P{C}+$/u),
   redirect_uris: z.array(z.string()).min(1).max(20),
 });
 
