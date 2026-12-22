@@ -1,0 +1,37 @@
+---
+// Five things that fly, each a step up from the last. I had them designed for my first site, and the
+// drawings in src/craft are the originals. They're decoration, so screen readers skip them.
+import Airliner from "../craft/airliner.svg";
+import Balloon from "../craft/balloon.svg";
+import PaperPlane from "../craft/paper-plane.svg";
+import Rocket from "../craft/rocket.svg";
+import Saucer from "../craft/saucer.svg";
+
+const drawings = { Airliner, Balloon, PaperPlane, Rocket, Saucer };
+export type Name = "Airliner" | "Balloon" | "PaperPlane" | "Rocket" | "Saucer";
+
+interface Props {
+  name: Name;
+  size?: number;
+}
+
+const { name, size = 36 } = Astro.props;
+const Drawing = drawings[name];
+---
+
+<span class="craft" aria-hidden="true">
+  <Drawing width={size} height={size} />
+</span>
+
+<style>
+  /* Two of them are white, so a thin line of the old site's slate keeps them visible on a light page. */
+  .craft {
+    display: block;
+    filter: drop-shadow(0 0 0.8px light-dark(rgb(58 67 82), transparent))
+      drop-shadow(0 1px 1px light-dark(rgb(58 67 82 / 0.3), transparent));
+  }
+  .craft :global(svg) {
+    display: block;
+    overflow: visible;
+  }
+</style>
