@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect, type Page, test } from "@playwright/test";
-import { forgetLimits, signIn } from "../fixtures.ts";
+import { forgetLimits, signIn, SLOW } from "../fixtures.ts";
 
 test.skip(({ browserName }) => browserName === "webkit", "Safari can't sign in to a local copy");
 
@@ -87,7 +87,8 @@ test("Claude drafts a post, I see it change as I watch, and only I can publish i
 
   const body = "Agents do the work. People decide.";
   await use("update_draft", { id: draft.id, version: draft.version, body });
-  await expect(page.locator("#toast")).toContainText("Claude Code updated this draft");
+  // The editor looks for changes every five seconds.
+  await expect(page.locator("#toast")).toContainText("Claude Code updated this draft", SLOW);
   await expect(page.getByRole("textbox", { name: "Post" })).toHaveText(body);
 
   const { tools } = await claude.listTools();
