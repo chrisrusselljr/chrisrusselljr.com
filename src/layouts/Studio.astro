@@ -9,6 +9,7 @@ import ThemeSwitch from "../components/ThemeSwitch.astro";
 import Toast from "../components/Toast.astro";
 import "../styles/global.css";
 import "../styles/prose.css";
+import "../styles/motion.css";
 import "../styles/studio.css";
 
 interface Props {
@@ -93,7 +94,7 @@ const links: { href: string; label: string; isMine?: true }[] = [
         setRole(null);
         location.assign("/studio/");
       } catch (error) {
-        showToast((error as Error).message); // so I don't walk away still signed in
+        showToast((error as Error).message, { isProblem: true }); // so I don't walk away still signed in
       }
     });
   }

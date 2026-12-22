@@ -11,7 +11,10 @@ import Sun from "@lucide/astro/icons/sun";
 </button>
 
 <script>
-  document.querySelector("#theme")!.addEventListener("click", () => {
+  const button = document.querySelector("#theme")!;
+  const wantsLessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  button.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     const device = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     try {
@@ -20,7 +23,15 @@ import Sun from "@lucide/astro/icons/sun";
     } catch {
       return; // Without storage, the page keeps following the device.
     }
-    dispatchEvent(new Event("themechange"));
+    const change = () => dispatchEvent(new Event("themechange"));
+    if (wantsLessMotion.matches || !document.startViewTransition) return change();
+    button.classList.add("turned"); // from now on, a new icon turns as it appears
+    // The old colors fade into the new ones. A second click cuts the first fade short, which is fine.
+    const page = document.documentElement;
+    page.classList.add("recoloring");
+    const fade = document.startViewTransition(change);
+    fade.ready.catch(() => {});
+    fade.finished.then(() => page.classList.remove("recoloring"));
   });
 </script>
 
@@ -44,6 +55,15 @@ import Sun from "@lucide/astro/icons/sun";
   :global([data-theme="dark"]) #theme :global(.lucide-moon),
   :global(:root:not([data-theme="dark"])) #theme :global(.lucide-sun) {
     display: none;
+  }
+  .turned :global(svg) {
+    animation: turn 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  @keyframes turn {
+    from {
+      rotate: -90deg;
+      scale: 0.6;
+    }
   }
   @media (scripting: none) {
     #theme {
