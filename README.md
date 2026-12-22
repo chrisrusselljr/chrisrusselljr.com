@@ -182,9 +182,14 @@ npm run check          # formatting and types
 npm test               # the API, against a local copy of Netlify Blobs
 npm run test:browser   # the main flows in headless Chrome, on desktop and phone
 npm run build          # output in dist/
+npm run test:speed     # that output on a slow phone
 ```
 
-The browser tests need a one-time `npx playwright install chromium`. No test touches the live site or
+[Every journey through the site](tests/browser/journeys/README.md), for people and for AI agents, is
+listed with the test that takes it. Those run in the Chrome, Firefox and Safari engines, at desktop
+and phone sizes.
+
+The browser tests need a one-time `npx playwright install`. No test touches the live site or
 sends a real email. GitHub runs all of these on every pull request.
 
 ## Settings

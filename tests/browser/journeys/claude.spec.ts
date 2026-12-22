@@ -1,0 +1,103 @@
+/** My own Claude: I connect it once, it drafts a post, and I finish it. */
+import { createHash, randomBytes } from "node:crypto";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { expect, type Page, test } from "@playwright/test";
+import { forgetLimits, PASSWORD } from "../fixtures.ts";
+
+test.skip(({ browserName }) => browserName === "webkit", "Safari can't sign in to a local copy");
+
+test.beforeEach(forgetLimits);
+
+const CALLBACK = "http://localhost:4398/callback"; // nothing listens here, so the page is made up
+
+/** Does what Claude does when I add the site to it, using only what the site says about itself. */
+async function connect(page: Page, canPublish: boolean) {
+  const { request } = page;
+  const refused = await request.post("/mcp");
+  expect(refused.status()).toBe(401);
+  const metadata = refused.headers()["www-authenticate"].match(/resource_metadata="(.+)"/)![1];
+  const { resource, authorization_servers } = await (await request.get(metadata)).json();
+  const server = await (
+    await request.get(`${authorization_servers[0]}/.well-known/oauth-authorization-server`)
+  ).json();
+  const app = await (
+    await request.post(server.registration_endpoint, { data: { redirect_uris: [CALLBACK] } })
+  ).json();
+
+  const secret = randomBytes(32).toString("base64url");
+  await page.route(`${CALLBACK}*`, (route) => route.fulfill({ body: "Back in Claude" }));
+  const asked = new URLSearchParams({
+    response_type: "code",
+    client_id: app.client_id,
+    redirect_uri: CALLBACK,
+    code_challenge: createHash("sha256").update(secret).digest("base64url"),
+    code_challenge_method: "S256",
+    state: "abc",
+  });
+  await page.goto(`${server.authorization_endpoint}?${asked}`);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("You’ll be sent back to localhost:4398")).toBeVisible();
+  await page.getByLabel("Claude can also publish posts").setChecked(canPublish);
+  await page.getByRole("button", { name: "Allow" }).click();
+  await expect(page.getByText("Back in Claude")).toBeVisible();
+
+  const back = new URL(page.url()).searchParams;
+  expect(back.get("state")).toBe("abc");
+  const tokens = await request.post(server.token_endpoint, {
+    form: {
+      grant_type: "authorization_code",
+      code: back.get("code")!,
+      redirect_uri: CALLBACK,
+      code_verifier: secret,
+    },
+  });
+  const { access_token } = await tokens.json();
+  const headers = { Authorization: `Bearer ${access_token}` };
+  const claude = new Client({ name: "Claude", version: "1.0.0" });
+  await claude.connect(
+    new StreamableHTTPClientTransport(new URL(resource), { requestInit: { headers } }),
+  );
+  return claude;
+}
+
+test("Claude drafts a post, I see it change as I watch, and only I can publish it", async ({
+  page,
+}, { project }) => {
+  test.slow(); // the local server prepares the editor the first time it's opened
+  const claude = await connect(page, false);
+  const use = async (name: string, input: object) => {
+    const { content, isError } = await claude.callTool({ name, arguments: { ...input } });
+    const [first] = content as { text: string }[];
+    expect(isError, first.text).toBeFalsy();
+    return JSON.parse(first.text);
+  };
+
+  const title = `Drafted by Claude on ${project.name}`;
+  const draft = await use("create_draft", {
+    title,
+    body: "Agents do the work.",
+    note: "Check the second line.",
+  });
+  const preview = await page.request.get(draft.previewUrl);
+  expect(preview.headers()["content-security-policy"]).toBe("frame-ancestors 'self'");
+  await page.goto(draft.editUrl); // the link Claude gives me
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(title);
+  await expect(page.getByText("Check the second line.")).toBeVisible();
+
+  const body = "Agents do the work. People decide.";
+  await use("update_draft", { id: draft.id, version: draft.version, body });
+  await expect(page.locator("#toast")).toContainText("Claude updated this draft");
+  await expect(page.getByRole("textbox", { name: "Post" })).toHaveText(body);
+
+  const { tools } = await claude.listTools();
+  expect(tools.map(({ name }) => name)).not.toContain("publish_post");
+
+  // Then I change my mind about the whole thing.
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto("/studio/");
+  const row = page.getByRole("listitem").filter({ hasText: "Can write drafts" });
+  await row.getByRole("button", { name: "Disconnect" }).first().click();
+  await expect(row).toHaveCount(0);
+  await expect(claude.listTools()).rejects.toThrow();
+});

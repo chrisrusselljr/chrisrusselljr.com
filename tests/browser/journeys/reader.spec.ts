@@ -1,0 +1,70 @@
+/** Someone who came to read: from a shared link, from the home page, or by following along. */
+import { expect, test } from "@playwright/test";
+
+const POST = "/blog/five-tips-for-effective-team-members/";
+
+test("a shared link opens on the post, and leads on to the rest of the site", async ({ page }) => {
+  await page.goto(`${POST}?utm_source=linkedin`, { referer: "https://www.linkedin.com/" });
+
+  // Before scrolling: what this is, who wrote it, how long it takes, and the first words.
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+  const article = page.getByRole("article");
+  await expect(article.getByRole("link", { name: "Chris Russell Jr." })).toBeInViewport();
+  await expect(article.getByText(/^\d+ min read$/)).toBeInViewport();
+  await expect(article.locator(".prose > :first-child")).toBeInViewport();
+
+  // Curious about the author, then back to where they were.
+  await article.getByRole("link", { name: "Chris Russell Jr." }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Chris Russell Jr.");
+  await page.goBack();
+  await expect(page).toHaveURL(`${POST}?utm_source=linkedin`);
+
+  await page.getByRole("navigation").getByRole("link", { name: "Writing" }).click();
+  await page.getByRole("link", { name: "Empowerment" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Empowerment");
+});
+
+test("the home page leads to a post in one step", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("main").getByRole("link", { name: "Don’t Ask for Feedback" }).click();
+  await expect(page).toHaveURL("/blog/dont-ask-for-feedback/");
+  await expect(page.getByRole("article")).toBeVisible();
+});
+
+test("the feed has every post, and its links work", async ({ page, baseURL }) => {
+  await page.goto("/blog/");
+  const listed = await page.getByRole("main").getByRole("heading", { level: 2 }).count();
+  const feed = await page.getByRole("link", { name: "RSS" }).getAttribute("href");
+  const xml = await (await page.request.get(feed!)).text();
+  const links = [...xml.matchAll(/<item>.*?<link>(.*?)<\/link>/gs)].map(([, link]) => link);
+  expect(links).toHaveLength(listed);
+  for (const link of links) {
+    // The feed names the live site, so ask this copy for the same page instead.
+    const { pathname } = new URL(link);
+    expect((await page.request.get(new URL(pathname, baseURL).href)).ok(), link).toBe(true);
+  }
+});
+
+test("a broken link says so, and offers a way out", async ({ page }) => {
+  expect((await page.goto("/blog/a-post-that-moved/"))?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("That page isn’t here");
+  await page.getByRole("link", { name: "Go to the home page" }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("everything still works for someone who blocks storage", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", ({ message }) => errors.push(message));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Blocked", "SecurityError");
+      },
+    });
+  });
+  await page.goto(POST);
+  await expect(page.getByLabel("Your reply")).toBeVisible();
+  await page.goto("/guestbook/");
+  await expect(page.getByText("Loading notes…")).toBeHidden();
+  expect(errors).toEqual([]);
+});

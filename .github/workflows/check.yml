@@ -32,13 +32,50 @@ jobs:
         run: npm run build
       - name: Install a browser
         run: npx playwright install --with-deps --only-shell chromium
+      - name: Speed on a slow phone
+        run: npm run test:speed
       - name: Browser tests
-        run: npm run test:browser
+        run: npm run test:browser -- "browser/[a-z-]+\.spec"
       - name: Keep screenshots of failures
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: browser-test-results
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  journeys:
+    name: Journeys in ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: Chrome, engine: chromium, projects: --project=desktop --project=phone }
+          - {
+              browser: Firefox,
+              engine: firefox,
+              projects: --project=firefox --project=small-firefox,
+            }
+          - { browser: Safari, engine: webkit, projects: --project=safari --project=iphone }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install the browser
+        run: npx playwright install --with-deps --only-shell ${{ matrix.engine }}
+      - name: Journeys
+        run: npm run test:browser -- journeys/ ${{ matrix.projects }}
+      - name: Keep screenshots of failures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: journey-results-${{ matrix.engine }}
           path: test-results
           if-no-files-found: ignore
           retention-days: 7

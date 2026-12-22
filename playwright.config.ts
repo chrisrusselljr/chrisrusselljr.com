@@ -6,6 +6,9 @@ import { defineConfig, devices } from "@playwright/test";
 import { CAUGHT_EMAILS, PASSWORD } from "./tests/browser/fixtures.ts";
 
 const PORT = 4399;
+const JOURNEYS = "journeys/*.spec.ts";
+// Firefox can't pretend to be a phone here, but it can be the size of one.
+const SMALL_FIREFOX = { ...devices["Desktop Firefox"], viewport: { width: 412, height: 839 } };
 
 export default defineConfig({
   testDir: "tests/browser",
@@ -17,6 +20,11 @@ export default defineConfig({
   projects: [
     { name: "desktop", use: devices["Desktop Chrome"] },
     { name: "phone", use: devices["Pixel 7"] },
+    // The other browsers only take the journeys, which are what a visitor would notice.
+    { name: "firefox", testMatch: JOURNEYS, use: devices["Desktop Firefox"] },
+    { name: "small-firefox", testMatch: JOURNEYS, use: SMALL_FIREFOX },
+    { name: "safari", testMatch: JOURNEYS, use: devices["Desktop Safari"] },
+    { name: "iphone", testMatch: JOURNEYS, use: devices["iPhone 15"] },
   ],
   webServer: {
     // Starts from an empty guestbook. --ignore-lock lets it run beside `npm run dev`.
