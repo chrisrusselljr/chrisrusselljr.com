@@ -30,9 +30,9 @@ import Base from "../layouts/Base.astro";
     <h2>If you say I can remember you</h2>
     <p>
       <strong>What’s kept:</strong> a cookie with a random number, so I can tell it’s you when you
-      come back. Under that number I keep each page you open, when, everything counted above, and
-      your city. If you give me your email here, in a note, a reply, a message or the signup for new
-      posts, I link it to your history.
+      come back. Under that number, from the page where you say yes, I keep each page you open,
+      when, everything counted above, and your city. If you give me your email here, in a note, a
+      reply, a message or the signup for new posts, I link it to your history.
     </p>
     <p>
       <strong>Why, and for how long:</strong> to see what brings people back, and to know who I’m
@@ -77,8 +77,8 @@ import Base from "../layouts/Base.astro";
     <h2>AI agents</h2>
     <p>
       I keep a history of what each AI agent does here, for a year: the page or tool it used and
-      when, the name and software it says it is, the page that sent it, its rough location, and
-      whether its company proved it was theirs. It never includes what an agent was asked.
+      when, the name and software it says it is, the page that sent it, the country it came from,
+      and whether its company proved it was theirs. It never includes what an agent was asked.
     </p>
     <h2>Your choices here</h2>
   </div>
@@ -96,50 +96,60 @@ import Base from "../layouts/Base.astro";
 
 <script>
   import { browserSaysNo, hasOptedOut, setOptedOut } from "../lib/privacy";
-  import { readAnswer, sendAnswer } from "../lib/remember";
+  import { isRemembered, sendAnswer } from "../lib/remember";
 
   const find = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
   const count = find<HTMLButtonElement>("choice");
   const remember = find<HTMLButtonElement>("remember");
   const status = find("status");
+  let remembered = false;
 
-  function show() {
-    const isRemembered = readAnswer() === "yes";
-    find("copy").hidden = !isRemembered;
-    remember.textContent = isRemembered ? "Forget me" : "Remember me";
-    remember.hidden = !isRemembered && (browserSaysNo() || hasOptedOut());
+  function describe() {
     if (browserSaysNo()) {
-      status.textContent =
-        "Your browser asks sites not to track you, so you aren’t counted or remembered.";
-      return;
+      return remembered
+        ? "Your browser asks sites not to track you, so I keep nothing new. What I kept before is still here."
+        : "Your browser asks sites not to track you, so you aren’t counted or remembered.";
     }
-    count.hidden = false;
+    if (hasOptedOut()) {
+      return "You aren’t counted or remembered in this browser. The choice is saved only here.";
+    }
+    return remembered ? "I remember you in this browser." : "You’re counted, but not remembered.";
+  }
+
+  /** Goes by what's really kept. A browser can lose someone's answer and still have their cookie. */
+  async function show() {
+    remembered = await isRemembered();
+    find("copy").hidden = !remembered;
+    remember.textContent = remembered ? "Forget me" : "Remember me";
+    remember.hidden = !remembered && (browserSaysNo() || hasOptedOut());
+    count.hidden = browserSaysNo();
     count.textContent = hasOptedOut() ? "Count me again" : "Don’t count me";
-    status.textContent = hasOptedOut()
-      ? "You aren’t counted or remembered in this browser. The choice is saved only here."
-      : isRemembered
-        ? "I remember you in this browser."
-        : "You’re counted, but not remembered.";
+    status.textContent = describe();
   }
 
-  function onClick(button: HTMLButtonElement, choose: () => Promise<void>) {
-    button.addEventListener("click", async () => {
-      try {
-        await choose();
-        show();
-      } catch {
-        status.textContent = "That didn’t save. Please try again.";
-      }
-    });
+  async function attempt(action: () => Promise<void>) {
+    try {
+      await action();
+    } catch {
+      status.textContent = "That didn’t work. Please try again.";
+    }
   }
 
-  onClick(remember, () => sendAnswer(readAnswer() === "yes" ? "no" : "yes"));
-  onClick(count, async () => {
-    // Someone who doesn't want to be counted doesn't want to be remembered either.
-    if (!hasOptedOut() && readAnswer() === "yes") await sendAnswer("no");
-    setOptedOut(!hasOptedOut());
-  });
-  show();
+  remember.addEventListener("click", () =>
+    attempt(async () => {
+      await sendAnswer(remembered ? "no" : "yes");
+      await show();
+    }),
+  );
+  count.addEventListener("click", () =>
+    attempt(async () => {
+      // Someone who doesn't want to be counted doesn't want to be remembered either.
+      if (!hasOptedOut() && remembered) await sendAnswer("no");
+      setOptedOut(!hasOptedOut());
+      await show();
+    }),
+  );
+  attempt(show);
 </script>
 
 <style>

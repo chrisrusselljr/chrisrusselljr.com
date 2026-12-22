@@ -16,14 +16,13 @@ import Studio from "../../layouts/Studio.astro";
     <dl></dl>
     <ol class="rows"></ol>
   </div>
-  <button type="button" class="plain" id="forget" hidden>
-    Delete everything about them
-  </button>
+  <button type="button" class="plain" id="forget" hidden></button>
 </Studio>
 
 <script>
   import type { AgentHistory } from "../../../netlify/lib/agent-history";
   import type { openRemembered } from "../../../netlify/lib/remembered";
+  import { isOwner } from "../../lib/owner";
   import { call, find, make, timeAgo } from "../../studio/api";
   import { attempt } from "../../studio/rows";
 
@@ -76,6 +75,19 @@ import Studio from "../../layouts/Studio.astro";
     );
   }
 
+  function offerToDelete(label: string, question: string, path: string, body: object) {
+    const button = find("#forget");
+    button.textContent = label;
+    button.hidden = false;
+    button.addEventListener("click", () =>
+      attempt(async () => {
+        if (!confirm(question)) return;
+        await call("DELETE", path, body);
+        location.assign("/studio/stats/");
+      }),
+    );
+  }
+
   async function showReader(id: string) {
     const person = await call<Reader>("GET", `readers?${new URLSearchParams({ id })}`);
     const { emails, visits, city, place, device, browser, system, agreedAt } = person;
@@ -95,18 +107,10 @@ import Studio from "../../layouts/Studio.astro";
       ],
       visits.map(visitRow),
     );
-    const button = find("#forget");
-    button.hidden = false;
-    button.addEventListener("click", () =>
-      attempt(async () => {
-        const question =
-          "Delete this reader’s history and every address they gave you, for good? " +
-          "What they wrote in public stays up.";
-        if (!confirm(question)) return;
-        await call("DELETE", "readers", { id });
-        location.assign("/studio/stats/");
-      }),
-    );
+    const question =
+      "Delete this reader’s history and every address they gave you, for good? " +
+      "What they wrote in public stays up.";
+    offerToDelete("Delete everything about them", question, "readers", { id });
   }
 
   async function showAgent() {
@@ -127,14 +131,17 @@ import Studio from "../../layouts/Studio.astro";
         ["Last here", lastAt && timeAgo(lastAt)],
         ["Describes itself as", actions[0].userAgent],
       ],
-      actions.map(({ used, post, at, place, client, from }) =>
+      actions.map(({ used, post, at, country, client, from }) =>
         row(
           post ? `${used}: ${post}` : used,
-          list(moment(at), place, client),
+          list(moment(at), country, client),
           from && `Came from ${from}`,
         ),
       ),
     );
+    if (!isOwner()) return;
+    const question = `Delete ${agent}’s history for good? What it wrote in public stays up.`;
+    offerToDelete("Delete its history", question, "agents", { agent: query.get("agent")! });
   }
 
   attempt(() => (reader ? showReader(reader) : showAgent()));

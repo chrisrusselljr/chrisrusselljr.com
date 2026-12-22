@@ -77,6 +77,12 @@ export function openRemembered(site: Site) {
     return entries.filter((entry) => entry !== null);
   }
 
+  /** Writes something about a person, and takes it back if they were forgotten in the meantime. */
+  async function keepFor(person: string, key: string, entry: object, onlyIfNew = false) {
+    await store.setJSON(key, entry, { onlyIfNew });
+    if (!(await get<Person>(`people/${person}`))) await store.delete(key);
+  }
+
   async function linkedTo(id: string) {
     const links = await readAll<Linked>(await keysOf(`linked/${id}/`));
     return links.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -98,13 +104,13 @@ export function openRemembered(site: Site) {
       const isNew = !keys.includes(key);
       if (isNew && keys.length >= MAX_VIEWS) return;
       const earlier = isNew ? null : await get<Visit>(key);
-      await store.setJSON(key, { ...visit, at: earlier?.at ?? visit.at });
+      await keepFor(person, key, { ...visit, at: earlier?.at ?? visit.at });
     },
 
     /** The first note, reply, message or signup with an address is the one that's kept. */
     async link(person: string, email: string, from: string) {
       const linked: Linked = { email, from, createdAt: new Date().toISOString() };
-      await store.setJSON(`linked/${person}/${hashEmail(email)}`, linked, { onlyIfNew: true });
+      await keepFor(person, `linked/${person}/${hashEmail(email)}`, linked, true);
     },
 
     /** Everyone I can remember, most recent first. */
@@ -189,7 +195,7 @@ export function openRemembered(site: Site) {
     forgetSubscriber: (id: string) => store.delete(`subscribers/${id}`),
     forgetSubscribed: (email: string) => store.delete(`subscribers/${hashEmail(email)}`),
 
-    /** Deletes visits after a year, and people a year after their last one. */
+    /** Deletes visits after a year, people a year after their last one, and anything left of them. */
     async clearOld() {
       const oldest = dayOf(Date.now() - KEPT_DAYS * DAY);
       const keys = await keysOf("visits/");
@@ -202,6 +208,10 @@ export function openRemembered(site: Site) {
         const person = await get<Person>(key);
         if (person && person.agreedAt.slice(0, 10) < oldest) await this.forget(id);
       }
+      const people = new Set((await keysOf("people/")).map((key) => key.split("/")[1]));
+      const theirs = [...(await keysOf("visits/")), ...(await keysOf("linked/"))];
+      const orphans = theirs.filter((key) => !people.has(key.split("/")[1]));
+      await Promise.all(orphans.map((key) => store.delete(key)));
     },
 
     ...openLimits(store),

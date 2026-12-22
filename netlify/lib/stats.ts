@@ -90,8 +90,8 @@ export interface AgentRequest {
   post?: string;
   /** Everything it says about itself. */
   userAgent?: string;
-  place?: string;
-  /** The page that led it here. */
+  country?: string;
+  /** The page that led it here, without anything after a "?". */
   from?: string;
 }
 
@@ -210,6 +210,23 @@ export function openStats(site: Site) {
         }),
       );
       return requests.flat();
+    },
+
+    /** Deletes what some agents did. The daily totals stay, and say only which assistant it was. */
+    async forgetAgents(isWanted: (request: AgentRequest) => boolean) {
+      for (const [day, keys] of await keysByDay()) {
+        const [log] = await readAll<AgentRequest[]>(keys, "log/");
+        if (log?.some(isWanted)) {
+          await store.setJSON(
+            `log/${day}`,
+            log.filter((request) => !isWanted(request)),
+          );
+        }
+        for (const key of keys.filter((key) => key.startsWith("agents/"))) {
+          const request = await store.get(key, { type: "json" });
+          if (request && isWanted(request)) await store.delete(key);
+        }
+      }
     },
 
     /**

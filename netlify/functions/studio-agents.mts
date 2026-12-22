@@ -3,15 +3,23 @@
  *
  *   GET /api/studio/agents?days=30&agent=…    one agent's history. The numbers in
  *                                             /api/studio/stats list the agents
+ *   DELETE /api/studio/agents   { agent }     deletes its history. Only for me
  */
 import type { Config, Context } from "@netlify/functions";
-import { AgentRequest, agentHistory } from "../lib/agent-history.ts";
+import { AgentRequest, agentHistory, forgetAgent } from "../lib/agent-history.ts";
+import type { Me } from "../lib/auth.ts";
 import { fail, reply } from "../lib/reply.ts";
-import { signedInOnly } from "../lib/studio.ts";
+import { mustBeOwner, signedInOnly } from "../lib/studio.ts";
 
 export const config: Config = { path: "/api/studio/agents" };
 
-export default signedInOnly(async (request: Request, context: Context) => {
+export default signedInOnly(async (request: Request, context: Context, me: Me) => {
+  if (request.method === "DELETE") {
+    mustBeOwner(me);
+    const { agent } = AgentRequest.parse(await request.json());
+    await forgetAgent(context, agent);
+    return reply({ ok: true });
+  }
   if (request.method !== "GET") return fail(405, "Not allowed.");
   const query = Object.fromEntries(new URL(request.url).searchParams);
   const { days, agent } = AgentRequest.parse(query);

@@ -32,6 +32,13 @@ export async function sendAnswer(answer: Answer) {
   throw new Error("That didn’t save. Please try again.");
 }
 
+/** Whether anything is kept about this browser. Only the server can see the cookie. */
+export async function isRemembered() {
+  const response = await fetch("/api/reader");
+  if (!response.ok) throw new Error("That didn’t load.");
+  return (await response.json()).kept !== null;
+}
+
 /** Whether to ask. Not if their browser or an earlier choice already says no, or can't keep a choice. */
 export function shouldAsk() {
   try {

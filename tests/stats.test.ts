@@ -5,6 +5,7 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import type { Context } from "@netlify/functions";
 import countAgents from "../netlify/edge-functions/count-agents.ts";
 import count from "../netlify/functions/count.mts";
+import studioAgents from "../netlify/functions/studio-agents.mts";
 import studioStats from "../netlify/functions/studio-stats.mts";
 import { agentHistory } from "../netlify/lib/agent-history.ts";
 import { nameAgent } from "../netlify/lib/agents.ts";
@@ -233,7 +234,7 @@ test("each agent has a history that outlives the nightly tidying", async () => {
   const headers = {
     "netlify-agent-category": "ai-agent;user",
     "user-agent": "Claude-User/1.0",
-    referer: "https://example.com/list",
+    referer: "https://example.com/list?q=private",
   };
   countAgents(new Request(`${ORIGIN}/blog/a-post/`, { headers }), context as never);
   const token = await openReplies(context).addAgent("Goose");
@@ -260,9 +261,22 @@ test("each agent has a history that outlives the nightly tidying", async () => {
   assert.equal(read.client, "goose 1.2");
   const [opened] = (await agentHistory(context, 7, "Claude"))!.actions;
   assert.equal(opened.used, "/blog/a-post/");
-  assert.equal(opened.from, "https://example.com/list");
+  assert.equal(opened.from, "example.com/list");
   assert.ok(opened.at);
   assert.equal(await agentHistory(context, 7, "Nobody"), null);
+
+  const remove = async (role: "owner" | "admin") => {
+    const request = new Request(`${ORIGIN}/api/studio/agents`, {
+      method: "DELETE",
+      headers: { origin: ORIGIN, cookie: await signInAs(role, context) },
+      body: JSON.stringify({ agent: "Goose / Claude" }),
+    });
+    return (await studioAgents(request, context)).status;
+  };
+  assert.equal(await remove("admin"), 403);
+  assert.equal(await remove("owner"), 200);
+  assert.equal(await agentHistory(context, 7, "Goose / Claude"), null);
+  assert.ok(await agentHistory(context, 7, "Claude"), "others stay");
 });
 
 test("only I can read the numbers", async () => {

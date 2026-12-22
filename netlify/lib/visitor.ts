@@ -49,6 +49,9 @@ export function describeVisitor(request: Request, context: Pick<Context, "geo">)
   };
 }
 
-export function placeOf({ geo }: Pick<Context, "geo">) {
+/** For AI agents. One that runs on someone's own computer would give away more about them. */
+export const countryOf = ({ geo }: Pick<Context, "geo">) => geo?.country?.name;
+
+function placeOf({ geo }: Pick<Context, "geo">) {
   return [geo?.subdivision?.name, geo?.country?.name].filter(Boolean).join(", ") || undefined;
 }

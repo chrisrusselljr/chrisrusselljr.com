@@ -8,7 +8,7 @@ import type { Config, Context } from "@netlify/edge-functions";
 import { nameAgent } from "../lib/agents.ts";
 import { findSigner } from "../lib/signature.ts";
 import { openStats, TEST } from "../lib/stats.ts";
-import { placeOf } from "../lib/visitor.ts";
+import { countryOf } from "../lib/visitor.ts";
 
 export const config: Config = {
   path: "/*",
@@ -46,10 +46,16 @@ export default function countAgents(request: Request, context: Context) {
           used: asMarkdown ? "/ (as Markdown)" : path,
           verifiedAs,
           userAgent: request.headers.get("user-agent")?.slice(0, 300),
-          place: placeOf(context),
-          from: request.headers.get("referer")?.slice(0, 200),
+          country: countryOf(context),
+          from: withoutQuery(request.headers.get("referer")),
         }),
       )
       .catch((error: Error) => console.warn("Couldn't count an agent:", error.message)),
   );
+}
+
+/** The site and page an agent came from. The rest of the address can hold what someone searched for. */
+function withoutQuery(referer: string | null) {
+  const url = referer && URL.canParse(referer) ? new URL(referer) : null;
+  return url ? (url.host + url.pathname).slice(0, 200) : undefined;
 }

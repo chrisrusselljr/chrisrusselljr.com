@@ -153,6 +153,25 @@ test("an address is linked to a history, and forgetting deletes both cookie and 
   assert.deepEqual(await keys(), []);
 });
 
+test("nothing is left of someone who's forgotten while pages are still being counted", async () => {
+  for (let round = 0; round < 5; round++) {
+    const cookie = await sayYes();
+    const views = Array.from({ length: 5 }, () => open(view(), { cookie }));
+    await reader(request("DELETE", "/api/reader", undefined, { cookie }), context);
+    await Promise.all(views);
+    assert.deepEqual(await keys(), []);
+  }
+});
+
+test("the nightly tidying removes anything whose person is gone", async () => {
+  const store = getStore("remembered-preview");
+  const day = new Date().toISOString().slice(0, 10);
+  await store.setJSON(`visits/${randomUUID()}/${day}_x`, {});
+  await store.setJSON(`linked/${randomUUID()}/x`, {});
+  await openRemembered(context).clearOld();
+  assert.deepEqual(await keys(), []);
+});
+
 test("signing up saves an address once, and never says it was there already", async () => {
   const sign = (email: string, more = {}) =>
     send("/api/subscribe", { email, page: "/blog/", ...more });

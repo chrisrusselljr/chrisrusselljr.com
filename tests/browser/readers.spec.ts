@@ -65,6 +65,8 @@ test("I see what someone who said yes did, and they can undo it", async ({
   await page.getByLabel("Your email for new posts").fill(email);
   await page.getByRole("button", { name: "Keep me posted" }).click();
   await expect(page.getByText("You’re on the list")).toBeVisible();
+  // Browsers can clear this and keep the cookie, and then they're still remembered.
+  await page.evaluate(() => localStorage.clear());
   await page.goto("/privacy/");
   await expect(page.getByText("I remember you in this browser.")).toBeVisible();
 

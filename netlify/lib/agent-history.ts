@@ -67,4 +67,8 @@ export async function agentHistory(site: Site, days: number, id: string) {
     .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
   return { ...describe(id, requests), actions: actions.slice(0, 500) };
 }
+/** Deletes everything one agent did. */
+export const forgetAgent = (site: Site, id: string) =>
+  openStats(site).forgetAgents((request) => idOf(request) === id);
+
 export type AgentHistory = NonNullable<Awaited<ReturnType<typeof agentHistory>>>;

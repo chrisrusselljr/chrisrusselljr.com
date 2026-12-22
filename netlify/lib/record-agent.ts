@@ -8,7 +8,7 @@ import { bearer } from "./auth.ts";
 import { openReplies } from "./replies.ts";
 import { findSigner } from "./signature.ts";
 import { openStats } from "./stats.ts";
-import { placeOf } from "./visitor.ts";
+import { countryOf } from "./visitor.ts";
 
 interface Details {
   /** The name it's taking, when it asks for a token. */
@@ -41,7 +41,7 @@ export function recordAgentAction(
       client,
       post,
       userAgent: userAgent?.slice(0, 300),
-      place: placeOf(context),
+      country: countryOf(context),
     });
   }
   context.waitUntil(
