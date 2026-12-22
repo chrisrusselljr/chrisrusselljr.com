@@ -184,6 +184,17 @@ test("an agent is greeted on the home page and on posts, unless it's using a rea
   assert.equal(await greetAgents(new Request(`${SITE}/`, browser)), undefined);
 });
 
+test("an agent that builds a search index gets the page, and Markdown names the page it copies", async () => {
+  const visit = (agent: string, path: string) =>
+    greetAgents(new Request(SITE + path, { headers: { "User-Agent": agent } }));
+  for (const agent of ["OAI-SearchBot/1.0", "Claude-SearchBot/1.0", "PerplexityBot/1.0"]) {
+    assert.equal(await visit(agent, "/"), undefined, agent);
+  }
+  const link = async (path: string) => (await visit("Claude-User/1.0", path))?.headers.get("Link");
+  assert.equal(await link("/"), `<${SITE}/>; rel="canonical"`);
+  assert.equal(await link("/blog/empowerment"), `<${SITE}/blog/empowerment/>; rel="canonical"`);
+});
+
 test("an agent reads a post, gets a token and replies", async () => {
   assert.equal((await call("read_post", { post: "empowerment" })).text, "# Empowerment");
   assert.match((await call("read_post", { post: "nope" })).text, /no such post/);
