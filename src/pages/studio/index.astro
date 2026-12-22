@@ -115,16 +115,17 @@ import Studio from "../../layouts/Studio.astro";
   }
 
   async function load() {
-    const [{ posts }, account, { connections }] = await Promise.all([
-      call<{ posts: Summary[] }>("GET", "posts"),
-      call<Account>("GET", "account"),
-      call<{ connections: Connection[] }>("GET", "connections"),
-    ]);
+    // By itself, so that someone who isn't signed in finds out as soon as possible.
+    const account = await call<Account>("GET", "account");
     me = account.me;
     setRole(me.role);
     const next = nextPage();
     if (next) return location.replace(next);
 
+    const [{ posts }, { connections }] = await Promise.all([
+      call<{ posts: Summary[] }>("GET", "posts"),
+      call<{ connections: Connection[] }>("GET", "connections"),
+    ]);
     find("#no-passkey").hidden = passkeysHere(account).length > 0;
     find("#no-apps").hidden = connections.some(({ expires }) => !expires);
     showPosts(posts);
