@@ -1,4 +1,5 @@
 export const NAME = "Chris Russell Jr.";
+export const TAGLINE = "Software engineer in procurement and AI";
 export const DESCRIPTION =
   "Senior software engineer at SpaceX. I build the software that purchasing teams use.";
 export const LINKEDIN = "https://www.linkedin.com/in/chrisrusselljr/";

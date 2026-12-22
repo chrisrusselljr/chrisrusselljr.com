@@ -1,8 +1,26 @@
 ---
 import Base from "../layouts/Base.astro";
+import { NAME, DESCRIPTION, LINKEDIN, GITHUB } from "../config";
+
+// Tells search engines that this site, LinkedIn and GitHub all belong to the same person.
+const profile = {
+  "@context": "https://schema.org",
+  "@type": "ProfilePage",
+  mainEntity: {
+    "@type": "Person",
+    name: NAME,
+    description: DESCRIPTION,
+    url: Astro.site,
+    image: new URL("/images/chris-528.webp", Astro.site),
+    jobTitle: "Senior Software Engineer",
+    worksFor: { "@type": "Organization", name: "SpaceX" },
+    sameAs: [LINKEDIN, GITHUB],
+  },
+};
 ---
 
 <Base>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(profile)} />
   <header>
     <img
       src="/images/chris-264.webp"
