@@ -6,6 +6,8 @@ import { NAME, DESCRIPTION, LINKEDIN, GITHUB } from "../config";
 
 export const prerender = false;
 
+const monthOf = (date: Date) =>
+  date.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 const latestPosts = (await listPosts(Astro.locals.netlify.context)).slice(0, 3);
 cachePage(Astro.response.headers);
 // Points agents that only look at the headers to their guide.
@@ -13,6 +15,36 @@ Astro.response.headers.set(
   "Link",
   '</llms.txt>; rel="alternate"; type="text/markdown"; title="For AI agents"',
 );
+
+// One step per role. The resume page has the details.
+const path = [
+  {
+    years: "2023 to now",
+    role: "Software engineer",
+    about:
+      "SpaceX. Procurement and finance systems, then the AI Platform team, and now AI agents for purchasing.",
+  },
+  {
+    years: "2021 to 2023",
+    role: "Supply chain systems analyst",
+    about: "SpaceX. Python and SQL that kept production milestones and part data in sync.",
+  },
+  {
+    years: "2019 to 2021",
+    role: "Buyer",
+    about: "Volvo Cars, then SpaceX. Steel, paint and stampings, then machined parts for Dragon.",
+  },
+  {
+    years: "2017 to 2019",
+    role: "Supply chain analyst",
+    about: "TRU Simulation + Training. Connected engineering and operations on procurement.",
+  },
+  {
+    years: "2015 to 2017",
+    role: "Mechanical engineer",
+    about: "TRU Simulation + Training. Upgrades and repairs for C-17 training systems.",
+  },
+];
 
 // Longer than the line under my name, because search results have room for it.
 const summary = `${DESCRIPTION} What interests me most is agent-first software, where AI agents do the work.`;
@@ -50,22 +82,30 @@ const website = {
     set:html={JSON.stringify([profile, website])}
   />
   <header>
+    <div>
+      <h1>{NAME}</h1>
+      <p>
+        Senior software engineer at{" "}
+        <a href="https://www.spacex.com/" target="_blank">
+          SpaceX
+        </a>
+      </p>
+      <div class="actions">
+        <a class="button" href="/message/">
+          Send me a message
+        </a>
+        <a class="button plain" href="/resume/">
+          Resume
+        </a>
+      </div>
+    </div>
     <img
       src="/images/chris-small.webp"
-      srcset="/images/chris-small.webp 380w, /images/chris.webp 724w"
-      sizes="(max-width: 555px) 75vw, 380px"
-      width="380"
-      height="380"
+      width="168"
+      height="168"
       alt="Chris smiling at the camera in a white shirt, with a marsh behind"
       fetchpriority="high"
     />
-    <h1>Hi, I’m {NAME}</h1>
-    <p>
-      Senior software engineer at{" "}
-      <a href="https://www.spacex.com/" target="_blank">
-        SpaceX
-      </a>
-    </p>
   </header>
 
   <p>
@@ -83,57 +123,38 @@ const website = {
     should be agent-first: agents do the legwork, and people make the decisions that matter.
   </p>
 
+  <h2>How I got here</h2>
   <dl>
-    <div>
-      <dt>2020 to now</dt>
-      <dd>
-        <strong>SpaceX</strong> Joined as a buyer of machined parts for Dragon, became an analyst,
-        then a software engineer in procurement and finance. Helped start the AI Platform team.
-      </dd>
-    </div>
-    <div>
-      <dt>2019 to 2020</dt>
-      <dd>
-        <strong>Volvo Cars</strong> Bought steel, paint and stampings, and kept supply running
-        through three prototype builds.
-      </dd>
-    </div>
-    <div>
-      <dt>2015 to 2019</dt>
-      <dd>
-        <strong>TRU Simulation + Training</strong> Mechanical engineer on flight simulators, then
-        supply chain analyst.
-      </dd>
-    </div>
+    {path.map(({ years, role, about }) => (
+      <div>
+        <dt>{years}</dt>
+        <dd>
+          <strong>{role}</strong> {about}
+        </dd>
+      </div>
+    ))}
   </dl>
-  <p class="more">
-    The longer version is on{" "}
-    <a href={LINKEDIN} target="_blank">
-      LinkedIn
-    </a>
-    .
-  </p>
 
-  <section>
-    <h2>Writing</h2>
-    <ul>
-      {latestPosts.map((post) => (
-        <li>
-          <a href={post.url}>{curlQuotes(post.title)}</a>
-        </li>
-      ))}
-    </ul>
-  </section>
-
-  <p>
-    Working on something like this? <a href="/message/">Send me a message</a>. Or just say hi in the{" "}
-    <a href="/guestbook/">guestbook</a>.
-  </p>
+  <h2>Writing</h2>
+  <ul>
+    {latestPosts.map((post) => (
+      <li>
+        <a href={post.url}>{curlQuotes(post.title)}</a>
+        <time datetime={post.publishedAt.toISOString().slice(0, 10)}>
+          {monthOf(post.publishedAt)}
+        </time>
+      </li>
+    ))}
+  </ul>
 </Base>
 
 <style>
   header {
-    margin-bottom: 28px;
+    display: grid;
+    grid-template-columns: 1fr 168px;
+    gap: 40px;
+    align-items: center;
+    margin-bottom: 36px;
   }
   header p {
     margin-top: 8px;
@@ -141,55 +162,106 @@ const website = {
   }
   img {
     display: block;
-    width: min(75%, 380px);
-    height: auto;
-    margin: 0 auto 32px;
     border-radius: 50%;
   }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+  }
   p + p {
-    margin-top: 22px;
+    margin-top: 18px;
   }
-  .more {
-    margin-bottom: 40px;
+  h2 {
+    margin-top: 52px;
   }
+
+  /* The path: a line down the page with a dot for each role, filled in for the one I have now. */
   dl {
-    margin: 40px 0 20px;
-    border-bottom: 1px solid var(--line);
+    --dot: 11px;
+    margin: 20px 0 0;
   }
   dl div {
+    position: relative;
     display: grid;
-    grid-template-columns: 132px 1fr;
-    gap: 0 28px;
-    padding: 16px 0;
-    border-top: 1px solid var(--line);
+    grid-template-columns: 112px 1fr;
+    column-gap: 52px;
+    padding-bottom: 26px;
   }
-  dt {
-    padding-top: 5px;
+  dl div::before,
+  dl div:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: var(--line-at, 133px);
+  }
+  dl div::before {
+    z-index: 1;
+    box-sizing: border-box;
+    top: 9px;
+    width: var(--dot);
+    height: var(--dot);
+    border: 2px solid var(--edge);
+    border-radius: 50%;
+    background: var(--bg);
+  }
+  dl div:first-child::before {
+    border-color: var(--link);
+    background: var(--link);
+  }
+  dl div:not(:last-child)::after {
+    top: 14px;
+    bottom: -14px;
+    width: 1px;
+    margin-left: 5px;
+    background: var(--edge);
+    opacity: 0.5;
+  }
+  dt,
+  time {
     color: var(--quiet);
-    font: 15px/24px var(--sans);
+    font-size: 15px;
+    line-height: 28px;
+    white-space: nowrap;
   }
   dd {
     margin: 0;
-  }
-  section {
-    margin-bottom: 40px;
-  }
-  ul {
-    list-style: none;
-    margin: 16px 0 0;
-    padding: 0;
-  }
-  li {
-    padding: 6px 0;
   }
   strong {
     display: block;
     color: var(--bright);
     font-weight: 500;
   }
+  h2:has(+ ul) {
+    margin-top: 26px;
+  }
+
+  ul {
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 6px 0;
+  }
+
   @media (max-width: 480px) {
-    dl div {
+    header {
       grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    img {
+      order: -1;
+      width: 120px;
+      height: 120px;
+    }
+    dl div {
+      --line-at: 0px;
+      grid-template-columns: 1fr;
+      padding-left: 30px;
     }
   }
 </style>

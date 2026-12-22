@@ -99,8 +99,7 @@ const structuredData = JSON.stringify(details).replaceAll("<", "\\u003c");
   .description {
     margin-top: 16px;
     color: var(--quiet);
-    font-size: calc(var(--reading-size) + 1px);
-    line-height: 1.5;
+    font: calc(var(--reading-size) + 1px) / 1.5 var(--serif);
   }
   article > ul {
     display: flex;
