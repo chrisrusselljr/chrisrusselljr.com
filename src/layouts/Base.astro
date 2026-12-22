@@ -9,6 +9,7 @@ import RememberMe from "../components/RememberMe.astro";
 import Theme from "../components/Theme.astro";
 import ThemeSwitch from "../components/ThemeSwitch.astro";
 import Toast from "../components/Toast.astro";
+import VisitorMenu from "../components/VisitorMenu.astro";
 import { NAME, TAGLINE, DESCRIPTION, LINKEDIN, X, GITHUB } from "../config";
 
 interface Props {
@@ -95,6 +96,7 @@ const isHome = Astro.url.pathname === "/";
           </a>
         </span>
       </div>
+      <VisitorMenu />
       <ThemeSwitch />
     </nav>
     <main id="main">

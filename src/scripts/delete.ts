@@ -4,17 +4,18 @@
  * again when it's pressed.
  */
 import { canModerate } from "../lib/owner";
+import { followVisitor } from "../lib/visitor";
 import { showToast } from "./toast";
 
-/** What the visitor who's signed in wrote. GoogleSignIn.astro says so once it knows. */
+/** What the visitor who's signed in wrote. */
 let mine = new Set<string>();
 
 const mayDelete = (id: string) => canModerate() || mine.has(id);
 
 /** Shows and hides the buttons in `lists` as a visitor signs in or out. */
-export function followSignIn(form: HTMLFormElement, lists: ParentNode) {
-  form.addEventListener("visitor", (event) => {
-    mine = new Set((event as CustomEvent<string[]>).detail);
+export function followSignIn(lists: ParentNode) {
+  followVisitor((_visitor, wrote) => {
+    mine = new Set(wrote);
     for (const button of lists.querySelectorAll<HTMLElement>("[data-delete]")) {
       button.hidden = !mayDelete(button.dataset.delete!);
     }

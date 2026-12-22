@@ -3,10 +3,17 @@
 // form that has both. Without the settings in netlify/lib/visitors.ts it isn't there at all.
 import { isGoogleOn } from "../../netlify/lib/visitors.ts";
 import RememberAccount from "./RememberAccount.astro";
+
+interface Props {
+  /** Only fills in their name and email, which they can change. For what isn't shown to anyone else. */
+  fills?: boolean;
+}
+
+const { fills = false } = Astro.props;
 ---
 
 {isGoogleOn() && (
-  <div class="google">
+  <div class="google" data-fills={fills || undefined}>
     <div class="offer">
       <a href="/api/visitor/google" rel="nofollow" data-count="google-sign-in">
         <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
@@ -29,11 +36,11 @@ import RememberAccount from "./RememberAccount.astro";
         </svg>
         Continue with Google
       </a>
-      <small>Or type your name. You don’t need an account.</small>
+      <small>Or type your name{fills && " and email"}. You don’t need an account.</small>
       <RememberAccount />
     </div>
     <p class="who" hidden>
-      Posting as <strong />
+      {fills ? "Filled in from Google for" : "Posting as"} <strong />
       <span />.{" "}
       <button type="button" class="link">
         Sign out
@@ -44,9 +51,14 @@ import RememberAccount from "./RememberAccount.astro";
 )}
 
 <script>
-  import { forgetSignIn, hasSignedIn, keepText, restoreText } from "../lib/visitor";
-
-  type Visitor = { name: string; email?: string };
+  import {
+    cameBack,
+    followVisitor,
+    forgetVisitor,
+    keepText,
+    restoreText,
+    signOut,
+  } from "../lib/visitor";
 
   const google = document.querySelector<HTMLElement>(".google");
   const form = google?.closest("form");
@@ -55,10 +67,7 @@ import RememberAccount from "./RememberAccount.astro";
   function start(google: HTMLElement, form: HTMLFormElement) {
     const find = <T extends HTMLElement>(selector: string) => google.querySelector<T>(selector)!;
     const text = form.querySelector("textarea")!;
-    const outcome = location.hash;
-    // Netlify adds what Google sent to the address. It's been used, so take that off too.
-    const isBack = new URLSearchParams(location.search).has("state");
-    if (isBack || outcome.startsWith("#sign")) history.replaceState(null, "", location.pathname);
+    const onlyFills = "fills" in google.dataset;
 
     // Says that the note is from the account. What's in it, the server reads from a cookie.
     const asVisitor = Object.assign(document.createElement("input"), {
@@ -67,32 +76,33 @@ import RememberAccount from "./RememberAccount.astro";
       value: "yes",
       disabled: true,
     });
-    form.append(asVisitor);
+    if (!onlyFills) form.append(asVisitor);
 
-    function show(visitor: Visitor | null, wrote: string[] = []) {
-      form.dispatchEvent(new CustomEvent("visitor", { detail: wrote })); // for scripts/delete.ts
+    let isBack = cameBack === "signed-in";
+    followVisitor((visitor) => {
       find(".offer").hidden = visitor !== null;
       find(".who").hidden = visitor === null;
       find(".who strong").textContent = visitor?.name ?? "";
-      find(".who span").textContent = visitor?.email
-        ? ` (${visitor.email}). Your name will show, but only I can see your email`
-        : "";
+      find(".who span").textContent =
+        visitor?.email && !onlyFills
+          ? ` (${visitor.email}). Your name will show, but only I can see your email`
+          : "";
       asVisitor.disabled = visitor === null;
-      for (const name of ["name", "email"]) {
+      for (const name of ["name", "email"] as const) {
         const input = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
         if (!input) continue;
+        if (onlyFills) {
+          input.defaultValue = visitor?.[name] ?? ""; // leaves anything they typed alone
+          continue;
+        }
         input.disabled = visitor !== null; // so it isn't required, or sent
         input.closest("label")!.hidden = visitor !== null;
       }
-    }
-
-    async function check() {
-      const res = await fetch("/api/visitor").catch(() => null);
-      if (!res?.ok) return;
-      const { visitor, wrote }: { visitor: Visitor | null; wrote: string[] } = await res.json();
-      if (!visitor) forgetSignIn();
-      show(visitor, wrote);
-    }
+      if (visitor && isBack) {
+        isBack = false;
+        text.focus();
+      }
+    });
 
     const link = find<HTMLAnchorElement>("a");
     link.search = String(new URLSearchParams({ next: location.pathname }));
@@ -100,32 +110,18 @@ import RememberAccount from "./RememberAccount.astro";
     text.value ||= restoreText();
 
     find("button").addEventListener("click", async () => {
-      const res = await fetch("/api/visitor", { method: "DELETE" }).catch(() => null);
-      if (!res?.ok) {
-        find(".problem").textContent = "That didn’t work. Please try again.";
-        return;
-      }
-      find(".problem").textContent = "";
-      forgetSignIn();
-      show(null);
-      link.focus();
+      const isOut = await signOut();
+      find(".problem").textContent = isOut ? "" : "That didn’t work. Please try again.";
+      if (isOut) link.focus();
     });
 
     // The form shows this when a sign-in has run out, so offer it again.
-    form.addEventListener("signed-out", () => {
-      forgetSignIn();
-      show(null);
-    });
+    form.addEventListener("signed-out", forgetVisitor);
 
-    if (outcome === "#sign-in-failed") {
+    if (cameBack === "failed") {
       find(".problem").textContent = "Google didn’t sign you in. Try again, or type your name.";
     }
-    if (outcome.startsWith("#sign")) form.scrollIntoView({ block: "center" });
-    if (hasSignedIn(outcome === "#signed-in")) {
-      check().then(() => {
-        if (outcome === "#signed-in") text.focus();
-      });
-    }
+    if (cameBack) form.scrollIntoView({ block: "center" });
   }
 </script>
 

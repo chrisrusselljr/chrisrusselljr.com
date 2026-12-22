@@ -29,6 +29,7 @@ import SendButton from "./SendButton.astro";
 </section>
 
 <script>
+  import { followVisitor } from "../lib/visitor";
   import { onSubmit, sendForm } from "../scripts/send";
   import { showToast } from "../scripts/toast";
 
@@ -39,6 +40,8 @@ import SendButton from "./SendButton.astro";
     value: location.pathname,
   });
   form.append(page);
+  const email = form.querySelector<HTMLInputElement>("[name=email]")!;
+  followVisitor((visitor) => (email.defaultValue = visitor?.email ?? ""));
   onSubmit(form, async () => {
     await sendForm(form, "/api/subscribe");
     form.reset();

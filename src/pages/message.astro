@@ -3,6 +3,7 @@
 import Base from "../layouts/Base.astro";
 import BotTrap from "../components/BotTrap.astro";
 import CopyEmail from "../components/CopyEmail.astro";
+import GoogleSignIn from "../components/GoogleSignIn.astro";
 import SendButton from "../components/SendButton.astro";
 ---
 
@@ -18,6 +19,7 @@ import SendButton from "../components/SendButton.astro";
   </p>
 
   <form id="message-form">
+    <GoogleSignIn fills />
     <label>
       Your name <input name="name" maxlength="60" autocomplete="name" required />
     </label>

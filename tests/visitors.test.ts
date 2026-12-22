@@ -13,7 +13,7 @@ import { openStore } from "../netlify/lib/store.ts";
 import { isPosingAsMe } from "../netlify/lib/visitors.ts";
 import { EMAIL } from "../src/config.ts";
 import { startBlobs } from "./blobs.ts";
-import { ada, answerAsGoogle, idToken } from "./google.ts";
+import { ada, answerAsGoogle, idToken, PICTURE } from "./google.ts";
 import { signInAs } from "./passkey.ts";
 
 const SITE = "http://localhost";
@@ -108,7 +108,28 @@ test("a visitor signs in and is asked for nothing but their name, email and pict
   assert.doesNotMatch(google.href, /our-secret/);
 
   const who = await (await get("/api/visitor", cookie)).json();
-  assert.deepEqual(who.visitor, { name: "Ada Lovelace", email: "ada@example.com" });
+  const { picture, ...rest } = who.visitor;
+  assert.deepEqual(rest, { name: "Ada Lovelace", email: "ada@example.com" });
+  assert.match(picture, /^\/api\/visitor\/picture\?v=[\w-]{12}$/); // not Google's own address
+});
+
+test("their picture comes by way of this site, and only from Google", async () => {
+  const { cookie } = await signIn();
+  const picture = await get("/api/visitor/picture", cookie);
+  assert.equal(picture.headers.get("content-type"), "image/gif");
+  assert.match(picture.headers.get("cache-control")!, /^private/);
+  assert.deepEqual(Buffer.from(await picture.arrayBuffer()), PICTURE);
+  assert.equal((await get("/api/visitor/picture")).status, 404);
+
+  claims = { aud: "our-id", ...ada, picture: "https://example.com/googleusercontent.com" };
+  const { cookie: other } = await signIn();
+  assert.equal((await get("/api/visitor/picture", other)).status, 404);
+  const { visitor: shown } = await (await get("/api/visitor", other)).json();
+  assert.equal(shown.picture, undefined);
+});
+
+test("someone can come back from Google to the message form", async () => {
+  assert.equal((await signIn({ next: "/message/" })).to, "/message/#signed-in");
 });
 
 test("a note goes by the account's name, and the email stays private", async () => {

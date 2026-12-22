@@ -66,7 +66,7 @@ const returnAddress = (request: Request) => new URL("/api/visitor/google/done", 
 
 /** Only pages with a form, so that a link can't use this to send people anywhere else. */
 const safeNext = (next: string | null) =>
-  next && /^\/(guestbook|blog\/[a-z0-9-]{1,80})\/$/.test(next) ? next : "/guestbook/";
+  next && /^\/(guestbook|message|blog\/[a-z0-9-]{1,80})\/$/.test(next) ? next : "/guestbook/";
 
 /** Where to send someone to sign in, and the cookie that says it was this browser that asked. */
 export async function leaveForGoogle(request: Request, site: Site) {
@@ -164,6 +164,28 @@ export async function whichVisitor(request: Request, site: Site): Promise<Visito
   if (!isGoogleOn()) return null;
   const visitor = await unseal<Visitor>("visitor", readCookie(request, VISITOR), site);
   return visitor?.account ? visitor : null; // the first ones on the preview had none
+}
+
+/** Where their own page finds their picture. It changes with the picture, so browsers can keep it. */
+export const pictureAddress = ({ picture }: Visitor) =>
+  picture &&
+  `/api/visitor/picture?v=${createHash("sha256").update(picture).digest("base64url").slice(0, 12)}`;
+
+/** Their picture, passed on by this site so that Google isn't told which pages they open. */
+export async function fetchPicture(visitor: Visitor | null) {
+  const address = checkPicture(visitor?.picture);
+  if (!address) return null;
+  const signal = AbortSignal.timeout(5000);
+  const picture = await fetch(address, { redirect: "error", signal }).catch(() => null);
+  const type = picture?.headers.get("content-type") ?? "";
+  if (!picture?.ok || !/^image\/(jpeg|png|webp|gif)$/.test(type)) return null;
+  return new Response(picture.body, {
+    headers: {
+      "Content-Type": type,
+      "Cache-Control": "private, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 /** The same, for something they're posting. Another site's page can't post as them. */
