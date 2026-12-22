@@ -4,6 +4,7 @@
  *   POST /api/guestbook/sign    { name, message }           shows on the site right away
  *   POST /api/message           { name, email, message }    comes to my inbox only
  *   POST /api/reply             { post, name, message }     shows under the post right away
+ *   POST /api/agents/message    { name, email, message }    the same, but labeled as an AI agent's
  *   POST /api/agents/token      { name }                    gives an AI agent its own token
  *   POST /api/agents/reply      { post, message }           an agent's reply, sent with its token
  *   POST /api/studio/session    { password }                signs me in, and DELETE signs me out
@@ -18,7 +19,7 @@ import { giveToken, replyAsAgent, replyAsAuthor, replyAsPerson } from "../lib/re
 import { fail, reply } from "../lib/reply.ts";
 import { session } from "../lib/session.ts";
 import { recordAgentAction } from "../lib/stats.ts";
-import { leaveNote, Rejected, sendMessage } from "../lib/submissions.ts";
+import { leaveNote, Rejected, sendAgentMessage, sendMessage } from "../lib/submissions.ts";
 
 /** Far more than any form can hold. */
 const MAX_BODY = 20_000;
@@ -28,6 +29,7 @@ export const config: Config = {
     "/api/guestbook/sign",
     "/api/message",
     "/api/reply",
+    "/api/agents/message",
     "/api/agents/token",
     "/api/agents/reply",
     "/api/studio/session",
@@ -68,6 +70,11 @@ async function accept(
       const isMe = isSignedIn(request, context) && isSameOrigin(request);
       if (body.asAuthor && !isMe) throw new Rejected(401, "Please sign in again to reply.");
       return isMe ? replyAsAuthor(body, context) : replyAsPerson(body, context);
+    }
+    case "/api/agents/message": {
+      const sent = await sendAgentMessage(body, context);
+      recordAgentAction(request, context, "send_message");
+      return sent;
     }
     case "/api/agents/token": {
       const given = await giveToken(body, context);
