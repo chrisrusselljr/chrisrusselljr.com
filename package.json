@@ -19,6 +19,7 @@
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.8",
     "@netlify/blobs": "^11.1.15",
+    "@netlify/vite-plugin": "^3.2.0",
     "astro": "^7.5.3",
     "obscenity": "^0.4.6"
   },
@@ -26,7 +27,6 @@
     "@astrojs/check": "^0.9.12",
     "@axe-core/playwright": "^4.14.1",
     "@netlify/functions": "^7.1.1",
-    "@netlify/vite-plugin": "^3.2.0",
     "@playwright/test": "^1.63.0",
     "@types/node": "^24.19.5",
     "prettier": "^3.10.3",
