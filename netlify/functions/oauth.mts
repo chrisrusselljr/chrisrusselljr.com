@@ -8,8 +8,11 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { ownerKey } from "../lib/auth.ts";
+import { readJson, readText } from "../lib/body.ts";
 import { isClaude, openConnections } from "../lib/connections.ts";
 import { reply } from "../lib/reply.ts";
+
+const MAX_LENGTH = 20_000;
 
 export const config: Config = {
   path: [
@@ -44,7 +47,7 @@ export default async function oauth(request: Request, context: Context): Promise
     // Nothing is stored. Only Claude's own addresses are ever allowed, so there's
     // nothing about the app asking that needs remembering.
     case "POST /oauth/register": {
-      const body = await request.json().catch(() => null);
+      const body = await readJson(request, MAX_LENGTH);
       const addresses: unknown = body?.redirect_uris;
       const known =
         Array.isArray(addresses) &&
@@ -65,7 +68,7 @@ export default async function oauth(request: Request, context: Context): Promise
     }
 
     case "POST /oauth/token": {
-      const form = new URLSearchParams(await request.text());
+      const form = new URLSearchParams((await readText(request, MAX_LENGTH)) ?? "");
       const connections = openConnections(context);
       const grant = form.get("grant_type");
       if (grant !== "authorization_code" && grant !== "refresh_token") {

@@ -6,6 +6,8 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { isSameOrigin, isSignedIn } from "../lib/auth.ts";
+import { readJson } from "../lib/body.ts";
+import { cacheAs } from "../lib/cache.ts";
 import { isPublished, openReplies, REPLIES_TAG } from "../lib/replies.ts";
 import { fail, reply } from "../lib/reply.ts";
 
@@ -25,22 +27,16 @@ export default async function replies(request: Request, context: Context): Promi
         replies: found.map(({ agent, ...shown }) => shown),
         from,
       };
-      return Response.json(body, {
-        headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Cache-Control": "public, max-age=0, must-revalidate",
-          "Netlify-CDN-Cache-Control": "public, durable, max-age=60",
-          "Netlify-Cache-Tag": REPLIES_TAG,
-          // Anything else in the address is ignored, so it can't be used to get past the cache.
-          "Netlify-Vary": "query=post",
-        },
-      });
+      const response = reply(body);
+      response.headers.set("Access-Control-Allow-Origin", "*");
+      cacheAs(REPLIES_TAG, response.headers, "post");
+      return response;
     }
 
     case "DELETE": {
       if (!isSignedIn(request, context)) return fail(401, "Please sign in first.");
       if (!isSameOrigin(request)) return fail(403, "Not allowed.");
-      const body = await request.json().catch(() => null);
+      const body = await readJson(request, 1000);
       if (typeof body?.id !== "string") return fail(400, "Which reply?");
       await store.remove(body.id);
       return reply({ ok: true });

@@ -2,13 +2,22 @@
 import type { Context } from "@netlify/functions";
 import { emailMe } from "./email.ts";
 import { findProblem, tidy } from "./moderation.ts";
+import type { Limits } from "./slots.ts";
 import { type Note, openStore } from "./store.ts";
 
 type Input = Record<string, unknown>;
 
-// The daily limits cover everyone together, in case a flood comes from many addresses.
-const NOTE = { name: 60, message: 500, perDay: 50 };
-const MESSAGE = { name: 60, email: 200, message: 3000, perDay: 30 };
+const NOTE = { name: 60, message: 500, perDay: { each: 5, all: 50 } };
+const MESSAGE = { name: 60, email: 200, message: 3000, perDay: { each: 5, all: 30 } };
+
+/**
+ * How many are allowed in a day. `all` covers everyone together, in case a flood comes from many
+ * addresses. `each` is for one address, so that nobody can use it all up for everyone else.
+ */
+interface PerDay {
+  each: number;
+  all: number;
+}
 
 /** Something was wrong with what was sent. The message is safe to show the sender. */
 export class Rejected extends Error {
@@ -18,6 +27,26 @@ export class Rejected extends Error {
     super(message);
     this.status = status;
   }
+}
+
+/** Takes a place in today's limit, for this visitor and for everyone, or says why there isn't one. */
+export async function claim(
+  limits: Limits,
+  name: string,
+  { each, all }: PerDay,
+  { ip }: Pick<Context, "ip">,
+) {
+  const own = await limits.takeSlot(`${name}-from/${await limits.nameAddress(ip)}`, each);
+  if (!own) throw new Rejected(429, "That's all you can send today. Please come back tomorrow.");
+  const shared = await limits.takeSlot(name, all);
+  if (!shared) {
+    await own.giveBack();
+    throw new Rejected(503, "The site has had a lot of these today. Please come back tomorrow.");
+  }
+  return {
+    number: shared.number,
+    giveBack: () => Promise.all([own.giveBack(), shared.giveBack()]),
+  };
 }
 
 /** Adds a note to the guestbook and emails me about it. */
@@ -33,10 +62,8 @@ export async function leaveNote(input: Input, context: Context) {
   if (problem) throw new Rejected(422, problem);
 
   const store = openStore(context);
-  if ((await store.countOn(createdAt.slice(0, 10))) >= NOTE.perDay) {
-    throw new Rejected(503, "The guestbook is full for today. Please come back tomorrow.");
-  }
-  await store.add(note);
+  await claim(store, "notes", NOTE.perDay, context);
+  const added = await store.add(note);
 
   // The note is already up, so a failed email shouldn't look like a failed note.
   await emailMe(
@@ -44,7 +71,7 @@ export async function leaveNote(input: Input, context: Context) {
     context,
   ).catch((error) => console.error("Couldn't email about a note:", error.message));
 
-  return { note };
+  return { note: added };
 }
 
 /**
@@ -66,10 +93,7 @@ export async function sendMessage(input: Input, context: Context, via?: string) 
   checkLength(message, MESSAGE.message);
 
   const store = openStore(context);
-  const now = new Date().toISOString();
-  if ((await store.countMessagesOn(now.slice(0, 10))) >= MESSAGE.perDay) {
-    throw new Rejected(503, "I've had a lot of messages today. Please email me instead.");
-  }
+  const slot = await claim(store, "messages", MESSAGE.perDay, context);
 
   try {
     const text = [message, `${name}\n${email}`, via && `Sent by ${via}.`]
@@ -77,10 +101,10 @@ export async function sendMessage(input: Input, context: Context, via?: string) 
       .join("\n\n");
     await emailMe({ subject: `Message from ${name}`, text, replyTo: email }, context);
   } catch (error) {
+    await slot.giveBack(); // Nothing was sent, so it doesn't count.
     console.error("Couldn't email a message:", (error as Error).message);
     throw new Rejected(502, "Your message didn't send. Please email me instead.");
   }
-  await store.countMessage(now);
   return { ok: true };
 }
 

@@ -100,10 +100,15 @@ test("the home page and posts say who wrote them, in the form search engines rea
 
 test("pages made on demand have one address, and the same headers as the rest", async ({
   request,
+  baseURL,
 }) => {
   const short = await request.get("/blog?utm_source=linkedin", { maxRedirects: 0 });
   expect(short.status()).toBe(301);
   expect(short.headers().location).toBe("/blog/?utm_source=linkedin");
+
+  // An address like this one can't be used to send people to another site.
+  const trick = await request.get(`${baseURL}//evil.example/blog`, { maxRedirects: 0 });
+  expect(trick.headers().location ?? "/").toMatch(/^\/(?!\/)/);
 
   for (const path of ["/", "/blog/"]) {
     const headers = (await request.get(path)).headers();

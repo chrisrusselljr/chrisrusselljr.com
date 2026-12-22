@@ -38,7 +38,7 @@ import BotTrap from "../../components/BotTrap.astro";
 </Base>
 
 <script>
-  import { setOwner } from "../../lib/owner";
+  import { isOwner, setOwner } from "../../lib/owner";
   import { onSubmit, sendForm } from "../../scripts/send";
   import { showToast } from "../../scripts/toast";
 
@@ -53,11 +53,11 @@ import BotTrap from "../../components/BotTrap.astro";
   const el = (tag: string, text: string) =>
     Object.assign(document.createElement(tag), { textContent: text });
 
-  function render(note: Note, isOwner: boolean) {
+  function render(note: Note) {
     const item = document.createElement("li");
     const date = new Date(note.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" });
     item.append(el("p", note.message), el("small", `${note.name}, ${date}`));
-    if (isOwner) item.append(deleteButton(note, item));
+    if (isOwner()) item.append(deleteButton(note, item));
     return item;
   }
 
@@ -72,7 +72,11 @@ import BotTrap from "../../components/BotTrap.astro";
       }).catch(() => null);
       if (res?.ok) {
         item.remove();
+        empty.hidden = list.childElementCount > 0;
         showToast("Note deleted");
+      } else if (res?.status === 401) {
+        setOwner(false); // My sign-in ran out.
+        location.href = "/studio/?next=/guestbook/";
       } else {
         button.textContent = "Didn’t delete. Try again";
       }
@@ -84,21 +88,23 @@ import BotTrap from "../../components/BotTrap.astro";
     try {
       const res = await fetch("/api/guestbook");
       if (!res.ok) throw new Error(String(res.status));
-      const { notes, isOwner } = await res.json();
+      const { notes } = await res.json();
       empty.textContent = "No notes yet. Yours could be the first.";
       empty.hidden = notes.length > 0;
-      owner.hidden = !isOwner;
-      list.replaceChildren(...notes.map((note: Note) => render(note, isOwner)));
+      owner.hidden = !isOwner();
+      list.replaceChildren(...notes.map(render));
     } catch {
       empty.textContent = "The notes didn’t load. Please refresh the page to try again.";
     }
   }
 
   onSubmit(form, async () => {
-    await sendForm(form, "/api/guestbook/sign");
+    const { note } = await sendForm(form, "/api/guestbook/sign");
     form.reset();
     showToast("Your note is up. Thanks for stopping by.");
-    await showNotes();
+    // Shown from the reply, because the list can come from a cache that's a moment behind.
+    list.prepend(render(note));
+    empty.hidden = true;
   });
 
   owner.querySelector("button")!.addEventListener("click", async () => {
