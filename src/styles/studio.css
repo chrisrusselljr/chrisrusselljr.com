@@ -43,6 +43,22 @@ body.studio {
 .space {
   flex: 1;
 }
+.bar .small-only {
+  display: none;
+}
+/* On a phone, icons stand in for the longer labels. */
+@media (width < 560px) {
+  .bar {
+    gap: 2px;
+    padding: 8px 14px;
+  }
+  .bar .label {
+    display: none;
+  }
+  .bar .small-only {
+    display: block;
+  }
+}
 
 /* Smaller buttons than the public site's, since there are more of them here. */
 .studio button {

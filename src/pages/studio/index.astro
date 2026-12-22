@@ -53,33 +53,12 @@ import Studio from "../../layouts/Studio.astro";
 
 <script>
   import { askClaude, call, type Draft, find, make, timeAgo } from "../../studio/api";
+  import { attempt, removeButton } from "../../studio/rows";
 
   type Summary = Omit<Draft, "body"> & { edited: boolean };
   type Connection = { id: string; app: string; canPublish: boolean; createdAt: string };
 
   const status = find("#status");
-
-  /** Runs a request and shows what went wrong if it fails. */
-  async function attempt(action: () => Promise<void>) {
-    try {
-      await action();
-    } catch (error) {
-      status.textContent = (error as Error).message;
-    }
-  }
-
-  /** A button that removes its row once the request behind it has worked. */
-  function removeButton(label: string, question: string, path: string) {
-    const button = make("button", { type: "button", className: "plain", textContent: label });
-    button.addEventListener("click", () =>
-      attempt(async () => {
-        if (!confirm(question)) return;
-        await call("DELETE", path);
-        button.closest("li")!.remove();
-      }),
-    );
-    return button;
-  }
 
   function postRow({ id, title, description, note, editedBy, updatedAt, live, edited }: Summary) {
     const about = [`${editedBy === "Claude" ? "Claude" : "You"} edited ${timeAgo(updatedAt)}`];
@@ -93,7 +72,10 @@ import Studio from "../../layouts/Studio.astro";
       make("small", {}, about.join(", ")),
     );
     const row = make("li", {}, link);
-    if (!live) row.append(removeButton("Delete", "Delete this draft for good?", `posts/${id}`));
+    if (!live)
+      row.append(
+        removeButton("Delete", { question: "Delete this draft for good?", path: `posts/${id}` }),
+      );
     return row;
   }
 
@@ -113,7 +95,7 @@ import Studio from "../../layouts/Studio.astro";
       "li",
       {},
       make("div", {}, app, about),
-      removeButton("Disconnect", `Disconnect ${app}?`, `connections/${id}`),
+      removeButton("Disconnect", { question: `Disconnect ${app}?`, path: `connections/${id}` }),
     );
   }
 
@@ -165,7 +147,7 @@ import Studio from "../../layouts/Studio.astro";
   );
 
   find<HTMLAnchorElement>("#with-claude").href = askClaude(
-    "Let's write a post for chrisrusselljr.com. Ask me what it's about, then save a first draft to my site with create_post and give me the link to edit it.",
+    "Let's write a post for chrisrusselljr.com. Ask me what it's about, then save a first draft to my site with create_draft and give me the link to edit it.",
   );
 
   attempt(async () => {
