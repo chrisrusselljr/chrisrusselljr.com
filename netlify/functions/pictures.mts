@@ -47,6 +47,12 @@ export default async function pictures(request: Request, context: Context): Prom
       const images = [...document.images];
       for (const image of images) image.loading = "eager";
       await Promise.all(images.map((image) => image.decode().catch(() => {})));
+      // Code uses a font that readers' devices have, and Netlify's servers don't.
+      const mono = new FontFace("Menlo", "url(/fonts/RobotoMono.woff2)");
+      await mono.load().then(
+        () => document.fonts.add(mono),
+        () => {},
+      );
       await document.fonts.ready;
       return document.documentElement.scrollHeight;
     });
