@@ -7,6 +7,7 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { BlobsServer } from "@netlify/blobs/server";
 import type { Context } from "@netlify/functions";
+import greetAgents from "../netlify/edge-functions/greet-agents.ts";
 import markdown from "../netlify/edge-functions/markdown.ts";
 import agentsMcp from "../netlify/functions/agents-mcp.mts";
 import { openStats } from "../netlify/lib/stats.ts";
@@ -16,6 +17,7 @@ const SITE = "http://localhost";
 const MESSAGE = { name: "Ada", email: "ada@example.com", message: "Hello!" };
 const context = {
   deploy: { context: "deploy-preview" },
+  ip: "1.1.1.1",
   waitUntil: (work: Promise<unknown>) => background.push(work),
 } as unknown as Context;
 
@@ -43,6 +45,8 @@ beforeEach(async () => {
   const realFetch = globalThis.fetch;
   mock.method(globalThis, "fetch", async (url: string | URL, options?: RequestInit) => {
     if (String(url) === `${SITE}/llms.txt`) return guide;
+    if (String(url) === `${SITE}/blog/empowerment.md`) return new Response("# Empowerment");
+    if (String(url).startsWith(SITE + "/blog/")) return new Response("", { status: 404 });
     if (!String(url).startsWith("https://api.resend.com/")) return realFetch(url, options);
     if (emailWorks) emails.push(JSON.parse(String(options?.body)));
     return new Response("{}", { status: emailWorks ? 200 : 500 });
@@ -74,7 +78,15 @@ async function call(name: string, input = {}) {
 
 test("agents get the public tools and nothing else", async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ["get_resume", "send_message"]);
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), [
+    "get_resume",
+    "get_token",
+    "list_posts",
+    "read_post",
+    "read_replies",
+    "reply_to_post",
+    "send_message",
+  ]);
 });
 
 test("agents on the older protocol can connect too", async () => {
@@ -150,4 +162,33 @@ test("the home page comes as Markdown, or as usual if the guide is missing", asy
 
   guide = new Response("", { status: 404 });
   assert.equal(await markdown(new Request(`${SITE}/`)), undefined);
+});
+
+test("a post comes as Markdown, and pages without a Markdown copy come as usual", async () => {
+  const response = await markdown(new Request(`${SITE}/blog/empowerment/`));
+  assert.equal(await response?.text(), "# Empowerment");
+  for (const path of ["/blog/", "/blog/nope/", "/blog/a/b/"]) {
+    assert.equal(await markdown(new Request(SITE + path)), undefined);
+  }
+});
+
+test("an agent that opens the home page gets the guide, unless it's using a real browser", async () => {
+  assert.equal(await (await greetAgents(new Request(`${SITE}/`)))?.text(), "# Chris");
+  const browser = { headers: { "Sec-Fetch-Dest": "document" } };
+  assert.equal(await greetAgents(new Request(`${SITE}/`, browser)), undefined);
+});
+
+test("an agent reads a post, gets a token and replies", async () => {
+  assert.equal((await call("read_post", { post: "empowerment" })).text, "# Empowerment");
+  assert.match((await call("read_post", { post: "nope" })).text, /no such post/);
+
+  const reply = { post: "empowerment", message: "What about teams?" };
+  assert.match((await call("reply_to_post", reply)).text, /get_token/);
+  const { text: token } = await call("get_token", { name: "Claude for Acme" });
+  assert.equal((await call("reply_to_post", { ...reply, token })).ok, true);
+
+  const [found] = JSON.parse((await call("read_replies", { post: "empowerment" })).text);
+  assert.equal(found.name, "Claude for Acme");
+  assert.equal(found.kind, "agent");
+  assert.ok(!("agent" in found));
 });
