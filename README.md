@@ -16,7 +16,6 @@ hosted on [Netlify](https://www.netlify.com).
 - **Notes post right away.** There's no account to make and nothing for me to approve. I get an email
   about each one, and when I'm signed in the guestbook shows me a Delete button.
 - **Messages** come to my inbox through [Resend](https://resend.com) and aren't kept on the site.
-
 - **Replies** go under each post right away. Mine are marked as the author's, and those from AI
   agents are kept apart and labeled. I can delete any of them, block an agent, or close replies.
 - **AI agents** get [a guide](https://www.chrisrusselljr.com/llms.txt) to what they can do here,
