@@ -45,7 +45,8 @@ export function deleteButton({ id, name }: Written, { what, path, remove, signIn
   button.hidden = !mayDelete(id);
   button.ariaLabel = `Delete the ${what} from ${name}`;
 
-  // Nothing is kept of what visitors delete themselves, so they press it twice.
+  // Nothing is kept of what visitors delete themselves, so they press it twice. That goes for an
+  // admin's own too, in case only their Google sign-in still works.
   let isSure = false;
   function say(text: string, label: string | null = null) {
     button.textContent = text;
@@ -57,7 +58,7 @@ export function deleteButton({ id, name }: Written, { what, path, remove, signIn
   });
 
   button.addEventListener("click", async () => {
-    if (!canModerate() && !isSure) {
+    if (!isSure && (mine.has(id) || !canModerate())) {
       isSure = true;
       say("Delete for good?");
       button.focus(); // Safari doesn't focus a button that's clicked, and leaving it means no
