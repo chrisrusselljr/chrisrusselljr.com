@@ -44,7 +44,7 @@ import Studio from "../../layouts/Studio.astro";
 
     <h2>Claude</h2>
     <p id="connect-help" class="hint">
-      Claude can write drafts here for you to finish. In Claude's settings, add a custom connector
+      Claude can write drafts here for you to finish. In Claude’s settings, add a custom connector
       with this address: <code id="address"></code>
     </p>
     <ul id="connections"></ul>
@@ -83,7 +83,7 @@ import Studio from "../../layouts/Studio.astro";
 
   function postRow({ id, title, description, note, editedBy, updatedAt, live, edited }: Summary) {
     const about = [`${editedBy === "Claude" ? "Claude" : "You"} edited ${timeAgo(updatedAt)}`];
-    if (live && edited) about.push("has changes that aren't on the site yet");
+    if (live && edited) about.push("has changes that aren’t on the site yet");
     if (note) about.push("has a note from Claude");
     const link = make(
       "a",
