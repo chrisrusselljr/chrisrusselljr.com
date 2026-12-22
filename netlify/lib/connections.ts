@@ -18,7 +18,17 @@ import type { Context } from "@netlify/functions";
 import { z } from "zod";
 import { openAccounts, type Person, type Right, RIGHTS, rightsOf } from "./accounts.ts";
 import { type App, findApp } from "./apps.ts";
-import { bearer, newSecret, ownerKey, sameText, seal, sign, unseal, whoIs } from "./auth.ts";
+import {
+  bearer,
+  type Me,
+  newSecret,
+  ownerKey,
+  sameText,
+  seal,
+  sign,
+  unseal,
+  whoIs,
+} from "./auth.ts";
 import { openBlobs } from "./posts.ts";
 import { Refused } from "./studio.ts";
 import { tidyLine } from "./submissions.ts";
@@ -112,7 +122,7 @@ const isForUs = (resource: string | null | undefined, origin: string) =>
 /** Where to send someone once they've said yes, and which app they allowed. */
 export async function approve(
   asked: ConnectRequest,
-  person: Person,
+  { person, askedAt }: Me,
   origin: string,
   context: Context,
 ) {
@@ -126,7 +136,7 @@ export async function approve(
     redirectUri: asked.redirect_uri,
     challenge: asked.code_challenge,
     can: within(asked.can, person),
-    approvedAt: Date.now(),
+    approvedAt: askedAt,
   };
   const url = new URL(asked.redirect_uri);
   url.searchParams.set("code", await seal("code", code, CODE_SECONDS, context));
@@ -218,8 +228,11 @@ export function openConnections(context: Context) {
   async function callerFor(connection: Connection | null): Promise<Caller | null> {
     if (!connection || (connection.token && connection.token.expires <= Date.now())) return null;
     const person = await openAccounts(context).get(connection.person);
-    if (!person) return null;
-    const { id, app } = connection;
+    // Getting a new passkey link ends everything before it, even what was being made meanwhile.
+    if (!person || Date.parse(connection.createdAt) <= (person.replacedAt ?? 0)) return null;
+    const { id } = connection;
+    // So that a token named "Claude" can't pass for the real one.
+    const app = connection.token ? `${connection.app} (token)` : connection.app;
     return { id, person, app, can: within(connection.can, person) };
   }
 
@@ -246,7 +259,7 @@ export function openConnections(context: Context) {
         app: code.app,
         client: code.client,
         can: code.can,
-        createdAt: new Date().toISOString(),
+        createdAt: new Date(code.approvedAt).toISOString(),
         refresh: { now: refresh, at: Date.now() },
       };
       await blobs.setJSON(key(code.id), connection);
@@ -256,14 +269,14 @@ export function openConnections(context: Context) {
     renew,
 
     /** Makes an access token. This is the only time it can be read. */
-    async makeToken({ name, can, days }: TokenRequest, person: Person) {
+    async makeToken({ name, can, days }: TokenRequest, { person, askedAt }: Me) {
       const [id, secret] = [randomUUID(), newSecret()];
       const connection: Connection = {
         id,
         person: person.id,
         app: name,
         can: within(can, person),
-        createdAt: new Date().toISOString(),
+        createdAt: new Date(askedAt).toISOString(),
         token: { hash: await sign("token", secret, context), expires: Date.now() + days * DAY },
       };
       await blobs.setJSON(key(id), connection);

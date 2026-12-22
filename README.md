@@ -192,7 +192,7 @@ flowchart LR
 | Another site posing          | Writes must come from this site's own pages                                                       |
 | A stranger's app             | It has to say who it is at an address it controls, and gets a one-minute code that works once     |
 | Someone I let in             | I see who did what, and removing them stops them and their apps right away                        |
-| Something I didn't expect    | I get an email when a passkey is added, or someone uses a link                                    |
+| Something I didn't expect    | I get an email when a passkey or token is made, or a link is used                                 |
 
 ## Who's reading
 
