@@ -17,7 +17,7 @@ import { record } from "../lib/activity.ts";
 import { endOtherSessions, type Me, ownerKey } from "../lib/auth.ts";
 import { readJson } from "../lib/body.ts";
 import { askForPasskey, askToAdd, savePasskey } from "../lib/passkeys.ts";
-import { turnOff, worksHere } from "../lib/password.ts";
+import { turnOff, turnOn, worksHere } from "../lib/password.ts";
 import { fail, reply, withCookies } from "../lib/reply.ts";
 import { mustBeFresh, refusals, Refused, signedInOnly } from "../lib/studio.ts";
 
@@ -42,8 +42,8 @@ const account = signedInOnly(async (request, context, me: Me) => {
       return reply({
         ...describe(person),
         signedInWith: { by: me.by, passkey: me.passkey },
-        // Only I have one, and it stays until I've shown that I don't need it.
-        password: person.role === "owner" && (await worksHere(request, context)),
+        // Only I have one, and it stays on until I've shown that I don't need it.
+        password: person.role === "owner" ? await passwordState(request, context) : null,
       });
 
     case "POST passkeys": {
@@ -78,6 +78,11 @@ const account = signedInOnly(async (request, context, me: Me) => {
       await endOtherSessions(request, context); // some may have used it
       return reply({ ok: true });
 
+    case "PUT password":
+      mustBeFresh(me);
+      await turnOn(request, me, context);
+      return reply({ ok: true });
+
     case "DELETE sessions":
       await endOtherSessions(request, context);
       await record(context, { who: person.name, did: "signed out everywhere else" });
@@ -87,6 +92,9 @@ const account = signedInOnly(async (request, context, me: Me) => {
       return fail(405, "Not allowed.");
   }
 });
+
+const passwordState = async (request: Request, context: Context) =>
+  (await worksHere(request, context)) ? "on" : "off";
 
 const describe = ({ name, role, passkeys }: Person) => ({
   me: { name, role },

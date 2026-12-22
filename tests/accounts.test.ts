@@ -156,13 +156,49 @@ test("my password works until I've signed in with a passkey and turned it off", 
 
   const works = async () => (await me.call(account, "GET", ACCOUNT)).data.password;
   assert.equal(await signIn(me, key), 200);
-  assert.equal(await works(), true);
+  assert.equal(await works(), "on");
   assert.equal(await turnOffPassword(me), 200);
-  assert.equal(await works(), false);
+  assert.equal(await works(), "off");
   assert.equal(await isIn(me), true);
   assert.equal(await isIn(elsewhere), false);
   assert.equal(await usePassword(browser()), 403);
   assert.equal(await signIn(browser(), key), 200);
+});
+
+const turnOnPassword = async ({ call }: Browser) =>
+  (await call(account, "PUT", `${ACCOUNT}/password`, undefined, { part: "password" })).status;
+
+test("I can turn my password back on, but only with a passkey", async () => {
+  const { me, key } = await owner();
+  const sam = browser();
+  await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "admin"));
+  assert.equal(await turnOnPassword(browser()), 401);
+  assert.equal(await turnOnPassword(sam), 403);
+  assert.equal((await sam.call(account, "GET", ACCOUNT)).data.password, null);
+  assert.equal(await usePassword(browser()), 403);
+
+  mock.timers.enable({ apis: ["Date"], now: Date.now() + 11 * 60_000 });
+  assert.equal(await turnOnPassword(me), 403); // that was too long ago
+  assert.equal(await signIn(me, key), 200);
+  assert.equal(await turnOnPassword(me), 200);
+  assert.match(emails.at(-1)!.text, /turned back on/);
+  const withPassword = browser();
+  assert.equal(await usePassword(withPassword), 200);
+  assert.equal(await turnOffPassword(me), 200);
+  assert.equal(await isIn(withPassword), false);
+  assert.equal(await usePassword(browser()), 403);
+});
+
+test("turning the password on doesn't stop a new one from ending what the old one signed", async () => {
+  const { me, key } = await owner();
+  const { token } = await connect(me);
+  const old = process.env.GUESTBOOK_KEY;
+  process.env.GUESTBOOK_KEY = "a-completely-new-password";
+  assert.equal(await signIn(me, key), 200);
+  assert.equal(await turnOnPassword(me), 200);
+  assert.equal(await usePassword(browser(), "a-completely-new-password"), 200);
+  process.env.GUESTBOOK_KEY = old;
+  assert.equal(await tools(token), 401);
 });
 
 test("if I lose every passkey, a new password in Netlify lets me in to replace them", async () => {

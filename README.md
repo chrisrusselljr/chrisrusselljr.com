@@ -163,7 +163,7 @@ flowchart LR
 | **Writer** | Write drafts, and see everything, but not change the public site |
 
 - **My password** (`GUESTBOOK_KEY`) signs me in until I've used a passkey. Then I turn it off at
-  `/studio/account/`, and there's nothing left to guess.
+  `/studio/account/`, and there's nothing left to guess. A passkey can turn it back on.
 - **If I lose every passkey,** I set a new `GUESTBOOK_KEY` in Netlify and deploy. It signs
   everyone out, disconnects every app, and works as my password again, so I can add a new passkey and
   remove the lost one. Two passkeys make this unlikely. For anyone else, I send a new link,
