@@ -191,6 +191,7 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
       Address, after chrisrusselljr.com/blog/
       <input id="slug" maxlength="80" autocapitalize="off" spellcheck="false" />
     </label>
+    <p id="problem" role="alert"></p>
     <ul id="blockers"></ul>
     <ul id="suggestions"></ul>
     <div class="actions">
@@ -438,8 +439,12 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     padding-left: 20px;
     font-size: 16px;
   }
+  #problem:empty,
   dialog ul:empty {
     display: none;
+  }
+  #problem {
+    color: #f0c078;
   }
   #slug:read-only {
     opacity: 0.6;

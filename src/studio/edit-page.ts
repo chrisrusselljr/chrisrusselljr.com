@@ -65,6 +65,7 @@ const hasChanges = () => Object.keys(changes()).length > 0;
 
 const showError = (error: unknown) => {
   status.textContent = (error as Error).message;
+  find("#problem").textContent = (error as Error).message; // the bar is hard to see behind a dialog
 };
 
 // Saving
@@ -125,6 +126,7 @@ async function afterSaving(action: () => Promise<void>) {
 /** Updates everything around the text. The text itself is left alone. */
 function show(next: PostState) {
   state = next;
+  find("#problem").textContent = "";
   const { live, note } = state.post;
   status.textContent = !live
     ? "Draft saved"
@@ -294,7 +296,12 @@ function connectButtons() {
   publish.addEventListener("click", () =>
     afterSaving(async () => {
       publish.disabled = true;
-      show(await call<PostState>("POST", `${path}/publish`, { version: state.version }));
+      try {
+        show(await call<PostState>("POST", `${path}/publish`, { version: state.version }));
+      } catch (error) {
+        publish.disabled = false; // so that I can try again
+        throw error;
+      }
       publishing.close();
       showToast("It's on your site.", { text: "View it", href: `/blog/${state.post.slug}/` });
     }),
