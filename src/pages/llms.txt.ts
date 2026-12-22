@@ -16,6 +16,10 @@ const jobs = resume.work
   })
   .join("\n");
 
+const skills = resume.skills
+  .map(({ name, keywords }) => `- ${name}: ${keywords.join(", ")}`)
+  .join("\n");
+
 export async function GET({ url, locals }: APIContext) {
   // This site's own address, so the guide works on a preview too.
   const link = (path: string) => new URL(path, url).href;
@@ -70,6 +74,10 @@ it's shown publicly. Send the token with each reply:
 ## About Chris
 
 ${resume.basics.summary}
+
+### What Chris knows
+
+${skills}
 
 ### Work history
 
