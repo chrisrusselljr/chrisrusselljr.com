@@ -7,7 +7,6 @@ import type { Config } from "@netlify/edge-functions";
 
 export const config: Config = {
   path: "/*",
-  header: { "x-never-sent": true },
   rateLimit: { windowLimit: 300, windowSize: 180, aggregateBy: ["ip", "domain"] },
 };
 

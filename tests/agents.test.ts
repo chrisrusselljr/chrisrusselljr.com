@@ -18,7 +18,6 @@ const MESSAGE = { name: "Ada", email: "ada@example.com", message: "Hello!" };
 const context = {
   deploy: { context: "deploy-preview" },
   ip: "1.1.1.1",
-  ip: "1.1.1.1",
   waitUntil: (work: Promise<unknown>) => background.push(work),
 } as unknown as Context;
 
