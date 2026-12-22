@@ -1,9 +1,10 @@
 /** The rules for what visitors can send: guestbook notes and private messages. */
 import type { Context } from "@netlify/functions";
 import { emailMe } from "./email.ts";
-import { findProblem, tidy } from "./moderation.ts";
+import { findProblem, tidy, tidyLine } from "./moderation.ts";
 import type { Limits } from "./slots.ts";
 import { type Note, openStore } from "./store.ts";
+import { isPosingAsMe, type Visitor } from "./visitors.ts";
 
 type Input = Record<string, unknown>;
 
@@ -21,6 +22,8 @@ interface PerDay {
   each: number;
   all: number;
 }
+
+export const NOT_MY_NAME = "That's my name. Please use yours.";
 
 /** Something was wrong with what was sent. The message is safe to show the sender. */
 export class Rejected extends Error {
@@ -52,14 +55,23 @@ export async function claim(
   };
 }
 
-/** Adds a note to the guestbook and emails me about it. */
-export async function leaveNote(input: Input, context: Context, verifiedAs?: string) {
+/**
+ * Adds a note to the guestbook and emails me about it. A visitor who signed in with Google goes by
+ * the name and email Google gave, whatever else was sent.
+ */
+export async function leaveNote(
+  input: Input,
+  context: Context,
+  verifiedAs?: string,
+  visitor?: Visitor,
+) {
   const createdAt = new Date().toISOString();
   const note: Note = {
-    name: tidyLine(input.name),
+    name: visitor?.name ?? tidyLine(input.name),
     message: tidy(input.message),
     createdAt,
     verifiedAs,
+    signedIn: visitor && true,
   };
   if (isBot(input)) return { note };
 
@@ -68,11 +80,13 @@ export async function leaveNote(input: Input, context: Context, verifiedAs?: str
   checkLength(note.message, NOTE.message);
   const problem = findProblem(note.name) ?? findProblem(note.message);
   if (problem) throw new Rejected(422, problem);
-  const email = checkOptionalEmail(input.email);
+  if (visitor && isPosingAsMe(visitor)) throw new Rejected(422, NOT_MY_NAME);
+  const email = visitor ? visitor.email : checkOptionalEmail(input.email);
 
   const store = openStore(context);
   await claim(store, "notes", NOTE.perDay, context);
   const added = await store.add(note);
+  if (visitor) await keepQuietly(() => store.keepOwner(added.id, visitor.account));
   if (email) await keepQuietly(() => store.keepAddress(added.id, email));
 
   // The note is already up, so a failed email shouldn't look like a failed note.
@@ -160,13 +174,9 @@ export function checkOptionalEmail(value: unknown) {
   return email;
 }
 
-/** What they wrote is already up, so failing to keep their address shouldn't look like it isn't. */
+/** What they wrote is already up, so failing to keep who they are shouldn't look like it isn't. */
 export async function keepQuietly(keep: () => Promise<void>) {
-  await keep().catch((error) => console.error("Couldn't keep an address:", error.message));
-}
-
-export function tidyLine(value: unknown) {
-  return tidy(value).replace(/\s+/g, " ");
+  await keep().catch((error) => console.error("Couldn't keep who wrote something:", error.message));
 }
 
 export function checkLength(text: string, limit: number) {

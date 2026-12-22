@@ -1,4 +1,5 @@
 ---
+import { isGoogleOn } from "../../netlify/lib/visitors.ts";
 import Base from "../layouts/Base.astro";
 ---
 
@@ -63,6 +64,18 @@ import Base from "../layouts/Base.astro";
       from the site too, and you can ask me to do that at any time. The email I already got stays in
       my inbox until I delete it, and Resend may keep a copy.
     </p>
+    {isGoogleOn() && (
+      <p>
+        <strong>If you sign in with Google:</strong> it’s optional. Google gives me your name, email
+        and profile picture, and I don’t use the picture. A cookie keeps you signed in for 30 days,
+        or until you sign out, and it’s only used when you post. Nothing is stored on the site until
+        you do. Then your name shows with what you wrote, marked “via Google”, and your email is
+        kept like one you’d typed, as described above. I also keep the number Google gives your
+        account, privately, so I can tell which notes and replies are yours. It’s deleted along with
+        them. Google knows that you signed in here. You can disconnect this site in{" "}
+        <a href="https://myaccount.google.com/connections">your Google Account</a>.
+      </p>
+    )}
     <p>
       <strong>If you ask for new posts by email:</strong> I keep your address, when you gave it and
       the page you were on. I haven’t started sending emails yet. The first one will ask you to

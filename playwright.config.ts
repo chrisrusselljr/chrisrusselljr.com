@@ -1,6 +1,6 @@
 /**
  * Browser tests, run headless against a full local copy of the site. The local server
- * keeps notes in a throwaway store and catches emails, so nothing here is real.
+ * keeps notes in a throwaway store, catches emails and stands in for Google, so nothing here is real.
  */
 import { defineConfig, devices } from "@playwright/test";
 import { CAUGHT_EMAILS, PASSKEY, PASSWORD } from "./tests/browser/fixtures.ts";
@@ -44,6 +44,8 @@ export default defineConfig({
     env: {
       GUESTBOOK_KEY: PASSWORD,
       RESEND_API_KEY: "not-a-real-key",
+      GOOGLE_SIGN_IN_ID: "not-a-real-id",
+      GOOGLE_SIGN_IN_SECRET: "not-a-real-secret",
       CAUGHT_EMAILS,
       NODE_OPTIONS: "--import ./tests/browser/catch-email.mjs",
     },

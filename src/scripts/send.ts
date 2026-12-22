@@ -14,6 +14,7 @@ export async function sendForm(form: HTMLFormElement, url: string) {
   }
   const data = await res.json().catch(() => null);
   if (res.ok && data) return data;
+  if (res.status === 401) form.dispatchEvent(new Event("signed-out"));
   // Netlify's own limit answers without a reason.
   const reason =
     res.status === 429
@@ -24,7 +25,7 @@ export async function sendForm(form: HTMLFormElement, url: string) {
 
 /** Runs `send` when the form is submitted, and shows its error in the form if it fails. */
 export function onSubmit(form: HTMLFormElement, send: () => Promise<void>) {
-  const button = form.querySelector("button")!;
+  const button = form.querySelector<HTMLButtonElement>("button.send")!;
   const status = form.querySelector<HTMLElement>("[role=status]")!;
 
   button.addEventListener("animationend", () => button.classList.remove("sent"));

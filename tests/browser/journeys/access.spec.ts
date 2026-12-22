@@ -32,6 +32,8 @@ test("the menu can be skipped, and a note signed, with only a keyboard", async (
 
   const text = `Signed without a mouse on ${project.name}`;
   await tab(page, browserName);
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeFocused();
+  await tab(page, browserName);
   await expect(page.getByLabel("Your name")).toBeFocused();
   await page.keyboard.type("Ada");
   await tab(page, browserName);
