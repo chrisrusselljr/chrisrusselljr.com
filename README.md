@@ -73,6 +73,7 @@ flowchart LR
 netlify/functions/                the guestbook, the studio, and Claude's connection
 netlify/lib/                      storage, sign-in, and the rules for notes and posts
 src/config.ts                     name, description and links
+src/components/                   the email link, which copies the address
 src/layouts/                      page shell, and how a post looks
 src/pages/                        one file per page, with the 2021 posts in blog/
 src/studio/                       the editor, which runs in the browser
