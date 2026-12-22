@@ -1,0 +1,294 @@
+/** Signing in with Google, with a stand-in for Google and a local copy of Netlify Blobs. */
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { afterEach, beforeEach, mock, test } from "node:test";
+import type { Context } from "@netlify/functions";
+import guestbook from "../netlify/functions/guestbook.mts";
+import replies from "../netlify/functions/replies.mts";
+import submit from "../netlify/functions/submit.mts";
+import visitor from "../netlify/functions/visitor.mts";
+import { whoIs } from "../netlify/lib/auth.ts";
+import { openReplies } from "../netlify/lib/replies.ts";
+import { openStore } from "../netlify/lib/store.ts";
+import { isPosingAsMe } from "../netlify/lib/visitors.ts";
+import { EMAIL } from "../src/config.ts";
+import { startBlobs } from "./blobs.ts";
+import { ada, answerAsGoogle, idToken } from "./google.ts";
+import { signInAs } from "./passkey.ts";
+
+const SITE = "http://localhost";
+const context = { deploy: { context: "deploy-preview" }, ip: "1.1.1.1" } as Context;
+
+let stopBlobs: () => Promise<void>;
+let claims: Record<string, unknown>;
+let isForged: boolean;
+/** What the site sent to swap a code for a name. */
+let swapped: URLSearchParams | undefined;
+
+beforeEach(async () => {
+  stopBlobs = await startBlobs();
+  process.env.GUESTBOOK_KEY = "only-ever-used-in-these-tests";
+  process.env.RESEND_API_KEY = "test";
+  process.env.GOOGLE_SIGN_IN_ID = "our-id";
+  process.env.GOOGLE_SIGN_IN_SECRET = "our-secret";
+  claims = { aud: "our-id", ...ada };
+  isForged = false;
+  swapped = undefined;
+
+  mock.method(console, "warn", () => {}); // There's no cache to clear here.
+  mock.method(console, "error", () => {});
+  const realFetch = globalThis.fetch;
+  mock.method(globalThis, "fetch", async (url: string | URL, options?: RequestInit) => {
+    if (String(url).startsWith("https://api.resend.com/")) return new Response("{}");
+    if (options?.body instanceof URLSearchParams) swapped = options.body;
+    const answer = await answerAsGoogle(String(url), () => idToken(claims, isForged));
+    return answer ?? realFetch(url, options);
+  });
+});
+
+afterEach(async () => {
+  mock.timers.reset();
+  mock.restoreAll();
+  delete process.env.GOOGLE_SIGN_IN_ID;
+  delete process.env.GOOGLE_SIGN_IN_SECRET;
+  await stopBlobs();
+});
+
+const get = (path: string, cookie = "") =>
+  visitor(new Request(SITE + path, { headers: { Cookie: cookie } }), context);
+
+const cookieFrom = (response: Response, name: string) =>
+  response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .find((cookie) => cookie.startsWith(`${name}=`));
+
+async function leave(next = "/guestbook/") {
+  const response = await get(`/api/visitor/google?next=${encodeURIComponent(next)}`);
+  const google = new URL(response.headers.get("location")!);
+  return { google, trip: cookieFrom(response, "__Host-google")! };
+}
+
+/** Goes to Google and back. `nonce` is what Google was asked to repeat, unless a test changes it. */
+async function signIn({ next = "/guestbook/", nonce = "" } = {}) {
+  const { google, trip } = await leave(next);
+  claims = { nonce: nonce || google.searchParams.get("nonce"), ...claims };
+  const state = google.searchParams.get("state");
+  const response = await get(`/api/visitor/google/done?code=abc&state=${state}`, trip);
+  return {
+    to: response.headers.get("location"),
+    cookie: cookieFrom(response, "__Host-visitor"),
+    google,
+  };
+}
+
+function post(path: string, body: object, cookie = "", origin = SITE) {
+  const request = new Request(SITE + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie, Origin: origin },
+    body: JSON.stringify(body),
+  });
+  return submit(request, context);
+}
+const sign = (body: object, cookie?: string, origin?: string) =>
+  post("/api/guestbook/sign", { message: "Hello!", ...body }, cookie, origin);
+
+const readNotes = async () =>
+  (await (await guestbook(new Request(`${SITE}/api/guestbook`), context)).json()).notes;
+
+test("a visitor signs in and is asked for nothing but their name, email and picture", async () => {
+  const { to, cookie, google } = await signIn({ next: "/blog/empowerment/" });
+  assert.equal(to, "/blog/empowerment/#signed-in");
+  assert.equal(google.host, "accounts.google.com");
+  assert.equal(google.searchParams.get("scope"), "openid email profile");
+
+  assert.equal(swapped!.get("redirect_uri"), google.searchParams.get("redirect_uri"));
+  const challenge = createHash("sha256").update(swapped!.get("code_verifier")!).digest("base64url");
+  assert.equal(google.searchParams.get("code_challenge"), challenge);
+  assert.doesNotMatch(google.href, /our-secret/);
+
+  const who = await (await get("/api/visitor", cookie)).json();
+  assert.deepEqual(who, { visitor: { name: "Ada Lovelace", email: "ada@example.com" } });
+});
+
+test("a note goes by the account's name, and the email stays private", async () => {
+  const { cookie } = await signIn();
+  const sent = { asVisitor: "yes", name: "Someone Else", email: "other@example.com" };
+  assert.equal((await sign(sent, cookie)).status, 201);
+
+  const notes = await readNotes();
+  assert.equal(notes[0].name, "Ada Lovelace");
+  assert.equal(notes[0].signedIn, true);
+  assert.doesNotMatch(JSON.stringify(notes), /example\.com/);
+  const addresses = await openStore(context).listAddresses();
+  assert.deepEqual(addresses, [{ id: notes[0].id, email: "ada@example.com" }]);
+});
+
+test("whose account it was is kept privately, until what they wrote is deleted", async () => {
+  claims.sub = "1234567890";
+  const { cookie } = await signIn();
+  assert.doesNotMatch(await (await get("/api/visitor", cookie)).text(), /1234567890/);
+  const reply = { post: "empowerment", message: "Hi", asVisitor: "yes" };
+  assert.doesNotMatch(await (await sign({ asVisitor: "yes" }, cookie)).text(), /1234567890/);
+  assert.doesNotMatch(await (await post("/api/reply", reply, cookie)).text(), /1234567890/);
+  assert.doesNotMatch(JSON.stringify(await readNotes()), /1234567890/);
+
+  for (const store of [openStore(context), openReplies(context)]) {
+    const [id] = await store.listOwned("1234567890");
+    assert.ok(await store.find(id));
+    assert.deepEqual(await store.listOwned("123"), []);
+    await store.remove(id);
+    assert.deepEqual(await store.listOwned("1234567890"), []);
+  }
+});
+
+test("a reply does too", async () => {
+  const { cookie } = await signIn();
+  const reply = { post: "empowerment", message: "Good point.", asVisitor: "yes" };
+  assert.equal((await post("/api/reply", reply, cookie)).status, 201);
+  const request = new Request(`${SITE}/api/replies?post=empowerment`);
+  const body = await (await replies(request, context)).json();
+  assert.equal(body.replies[0].name, "Ada Lovelace");
+  assert.equal(body.replies[0].signedIn, true);
+  assert.doesNotMatch(JSON.stringify(body), /example\.com/);
+});
+
+test("nobody has to sign in, and nobody can say they did", async () => {
+  assert.equal((await sign({ name: "Grace", signedIn: true })).status, 201);
+  assert.equal((await readNotes())[0].signedIn, undefined);
+  assert.equal((await sign({ name: "Grace", asVisitor: "yes" })).status, 401);
+  assert.equal((await sign({ asVisitor: "yes" }, "__Host-visitor=made.up")).status, 401);
+});
+
+test("another site can't post as a visitor or sign them out", async () => {
+  const { cookie } = await signIn();
+  assert.equal((await sign({ asVisitor: "yes" }, cookie, "https://evil.example")).status, 401);
+  const headers = { Cookie: cookie!, Origin: "https://evil.example" };
+  const request = new Request(`${SITE}/api/visitor`, { method: "DELETE", headers });
+  assert.equal((await visitor(request, context)).status, 403);
+});
+
+test("a visitor's sign-in never opens the studio, even with my own email", async () => {
+  await signInAs("owner", context);
+  claims = { ...claims, name: "Chris Russell", email: EMAIL };
+  const { cookie } = await signIn();
+  const token = cookie!.split("=")[1];
+  for (const name of ["__Host-visitor", "__Host-studio"]) {
+    const request = new Request(SITE, { headers: { Cookie: `${name}=${token}` } });
+    assert.equal(await whoIs(request, context), null);
+  }
+});
+
+test("and a studio sign-in isn't a visitor", async () => {
+  const cookie = await signInAs("owner", context);
+  const value = cookie.split("=")[1];
+  const who = await get("/api/visitor", `${cookie}; __Host-visitor=${value}`);
+  assert.deepEqual(await who.json(), { visitor: null });
+});
+
+test("an account with my name needs my address too", async () => {
+  claims.name = "Chris Russell Jr.";
+  const { cookie: poser } = await signIn();
+  assert.equal((await sign({ asVisitor: "yes" }, poser)).status, 422);
+  const reply = { post: "empowerment", message: "Hi", asVisitor: "yes" };
+  assert.equal((await post("/api/reply", reply, poser)).status, 422);
+
+  claims = { aud: "our-id", ...ada, name: "Chris Russell Jr.", email: EMAIL };
+  const { cookie: me } = await signIn();
+  assert.equal((await sign({ asVisitor: "yes" }, me)).status, 201);
+
+  claims = { aud: "our-id", ...ada, name: "Chris Russell", email: EMAIL, email_verified: false };
+  const { cookie: unchecked } = await signIn();
+  assert.equal((await sign({ asVisitor: "yes" }, unchecked)).status, 422);
+});
+
+test("my name is recognized however it's dressed up, and other people's are left alone", () => {
+  const mine = [
+    "Chris Russell",
+    "ChrisRussell",
+    "C h r i s Russell",
+    "Christopher Russell",
+    "Chris J. Russell Jr.",
+    "Russell, Chris",
+    "Chrís Russéll",
+    "Ｃｈｒｉｓ Ｒｕｓｓｅｌｌ",
+    "\u0421hris Russell", // a Cyrillic С
+    "Chris Russ\u0435ll", // a Cyrillic е
+    "CHRIS RUSSEII",
+    "Chr1s Russe11",
+    "Chris\u200B Rus\u200Bsell",
+    "Christopher Rus\u200Bsell",
+    "Chris\u3164Russell", // a letter that looks like a space
+    "Christopher\u3164Russell",
+    "Chris Russel",
+  ];
+  for (const name of mine) assert.ok(isPosingAsMe({ name }), name);
+  const others = ["Christine Russell", "Chris Martin", "Russell Crowe", "Bertrand Russell", "Крис"];
+  for (const name of others) assert.ok(!isPosingAsMe({ name }), name);
+});
+
+test("an answer that isn't Google's, or isn't for this sign-in, is refused", async () => {
+  const wrong: [string, Record<string, unknown>][] = [
+    ["for another site", { aud: "someone-else" }],
+    ["from somebody else", { iss: "https://evil.example" }],
+    ["too old", { exp: Math.floor(Date.now() / 1000) - 60 }],
+    ["nameless", { name: "" }],
+  ];
+  for (const [why, change] of wrong) {
+    claims = { aud: "our-id", ...ada, ...change };
+    const { to, cookie } = await signIn();
+    assert.equal(to, "/guestbook/#sign-in-failed", why);
+    assert.equal(cookie, undefined, why);
+  }
+
+  claims = { aud: "our-id", ...ada };
+  assert.equal((await signIn({ nonce: "from-another-sign-in" })).cookie, undefined);
+
+  claims = { aud: "our-id", ...ada };
+  isForged = true;
+  assert.equal((await signIn()).cookie, undefined);
+});
+
+test("only the browser that asked can come back", async () => {
+  const [mine, other] = [await leave(), await leave()];
+  const state = mine.google.searchParams.get("state");
+  for (const trip of ["", other.trip, "__Host-google=made.up"]) {
+    const response = await get(`/api/visitor/google/done?code=abc&state=${state}`, trip);
+    assert.equal(response.headers.get("location"), "/guestbook/#sign-in-failed");
+    assert.equal(cookieFrom(response, "__Host-visitor"), undefined);
+  }
+  assert.equal(swapped, undefined, "Google was never asked");
+});
+
+test("pressing Cancel goes back without a fuss", async () => {
+  const { google, trip } = await leave("/blog/empowerment/");
+  const state = google.searchParams.get("state");
+  const response = await get(`/api/visitor/google/done?error=access_denied&state=${state}`, trip);
+  assert.equal(response.headers.get("location"), "/blog/empowerment/");
+});
+
+test("it can't be used to send people to another site", async () => {
+  for (const next of ["https://evil.example/", "//evil.example/", "/\\evil.example/", "/studio/"]) {
+    assert.equal((await signIn({ next })).to, "/guestbook/#signed-in", next);
+    claims = { aud: "our-id", ...ada };
+  }
+});
+
+test("a sign-in ends after 30 days, or with the visitor", async () => {
+  const { cookie } = await signIn();
+  const headers = { Cookie: cookie!, Origin: SITE };
+  const request = new Request(`${SITE}/api/visitor`, { method: "DELETE", headers });
+  assert.match((await visitor(request, context)).headers.get("set-cookie")!, /=; .*Max-Age=0/);
+
+  mock.timers.enable({ apis: ["Date"], now: Date.now() + 31 * 24 * 60 * 60 * 1000 });
+  assert.deepEqual(await (await get("/api/visitor", cookie)).json(), { visitor: null });
+});
+
+test("without the settings it's off", async () => {
+  const { cookie } = await signIn();
+  delete process.env.GOOGLE_SIGN_IN_SECRET;
+  assert.equal((await get("/api/visitor/google")).status, 404);
+  assert.deepEqual(await (await get("/api/visitor", cookie)).json(), { visitor: null });
+  assert.equal((await sign({ asVisitor: "yes" }, cookie)).status, 401);
+  assert.equal((await sign({ name: "Grace" })).status, 201);
+});
