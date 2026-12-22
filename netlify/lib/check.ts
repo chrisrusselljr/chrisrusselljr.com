@@ -25,7 +25,12 @@ export const Fields = z.object({
     .string()
     .max(200_000)
     .describe(
-      "The post in GitHub-flavored Markdown. Start headings at ##. No raw HTML, footnotes or task lists.",
+      "The post in Markdown, with everything the studio's editor can do: ## headings and ### small " +
+        "headings, **bold**, *italic*, ~~struck out~~, `code`, [links](https://…), - bulleted and " +
+        "1. numbered lists (indent to nest them), > quotes, --- dividers, | tables | with a header " +
+        "row, and fenced code blocks, which are colored if you name the language, like ```ts. Put " +
+        'an image on a line of its own: ![what it shows](/media/….webp "Caption"). add_image makes ' +
+        "that line for you. No raw HTML, footnotes or task lists.",
     ),
 });
 export type Fields = z.infer<typeof Fields>;
@@ -63,5 +68,7 @@ export function findSuggestions(post: Fields) {
     tips.push("The title is already the main heading. Start headings in the post at ##.");
   if (imageAltsIn(post.body).some((alt) => !alt))
     tips.push("Describe each image, for people who can’t see it and for image search.");
+  if (/!\[[^\]]*\]\(\s*<?(https?:)?\/\//i.test(post.body))
+    tips.push("An image on another site can vanish. Copy it to this one, so that it lasts.");
   return tips;
 }
