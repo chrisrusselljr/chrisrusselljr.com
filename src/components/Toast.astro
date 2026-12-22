@@ -53,6 +53,20 @@
     flex: none;
     padding: 4px 0;
   }
+  /* On phones, the link goes under the message instead of squeezing it. */
+  @media (max-width: 480px) {
+    #toast {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+    span {
+      flex: 1;
+    }
+    a {
+      width: 100%;
+      padding-left: 30px;
+    }
+  }
   .problem svg {
     display: none;
   }

@@ -5,7 +5,7 @@
 import type { APIContext } from "astro";
 import resume from "../../public/resume.json";
 import { MCP_PATH } from "../public-mcp.ts";
-import { DESCRIPTION, EMAIL, GITHUB, LINKEDIN, NAME } from "../config.ts";
+import { DESCRIPTION, EMAIL, GITHUB, LINKEDIN, NAME, X } from "../config.ts";
 import { cachePage, listPosts } from "../lib/posts.ts";
 
 export const prerender = false;
@@ -103,6 +103,7 @@ ${posts}
 
 - [Blog](${link("/blog/")}), also as [RSS](${link("/rss.xml")})
 - [LinkedIn](${LINKEDIN})
+- [X](${X})
 - [GitHub](${GITHUB})
 - Email: ${EMAIL}
 `,

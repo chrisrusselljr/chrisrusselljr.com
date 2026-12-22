@@ -4,7 +4,7 @@
  * not to someone else with my name.
  */
 import resume from "../../public/resume.json";
-import { GITHUB, LINKEDIN, NAME } from "../config";
+import { GITHUB, LINKEDIN, NAME, X } from "../config";
 
 /** What search results say about me. They have room for more than the line under my name. */
 export const SUMMARY =
@@ -31,5 +31,5 @@ export const person = (site: URL) => ({
     url,
   })),
   knowsAbout: ["Procurement", "Supply chain management", "AI agents", "Model Context Protocol"],
-  sameAs: [LINKEDIN, GITHUB],
+  sameAs: [LINKEDIN, X, GITHUB],
 });

@@ -44,7 +44,7 @@ import SendButton from "../../components/SendButton.astro";
 <script>
   import { canModerate, setRole } from "../../lib/owner";
   import { onSubmit, sendForm, toName } from "../../scripts/send";
-  import { showToast } from "../../scripts/toast";
+  import { FOLLOW, showToast } from "../../scripts/toast";
 
   type Note = { id: string; name: string; message: string; createdAt: string; verifiedAs?: string };
 
@@ -106,7 +106,7 @@ import SendButton from "../../components/SendButton.astro";
   onSubmit(form, async () => {
     const { note } = await sendForm(form, "/api/guestbook/sign");
     form.reset();
-    showToast(`Your note is up. Thanks for stopping by${toName(note.name)}`);
+    showToast(`Your note is up. Thanks for stopping by${toName(note.name)}`, { link: FOLLOW });
     // Shown from the reply, because the list can come from a cache that's a moment behind.
     const item = render(note);
     item.className = "just-posted";
