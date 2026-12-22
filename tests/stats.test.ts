@@ -1,11 +1,7 @@
 /** Runs the counter against a local copy of Netlify Blobs. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, beforeEach, mock, test } from "node:test";
-import { BlobsServer } from "@netlify/blobs/server";
 import type { Context } from "@netlify/functions";
 import countAgents from "../netlify/edge-functions/count-agents.ts";
 import count from "../netlify/functions/count.mts";
@@ -14,6 +10,7 @@ import { nameAgent } from "../netlify/lib/agents.ts";
 import { sessionCookie } from "../netlify/lib/auth.ts";
 import { summarize, summarizePost } from "../netlify/lib/report.ts";
 import { openStats, recordAgentAction } from "../netlify/lib/stats.ts";
+import { startBlobs } from "./blobs.ts";
 
 const ORIGIN = "https://site.test";
 const POST = "/blog/a-post/";
@@ -25,24 +22,17 @@ const context = {
   waitUntil: (promise: Promise<unknown>) => waiting.push(promise),
 } as unknown as Context;
 
-let directory: string;
-let server: BlobsServer;
+let stopBlobs: () => Promise<void>;
 
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "stats-"));
-  server = new BlobsServer({ directory, token: "test" });
-  const { port } = await server.start();
-  const url = `http://localhost:${port}`;
-  const settings = { edgeURL: url, uncachedEdgeURL: url, siteID: "test", token: "test" };
-  process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify(settings)).toString("base64");
+  stopBlobs = await startBlobs();
   process.env.GUESTBOOK_KEY = "only-used-in-these-tests";
   waiting = [];
 });
 
 afterEach(async () => {
   mock.timers.reset();
-  await server.stop();
-  await rm(directory, { recursive: true });
+  await stopBlobs();
 });
 
 const view = (changes: object = {}) => ({

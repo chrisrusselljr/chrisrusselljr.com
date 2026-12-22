@@ -3,18 +3,15 @@
  * tests cover real reads and writes without touching the live site. Emails are caught.
  */
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { getStore } from "@netlify/blobs";
-import { BlobsServer } from "@netlify/blobs/server";
 import type { Context } from "@netlify/functions";
 import guestbook from "../netlify/functions/guestbook.mts";
 import submit from "../netlify/functions/submit.mts";
 import { session } from "../netlify/lib/session.ts";
 import { openStore } from "../netlify/lib/store.ts";
 import { sendMessage } from "../netlify/lib/submissions.ts";
+import { startBlobs } from "./blobs.ts";
 
 const PASSWORD = "only-ever-used-in-these-tests";
 const SITE = "http://localhost";
@@ -23,18 +20,12 @@ const from = (ip: string) => ({ deploy: { context: "deploy-preview" }, ip }) as 
 const context = from("1.1.1.1");
 const crowd = (person: number) => `2.2.2.${person}`;
 
-let directory: string;
 let emails: { to: string; subject: string; text: string; reply_to?: string }[];
 let emailWorks: boolean;
-let server: BlobsServer;
+let stopBlobs: () => Promise<void>;
 
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "guestbook-"));
-  server = new BlobsServer({ directory, token: "test" });
-  const { port } = await server.start();
-  const url = `http://localhost:${port}`;
-  const settings = { edgeURL: url, uncachedEdgeURL: url, siteID: "test", token: "test" };
-  process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify(settings)).toString("base64");
+  stopBlobs = await startBlobs();
   process.env.GUESTBOOK_KEY = PASSWORD;
   process.env.RESEND_API_KEY = "test";
 
@@ -52,8 +43,7 @@ beforeEach(async () => {
 afterEach(async () => {
   mock.timers.reset();
   mock.restoreAll();
-  await server.stop();
-  await rm(directory, { recursive: true });
+  await stopBlobs();
 });
 
 async function post(

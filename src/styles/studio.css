@@ -90,6 +90,22 @@ body.studio {
   display: none !important;
 }
 
+/* What a page is doing, or what went wrong. */
+.studio .status:not(:empty) {
+  margin-top: 14px;
+  color: var(--quiet);
+}
+.studio select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
 .studio dialog {
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px);

@@ -267,7 +267,7 @@ function connectButtons() {
   });
   find("#keep-mine").addEventListener("click", async () => {
     try {
-      state = await call<PostState>("GET", path);
+      show(await call<PostState>("GET", path));
       saved = state.post; // so that everything of mine that differs gets saved over it
       clash = false;
       find("#clash").hidden = true;
@@ -332,7 +332,6 @@ async function start() {
     `Work with me on a draft for chrisrusselljr.com. Read it with get_post (id ${id}), then tell me what you'd improve before you change anything.`,
   );
   editor = createEditor({
-    body: "",
     onChange: changed,
     onFiles: addImages,
     chooseImage: () => find("#image-file").click(),

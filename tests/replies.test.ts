@@ -3,12 +3,9 @@
  * local copy of Netlify Blobs, so nothing here touches the live site. Emails are caught.
  */
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readdir, readFile } from "node:fs/promises";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { getStore } from "@netlify/blobs";
-import { BlobsServer } from "@netlify/blobs/server";
 import type { Context } from "@netlify/functions";
 import repliesApi from "../netlify/functions/replies.mts";
 import studioReplies from "../netlify/functions/studio-replies.mts";
@@ -16,16 +13,16 @@ import submit from "../netlify/functions/submit.mts";
 import { sessionCookie } from "../netlify/lib/auth.ts";
 import { FILE_POSTS } from "../netlify/lib/check.ts";
 import { openReplies, type StoredReply } from "../netlify/lib/replies.ts";
+import { startBlobs } from "./blobs.ts";
 
 const SITE = "http://localhost";
 const POST = "empowerment";
 const PREVIEW = { deploy: { context: "deploy-preview" } };
 
 let background: Promise<unknown>[];
-let directory: string;
 let emails: { subject: string; text: string }[];
 let me: string;
-let server: BlobsServer;
+let stopBlobs: () => Promise<void>;
 
 /** A request's surroundings, as seen from one network address. */
 const from = (ip: string, params = {}) =>
@@ -37,12 +34,7 @@ const from = (ip: string, params = {}) =>
   }) as unknown as Context;
 
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "replies-"));
-  server = new BlobsServer({ directory, token: "test" });
-  const { port } = await server.start();
-  const url = `http://localhost:${port}`;
-  const settings = { edgeURL: url, uncachedEdgeURL: url, siteID: "test", token: "test" };
-  process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify(settings)).toString("base64");
+  stopBlobs = await startBlobs();
   process.env.GUESTBOOK_KEY = "only-ever-used-in-these-tests";
   process.env.RESEND_API_KEY = "test";
   me = sessionCookie(from("1.1.1.1")).split(";")[0];
@@ -62,8 +54,7 @@ afterEach(async () => {
   await Promise.all(background);
   mock.timers.reset();
   mock.restoreAll();
-  await server.stop();
-  await rm(directory, { recursive: true });
+  await stopBlobs();
 });
 
 async function send(path: string, body: unknown, ip = "1.1.1.1", headers = {}) {

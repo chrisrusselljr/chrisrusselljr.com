@@ -10,13 +10,12 @@ import { BLOCKS } from "./blocks";
 import { slashMenu } from "./slash-menu";
 
 interface Options {
-  body: string;
   onChange: () => void;
   onFiles: (files: File[]) => void;
   chooseImage: () => void;
 }
 
-export function createEditor({ body, onChange, onFiles, chooseImage }: Options) {
+export function createEditor({ onChange, onFiles, chooseImage }: Options) {
   /** Takes over a paste or drop only when it holds image files. */
   const takeImages = (data: DataTransfer | null) => {
     const files = [...(data?.files ?? [])].filter((file) => file.type.startsWith("image/"));
@@ -40,7 +39,6 @@ export function createEditor({ body, onChange, onFiles, chooseImage }: Options) 
       Markdown,
       slashMenu(chooseImage),
     ],
-    content: body,
     contentType: "markdown",
     editorProps: {
       attributes: {

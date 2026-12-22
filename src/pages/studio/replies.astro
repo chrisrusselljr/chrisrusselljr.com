@@ -6,7 +6,7 @@ import Studio from "../../layouts/Studio.astro";
 
 <Studio title="Replies">
   <h1>Replies</h1>
-  <p id="status" role="status">
+  <p id="status" class="status" role="status">
     Loading…
   </p>
 
@@ -116,26 +116,12 @@ import Studio from "../../layouts/Studio.astro";
 </script>
 
 <style>
-  #status:not(:empty) {
-    margin-top: 14px;
-    color: var(--quiet);
-  }
   .from {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     margin-top: 20px;
-  }
-  select {
-    min-height: 40px;
-    padding: 0 10px;
-    border: 1px solid var(--edge);
-    border-radius: 10px;
-    background: var(--panel);
-    color: var(--text);
-    font: inherit;
-    font-size: 16px;
   }
   h2 {
     margin-top: 40px;

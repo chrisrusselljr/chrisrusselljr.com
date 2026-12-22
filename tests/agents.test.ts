@@ -1,17 +1,16 @@
 /** Visits the site the way an AI agent does. Storage is a local copy, and emails are caught. */
 import assert from "node:assert/strict";
-import { access, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { BlobsServer } from "@netlify/blobs/server";
 import type { Context } from "@netlify/functions";
 import greetAgents from "../netlify/edge-functions/greet-agents.ts";
 import markdown from "../netlify/edge-functions/markdown.ts";
 import agentsMcp from "../netlify/functions/agents-mcp.mts";
 import { openStats } from "../netlify/lib/stats.ts";
 import resume from "../public/resume.json" with { type: "json" };
+import { startBlobs } from "./blobs.ts";
 
 const SITE = "http://localhost";
 const MESSAGE = { name: "Ada", email: "ada@example.com", message: "Hello!" };
@@ -23,19 +22,13 @@ const context = {
 
 let background: Promise<unknown>[];
 let client: Client;
-let directory: string;
 let emails: { to: string; text: string; reply_to?: string }[];
 let emailWorks: boolean;
 let guide: Response;
-let server: BlobsServer;
+let stopBlobs: () => Promise<void>;
 
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "agents-"));
-  server = new BlobsServer({ directory, token: "test" });
-  const { port } = await server.start();
-  const url = `http://localhost:${port}`;
-  const settings = { edgeURL: url, uncachedEdgeURL: url, siteID: "test", token: "test" };
-  process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify(settings)).toString("base64");
+  stopBlobs = await startBlobs();
   process.env.RESEND_API_KEY = "test";
 
   context.ip = "1.1.1.1";
@@ -66,8 +59,7 @@ afterEach(async () => {
   await client.close();
   await Promise.all(background);
   mock.restoreAll();
-  await server.stop();
-  await rm(directory, { recursive: true });
+  await stopBlobs();
 });
 
 async function call(name: string, input = {}) {

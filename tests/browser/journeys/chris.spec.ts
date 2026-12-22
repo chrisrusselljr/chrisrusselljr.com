@@ -58,3 +58,16 @@ test("what I type while offline is saved once I'm back", async ({ page, context 
   await page.reload();
   await expect(title).toHaveValue("Written on a plane");
 });
+
+test("signing out says so when it doesn't work", async ({ page, context }) => {
+  await signIn(page);
+  await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
+  const signOut = page.getByRole("button", { name: "Sign out" });
+  await context.setOffline(true);
+  await signOut.click();
+  await expect(page.locator("#toast")).toContainText("check your connection");
+
+  await context.setOffline(false);
+  await signOut.click();
+  await expect(page.getByLabel("Password")).toBeVisible({ timeout: 15_000 });
+});

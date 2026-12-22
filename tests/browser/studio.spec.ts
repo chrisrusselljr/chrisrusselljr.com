@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { PASSWORD } from "./fixtures.ts";
+import { PASSWORD, signIn } from "./fixtures.ts";
 
 test("I write a draft, watch the preview, and publish it", async ({ page, browser }, testInfo) => {
   test.slow(); // the local server prepares each page the first time it's opened
@@ -57,4 +57,56 @@ test("I write a draft, watch the preview, and publish it", async ({ page, browse
   await page.goto(address);
   await page.getByRole("link", { name: "Edit this post" }).click();
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(title);
+});
+
+test("when a draft changes somewhere else while I type, I choose which to keep", async ({
+  page,
+  baseURL,
+}) => {
+  test.slow();
+  await signIn(page);
+  await page.getByRole("button", { name: "New post" }).click();
+  const title = page.getByRole("textbox", { name: "Title" });
+  const status = page.getByRole("status").first();
+  const warning = page.getByRole("alert").filter({ hasText: "changed somewhere else" });
+  await title.fill("First");
+  await expect(status).toHaveText("Draft saved");
+
+  const api = `/api/studio/posts/${new URL(page.url()).searchParams.get("id")}`;
+  const read = async () => (await page.request.get(api)).json();
+  /** Types a title, and saves another one from somewhere else just before mine arrives. */
+  async function typeDuring(mine: string, theirs: string) {
+    let isFirst = true;
+    await page.route(`**${api}`, async (route) => {
+      if (route.request().method() !== "PUT" || !isFirst) return route.continue();
+      isFirst = false;
+      const data = { version: (await read()).version, changes: { title: theirs } };
+      const saved = await page.request.put(api, { data, headers: { Origin: baseURL! } });
+      expect(saved.status()).toBe(200);
+      await route.continue();
+    });
+    await title.fill(mine);
+    await expect(warning).toBeVisible({ timeout: 20_000 }); // four trips to the server
+    await expect(status).toHaveText("Not saved");
+    await expect(title).toHaveValue(mine);
+    expect((await read()).post.title).toBe(theirs);
+  }
+
+  await typeDuring("Mine", "Theirs");
+  await page.getByRole("button", { name: "Keep mine" }).click();
+  await expect(warning).toBeHidden();
+  await expect(status).toHaveText("Draft saved");
+  expect((await read()).post.title).toBe("Mine");
+
+  await typeDuring("Mine again", "Theirs again");
+  await page.getByRole("button", { name: "Use the newer version" }).click();
+  await expect(warning).toBeHidden();
+  await expect(title).toHaveValue("Theirs again");
+  await expect(status).toHaveText("Draft saved");
+
+  // Both wrote the same thing, so there's nothing left to save.
+  await typeDuring("The same", "The same");
+  await page.getByRole("button", { name: "Keep mine" }).click();
+  await expect(warning).toBeHidden();
+  await expect(status).toHaveText("Draft saved");
 });

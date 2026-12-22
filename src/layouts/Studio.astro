@@ -64,6 +64,7 @@ const links = [
 
 <script>
   import { isOwner, setOwner } from "../lib/owner";
+  import { showToast } from "../scripts/toast";
   import { call } from "../studio/api";
 
   const button = document.querySelector<HTMLButtonElement>("#sign-out");
@@ -71,9 +72,13 @@ const links = [
     button.hidden = !isOwner();
     addEventListener("signed-in", () => (button.hidden = false));
     button.addEventListener("click", async () => {
-      await call("DELETE", "session");
-      setOwner(false);
-      location.assign("/studio/");
+      try {
+        await call("DELETE", "session");
+        setOwner(false);
+        location.assign("/studio/");
+      } catch (error) {
+        showToast((error as Error).message); // so I don't walk away still signed in
+      }
     });
   }
 </script>

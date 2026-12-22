@@ -188,6 +188,9 @@ npm run test:speed     # that output on a slow phone
 listed with the test that takes it. Those run in the Chrome, Firefox and Safari engines, at desktop
 and phone sizes.
 
+Uploading an image always fails on a local copy, with "Use a JPEG, PNG, WebP or GIF image".
+Netlify's local tools read every upload as text, which breaks the file. It works on the site.
+
 The browser tests need a one-time `npx playwright install`. No test touches the live site or
 sends a real email. GitHub runs all of these on every pull request.
 

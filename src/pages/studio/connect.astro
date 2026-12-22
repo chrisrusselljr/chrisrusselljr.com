@@ -5,7 +5,7 @@ import Studio from "../../layouts/Studio.astro";
 
 <Studio title="Connect Claude">
   <h1>Connect Claude</h1>
-  <p id="status" role="status">
+  <p id="status" class="status" role="status">
     Loading…
   </p>
   <form hidden>
@@ -57,10 +57,6 @@ import Studio from "../../layouts/Studio.astro";
 </script>
 
 <style>
-  #status:not(:empty) {
-    margin-top: 14px;
-    color: var(--quiet);
-  }
   form {
     display: grid;
     gap: 20px;

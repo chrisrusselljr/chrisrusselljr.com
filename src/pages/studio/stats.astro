@@ -16,7 +16,7 @@ import Studio from "../../layouts/Studio.astro";
       <option value="365">the last year</option>
     </select>
   </label>
-  <p id="status" role="status">
+  <p id="status" class="status" role="status">
     Loading…
   </p>
 
@@ -56,8 +56,8 @@ import Studio from "../../layouts/Studio.astro";
 <script>
   import type { PostSummary, Summary } from "../../../netlify/lib/report";
   import { call, find, make } from "../../studio/api";
+  import { attempt } from "../../studio/rows";
 
-  const status = find("#status");
   const range = find<HTMLSelectElement>("#days");
   const number = (value: number) => value.toLocaleString();
   const day = (date: string) =>
@@ -192,12 +192,8 @@ import Studio from "../../layouts/Studio.astro";
         number(used.reduce((sum, { count }) => sum + count, 0)),
       ]),
     );
-    status.textContent = "";
+    find("#status").textContent = "";
     find("#stats").hidden = false;
-  }
-
-  function attempt(action: () => Promise<void>) {
-    action().catch((error: Error) => (status.textContent = error.message));
   }
 
   range.addEventListener("change", () => attempt(load));
@@ -210,20 +206,6 @@ import Studio from "../../layouts/Studio.astro";
     align-items: center;
     gap: 10px;
     margin-top: 20px;
-  }
-  select {
-    min-height: 40px;
-    padding: 0 10px;
-    border: 1px solid var(--edge);
-    border-radius: 10px;
-    background: var(--panel);
-    color: var(--text);
-    font: inherit;
-    font-size: 16px;
-  }
-  #status:not(:empty) {
-    margin-top: 14px;
-    color: var(--quiet);
   }
   h2 {
     margin-top: 48px;

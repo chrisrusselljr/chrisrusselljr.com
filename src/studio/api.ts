@@ -46,7 +46,7 @@ export async function call<T>(method: string, path: string, body?: object | Blob
       ? "That was a lot of tries. Please wait a few minutes and try again."
       : "Something went wrong. Please try again.";
   const data = await res.json().catch(() => ({ error }));
-  if (!res.ok) throw new (res.status === 401 ? SignedOut : Error)(curlQuotes(data.error));
+  if (!res.ok) throw new (res.status === 401 ? SignedOut : Error)(curlQuotes(data?.error ?? error));
   return data;
 }
 

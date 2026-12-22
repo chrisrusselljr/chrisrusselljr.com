@@ -4,11 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
-import { BlobsServer } from "@netlify/blobs/server";
 import type { Context } from "@netlify/functions";
 import mcp from "../netlify/functions/mcp.mts";
 import media from "../netlify/functions/media.mts";
@@ -19,6 +15,7 @@ import { renderMarkdown } from "../netlify/lib/markdown.ts";
 import { openBlog } from "../netlify/lib/posts.ts";
 import { session } from "../netlify/lib/session.ts";
 import { openStore } from "../netlify/lib/store.ts";
+import { startBlobs } from "./blobs.ts";
 
 const ORIGIN = "https://site.test";
 const PASSWORD = "only-used-in-these-tests";
@@ -31,22 +28,15 @@ type Handler = (request: Request, context: Context) => Promise<Response>;
 const contextFor = (params = {}, deploy = "deploy-preview") =>
   ({ deploy: { context: deploy }, params }) as unknown as Context;
 
-let directory: string;
-let server: BlobsServer;
+let stopBlobs: () => Promise<void>;
 
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "studio-"));
-  server = new BlobsServer({ directory, token: "test" });
-  const { port } = await server.start();
-  const url = `http://localhost:${port}`;
-  const settings = { edgeURL: url, uncachedEdgeURL: url, siteID: "test", token: "test" };
-  process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify(settings)).toString("base64");
+  stopBlobs = await startBlobs();
   process.env.GUESTBOOK_KEY = PASSWORD;
 });
 
 afterEach(async () => {
-  await server.stop();
-  await rm(directory, { recursive: true });
+  await stopBlobs();
 });
 
 interface Call {
