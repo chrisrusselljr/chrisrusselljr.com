@@ -1,4 +1,4 @@
-/** Someone who wants to say something: a hiring manager, a guest, or a reader with a reply. */
+/** Anyone with something to say: a person who wants to work with Chris, a guest, or a reader with a reply. */
 import { expect, type Page, test } from "@playwright/test";
 import { LINKEDIN } from "../../../src/config.ts";
 import { caughtEmails, forgetLimits } from "../fixtures.ts";
@@ -7,7 +7,9 @@ const toast = (page: Page) => page.locator("#toast");
 
 test.beforeEach(forgetLimits);
 
-test("a hiring manager sees who Chris is, and gets in touch", async ({ page }) => {
+test("someone who wants to work with Chris reads the resume, and gets in touch", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
   await expect(page.getByText(/senior software engineer/i).first()).toBeInViewport({ ratio: 1 });
@@ -21,16 +23,16 @@ test("a hiring manager sees who Chris is, and gets in touch", async ({ page }) =
   await page.getByRole("link", { name: "Send me a message" }).click();
   await page.getByLabel("Your name").fill("Grace");
   await page.getByLabel("Your email").fill("grace@example"); // a slip that browsers let through
-  await page.getByLabel("Your message").fill("Are you open to a new role?");
+  await page.getByLabel("Your message").fill("Could we talk about a project?");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Please check your email address")).toBeVisible();
-  await expect(page.getByLabel("Your message")).toHaveValue("Are you open to a new role?");
+  await expect(page.getByLabel("Your message")).toHaveValue("Could we talk about a project?");
 
   await page.getByLabel("Your email").fill("grace@example.com");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(toast(page)).toContainText("Message sent");
   await expect(page.getByText("Please check your email address")).toBeHidden();
-  expect(caughtEmails().at(-1)?.text).toContain("Are you open to a new role?");
+  expect(caughtEmails().at(-1)?.text).toContain("Could we talk about a project?");
 });
 
 test("a guest rewords a note that was turned away", async ({ page }, { project }) => {
