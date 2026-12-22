@@ -11,6 +11,7 @@ import { hasUnpublishedEdits, openStudio, PostError, type Versioned } from "./po
 import { openReplies } from "./replies.ts";
 import { StatsRequest, summarize, summarizePost } from "./report.ts";
 import { openStore } from "./store.ts";
+import { slugify } from "../../src/lib/text.ts";
 
 const id = z.string().describe("The post's id, from list_posts.");
 const version = z
@@ -48,7 +49,9 @@ export function buildServer(context: Context, origin: string, canPublish: boolea
   server.registerTool(
     "list_posts",
     {
-      description: "List every draft and published post, newest edit first, without their text.",
+      description:
+        "List every draft and published post, newest edit first, without their text. Posts from " +
+        "2021 are kept as files, so they aren't here. They're at /blog/posts.json on the site.",
       annotations: { readOnlyHint: true },
     },
     () =>
@@ -79,11 +82,13 @@ export function buildServer(context: Context, origin: string, canPublish: boolea
     "create_draft",
     {
       description:
-        "Start a private draft and get a link that opens it in Chris's editor. Nothing appears on the site.",
+        "Start a private draft and get a link that opens it in Chris's editor. Nothing appears on " +
+        "the site. Without a slug, the address is made from the title.",
       inputSchema: { ...Fields.partial().shape, note: Note.optional() },
       annotations: { destructiveHint: false },
     },
-    (fields) => answer(async () => describe(await studio.create(fields))),
+    ({ title = "", slug = slugify(title), ...fields }) =>
+      answer(async () => describe(await studio.create({ title, slug, ...fields }))),
   );
 
   server.registerTool(
@@ -183,7 +188,9 @@ export function buildServer(context: Context, origin: string, canPublish: boolea
       },
       ({ id }) =>
         answer(async () => {
-          await openStore(context).remove(id);
+          if (!(await openStore(context).remove(id))) {
+            throw new PostError("There's no note with that id. See list_guestbook_notes.");
+          }
           return { deleted: id };
         }),
     );
@@ -199,7 +206,9 @@ export function buildServer(context: Context, origin: string, canPublish: boolea
       },
       ({ id }) =>
         answer(async () => {
-          await openReplies(context).remove(id);
+          if (!(await openReplies(context).remove(id))) {
+            throw new PostError("There's no reply with that id. See list_replies.");
+          }
           return { deleted: id };
         }),
     );

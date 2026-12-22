@@ -13,3 +13,13 @@ export const curlQuotes = (text: string) =>
     .replaceAll('"', "\u201d")
     .replace(/(^|[\s([\u201c])'(?!\d)/g, "$1\u2018")
     .replaceAll("'", "\u2019");
+
+/** The end of a post's address, made from its title. */
+export const slugify = (text: string) =>
+  text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f'’]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 80)
+    .replace(/^-|-$/g, "");

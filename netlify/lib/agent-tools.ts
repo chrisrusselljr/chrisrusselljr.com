@@ -18,10 +18,13 @@ import { Rejected, sendMessage } from "./submissions.ts";
 /** Well under the daily limit for all messages, so agents can't use up the form for people. */
 const AGENT_MESSAGES_PER_DAY = 10;
 
+const NO_SUCH_POST = "There's no such post. See list_posts.";
+
 const post = z
   .string()
-  .regex(/^[a-z0-9-]{1,80}$/)
-  .describe('The end of the post\'s address, such as "empowerment". See list_posts.');
+  .max(300)
+  .describe('The post\'s address, or just the end of it, such as "empowerment". See list_posts.')
+  .transform((address) => address.match(/([a-z0-9-]+)(\.md)?\/?([?#].*)?$/)?.[1] ?? "");
 
 export function buildAgentServer(request: Request, context: Context) {
   /** Runs a tool and counts it, if it worked. */
@@ -42,7 +45,9 @@ export function buildAgentServer(request: Request, context: Context) {
     "get_resume",
     {
       title: "Read Chris's resume",
-      description: "Chris's full work history, skills and links, in the JSON Resume format.",
+      description:
+        "Chris's full work history, skills and links, in the JSON Resume format. People can read " +
+        "it at /resume/.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     () => run("get_resume", async () => JSON.stringify(resume)),
@@ -104,7 +109,7 @@ export function buildAgentServer(request: Request, context: Context) {
     (input) =>
       run("read_replies", async () => {
         if (!(await isPublished(input.post, context))) {
-          throw new Rejected(404, "There's no such post.");
+          throw new Rejected(404, NO_SUCH_POST);
         }
         const replies = await openReplies(context).listFor(input.post);
         return JSON.stringify(
@@ -165,7 +170,7 @@ export function buildAgentServer(request: Request, context: Context) {
 /** Reads one of this site's own pages, so agents get the same text here as anywhere else. */
 async function readPage(path: string, request: Request) {
   const response = await fetch(new URL(path, request.url));
-  if (response.status === 404) throw new Rejected(404, "There's no such post.");
+  if (response.status === 404) throw new Rejected(404, NO_SUCH_POST);
   if (!response.ok) throw new Error(`${path} answered ${response.status}.`);
   return response.text();
 }

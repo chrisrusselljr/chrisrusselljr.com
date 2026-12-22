@@ -93,7 +93,7 @@ test("an agent finds the MCP server by itself, and answers a question from it", 
   expect((await use("read_post", { post: "empowerment" })).text).toContain("# Empowerment");
   expect(await use("read_post", { post: "no-such-post" })).toMatchObject({
     isError: true,
-    text: "There's no such post.",
+    text: "There's no such post. See list_posts.",
   });
   await agent.close();
 });
