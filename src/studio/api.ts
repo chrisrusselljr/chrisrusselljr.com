@@ -24,9 +24,10 @@ export interface PostState {
   suggestions: string[];
 }
 
+/** Paths are inside /api/studio/, unless they start with a slash. */
 export async function call<T>(method: string, path: string, body?: object | Blob): Promise<T> {
   const isFile = body instanceof Blob;
-  const res = await fetch(`/api/studio/${path}`, {
+  const res = await fetch(path.startsWith("/") ? path : `/api/studio/${path}`, {
     method,
     headers: body && !isFile ? { "Content-Type": "application/json" } : {},
     body: isFile ? body : body && JSON.stringify(body),
