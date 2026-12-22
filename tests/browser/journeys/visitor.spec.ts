@@ -14,7 +14,11 @@ test("a hiring manager sees who Chris is, and gets in touch", async ({ page }) =
   const linkedIn = page.getByRole("link", { name: "LinkedIn" }).first();
   await expect(linkedIn).toHaveAttribute("href", LINKEDIN);
 
-  await page.getByRole("link", { name: "Send me a message" }).first().click();
+  await expect(page.getByRole("link", { name: "Send me a message" })).toBeInViewport({ ratio: 1 });
+
+  await page.getByRole("link", { name: "Resume" }).click();
+  await expect(page.getByText(/ to now$/)).toBeInViewport(); // the current job comes first
+  await page.getByRole("link", { name: "Send me a message" }).click();
   await page.getByLabel("Your name").fill("Grace");
   await page.getByLabel("Your email").fill("grace@example"); // a slip that browsers let through
   await page.getByLabel("Your message").fill("Are you open to a new role?");

@@ -7,6 +7,7 @@ const PAGES = [
   "/",
   "/guestbook/",
   "/message/",
+  "/resume/",
   "/privacy/",
   "/agents/",
   "/nowhere/",
@@ -44,6 +45,14 @@ test("pages made on request have the site's security headers", async ({ request 
     expect(headers["x-frame-options"], path).toBe("SAMEORIGIN");
     expect(headers["x-content-type-options"], path).toBe("nosniff");
   }
+});
+
+test("the resume page shows every job in the file AI agents read", async ({ page, request }) => {
+  const resume = await (await request.get("/resume.json")).json();
+  await page.goto("/resume/");
+  const roles = await page.locator("article h3").allTextContents();
+  const expected = resume.work.map((job: { position: string }) => job.position);
+  expect(roles.slice(0, expected.length)).toEqual(expected);
 });
 
 test("links to other sites open in a new tab, and links within this one don't", async ({

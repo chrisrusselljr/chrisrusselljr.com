@@ -4,6 +4,7 @@ import { forgetLimits } from "../fixtures.ts";
 
 const PAGES = [
   "/",
+  "/resume/",
   "/blog/",
   "/blog/empowerment/",
   "/guestbook/",

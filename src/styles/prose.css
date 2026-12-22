@@ -2,6 +2,19 @@
 .prose {
   font: 400 var(--reading-size) / 1.6 var(--serif);
 }
+.prose :is(h2, h3) {
+  font: 500 27px/1.25 var(--serif);
+}
+/* Pages that explain something, rather than posts, keep the type of the rest of the site. */
+.prose.sans {
+  font: inherit;
+}
+.prose.sans :is(h2, h3) {
+  font: 600 19px/1.4 var(--sans);
+}
+.prose.sans blockquote {
+  font-style: normal;
+}
 .prose > * {
   margin: 22px 0 0;
 }
@@ -130,4 +143,10 @@
 }
 .hljs-title {
   color: light-dark(#7440a8, #d3b4f5);
+}
+
+@media (max-width: 480px) {
+  .prose h2 {
+    font-size: 24px;
+  }
 }

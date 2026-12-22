@@ -50,7 +50,7 @@ flowchart LR
 
 ## How it looks
 
-- **Type:** [Newsreader](https://github.com/productiontype/Newsreader) for reading and
+- **Type:** [Newsreader](https://github.com/productiontype/Newsreader) for posts and page titles, and
   [Inter](https://rsms.me/inter/) for everything around it. Both are open source (SIL Open Font License)
   and served from this site.
 - **Light and dark** follow the reader's device until they use the switch. Each color in

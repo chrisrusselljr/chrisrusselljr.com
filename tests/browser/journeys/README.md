@@ -12,7 +12,7 @@ If you add something to the site, add its journey here.
 | Someone with a broken link     | Is told, and gets a way out                                                        | [reader](reader.spec.ts)                                         |
 | Someone who blocks storage     | Uses the site as usual                                                             | [reader](reader.spec.ts)                                         |
 | Someone who'd rather not count | Turns the visitor count off                                                        | [stats](../stats.spec.ts)                                        |
-| Hiring manager                 | Sees who Chris is without scrolling, fixes a slip in the form, and gets in touch   | [visitor](visitor.spec.ts)                                       |
+| Hiring manager                 | Sees who Chris is without scrolling, reads the resume, and gets in touch           | [visitor](visitor.spec.ts)                                       |
 | Guest                          | Signs the guestbook, or rewords a note that was turned away                        | [site](../site.spec.ts), [visitor](visitor.spec.ts)              |
 | Anyone on a poor connection    | Sees that something is sending, sends it once, and loses nothing                   | [visitor](visitor.spec.ts)                                       |
 | Anyone who reaches a limit     | Is told when to come back, and keeps their text                                    | [visitor](visitor.spec.ts)                                       |
