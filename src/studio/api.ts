@@ -1,4 +1,5 @@
 /** How the studio's pages talk to the functions in netlify/functions. */
+import { setOwner } from "../lib/owner";
 
 export interface Draft {
   id: string;
@@ -6,6 +7,9 @@ export interface Draft {
   slug: string;
   description: string;
   body: string;
+  /** Claude's private message to me about this draft. */
+  note?: string;
+  editedBy?: "Chris" | "Claude";
   updatedAt: string;
   live: { slug: string; at: string } | null;
 }
@@ -28,9 +32,26 @@ export async function call<T>(method: string, path: string, body?: object | Blob
     body: isFile ? body : body && JSON.stringify(body),
   });
   if (res.status === 401 && path !== "session") askToSignIn();
+  // Going stale when a session ends is fine: the marker only decides which links show.
+  if (res.ok && path !== "session") setOwner(true);
   const data = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
   if (!res.ok) throw new Error(data.error);
   return data;
+}
+
+/** Opens a new chat in Claude with the first message already written. */
+export const askClaude = (message: string) =>
+  `https://claude.ai/new?q=${encodeURIComponent(message)}`;
+
+/** Like "5 minutes ago", or the date once it's more than a week old. */
+export function timeAgo(date: string) {
+  const minutes = Math.round((Date.now() - Date.parse(date)) / 60_000);
+  if (minutes < 1) return "just now";
+  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  if (minutes < 60) return format.format(-minutes, "minute");
+  if (minutes < 24 * 60) return format.format(-Math.round(minutes / 60), "hour");
+  if (minutes < 7 * 24 * 60) return format.format(-Math.round(minutes / 60 / 24), "day");
+  return new Date(date).toLocaleDateString("en-US", { dateStyle: "medium" });
 }
 
 /** Goes to the sign-in form, and comes back here afterwards. */

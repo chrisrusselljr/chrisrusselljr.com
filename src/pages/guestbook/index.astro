@@ -34,6 +34,7 @@ import BotTrap from "../../components/BotTrap.astro";
 </Base>
 
 <script>
+  import { setOwner } from "../../lib/owner";
   import { onSubmit, sendForm } from "../../scripts/send";
   import { showToast } from "../../scripts/toast";
 
@@ -98,6 +99,7 @@ import BotTrap from "../../components/BotTrap.astro";
 
   owner.querySelector("button")!.addEventListener("click", async () => {
     await fetch("/api/studio/session", { method: "DELETE" });
+    setOwner(false);
     await showNotes();
   });
 

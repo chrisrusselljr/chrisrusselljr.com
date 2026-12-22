@@ -1,9 +1,9 @@
 ---
 // Claude sends me here to ask for access. netlify/lib/connections.ts explains the steps.
-import Base from "../../layouts/Base.astro";
+import Studio from "../../layouts/Studio.astro";
 ---
 
-<Base title="Connect Claude" description="For Chris." noindex>
+<Studio title="Connect Claude">
   <h1>Connect Claude</h1>
   <p id="status" role="status">
     Loading…
@@ -25,7 +25,7 @@ import Base from "../../layouts/Base.astro";
       <a href="/studio/">Cancel</a>
     </div>
   </form>
-</Base>
+</Studio>
 
 <script>
   import { call, find } from "../../studio/api";

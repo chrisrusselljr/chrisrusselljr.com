@@ -68,14 +68,28 @@ const isHome = Astro.url.pathname === "/";
         GitHub
       </a>
       <CopyEmail />
+      <a href="/studio/" data-owner hidden>
+        Studio
+      </a>
     </nav>
     <main>
       <slot />
     </main>
     <footer>
-      &copy; {new Date().getFullYear()} {NAME} &middot; <a href="/privacy/">Privacy</a>
+      &copy; {new Date().getFullYear()} {NAME} &middot; <a href="/privacy/">Privacy</a> &middot;{" "}
+      <a href="/studio/">Sign in</a>
     </footer>
     <Toast />
+    <script>
+      import { isOwner } from "../lib/owner";
+
+      // Links for me alone. They stay out of the studio's preview, which shows what readers see.
+      if (isOwner() && window === top) {
+        for (const link of document.querySelectorAll<HTMLElement>("[data-owner]")) {
+          link.hidden = false;
+        }
+      }
+    </script>
     {!noindex && <script>
       import "../lib/count";
     </script>}

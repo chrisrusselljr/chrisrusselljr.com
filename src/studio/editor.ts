@@ -1,36 +1,22 @@
 /** The writing area: rich text on screen, Markdown underneath. */
-import { type ChainedCommands, Editor } from "@tiptap/core";
+import { Editor } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import { TableKit } from "@tiptap/extension-table";
 import { Markdown } from "@tiptap/markdown";
 import StarterKit from "@tiptap/starter-kit";
 import { find } from "./api";
+import { BLOCKS } from "./blocks";
+import { slashMenu } from "./slash-menu";
 
 interface Options {
   body: string;
   onChange: () => void;
   onFiles: (files: File[]) => void;
+  chooseImage: () => void;
 }
 
-/** Each toolbar button, by the name in its data-command. */
-const COMMANDS: Record<string, (chain: ChainedCommands) => ChainedCommands> = {
-  heading: (chain) => chain.toggleHeading({ level: 2 }),
-  subheading: (chain) => chain.toggleHeading({ level: 3 }),
-  bold: (chain) => chain.toggleBold(),
-  italic: (chain) => chain.toggleItalic(),
-  code: (chain) => chain.toggleCode(),
-  bulletList: (chain) => chain.toggleBulletList(),
-  orderedList: (chain) => chain.toggleOrderedList(),
-  blockquote: (chain) => chain.toggleBlockquote(),
-  codeBlock: (chain) => chain.toggleCodeBlock(),
-  table: (chain) => chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
-  divider: (chain) => chain.setHorizontalRule(),
-  undo: (chain) => chain.undo(),
-  redo: (chain) => chain.redo(),
-};
-
-export function createEditor({ body, onChange, onFiles }: Options) {
+export function createEditor({ body, onChange, onFiles, chooseImage }: Options) {
   /** Takes over a paste or drop only when it holds image files. */
   const takeImages = (data: DataTransfer | null) => {
     const files = [...(data?.files ?? [])].filter((file) => file.type.startsWith("image/"));
@@ -48,8 +34,11 @@ export function createEditor({ body, onChange, onFiles }: Options) {
       }),
       Image,
       TableKit,
-      Placeholder.configure({ placeholder: "Start writing…" }),
+      Placeholder.configure({
+        placeholder: "Start writing, or type / for headings, images and more",
+      }),
       Markdown,
+      slashMenu(chooseImage),
     ],
     content: body,
     contentType: "markdown",
@@ -71,23 +60,21 @@ export function createEditor({ body, onChange, onFiles }: Options) {
   return editor;
 }
 
+/** Each button names its place in BLOCKS. */
 function connectToolbar(editor: Editor) {
-  const buttons = document.querySelectorAll<HTMLButtonElement>("[data-command]");
-  for (const button of buttons) {
-    const run = COMMANDS[button.dataset.command!];
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-block]")].map(
+    (button) => ({ button, block: BLOCKS[Number(button.dataset.block)] }),
+  );
+  for (const { button, block } of buttons) {
     button.addEventListener("mousedown", (event) => event.preventDefault()); // keeps the cursor
-    button.addEventListener("click", () => run(editor.chain().focus()).run());
+    button.addEventListener("click", () => block.run(editor.chain().focus()).run());
   }
+  find("#undo").addEventListener("click", () => editor.chain().focus().undo().run());
+  find("#redo").addEventListener("click", () => editor.chain().focus().redo().run());
 
   editor.on("transaction", () => {
-    for (const button of buttons) {
-      const name = button.dataset.command!;
-      const active =
-        name === "heading"
-          ? editor.isActive("heading", { level: 2 })
-          : name === "subheading"
-            ? editor.isActive("heading", { level: 3 })
-            : editor.isActive(name);
+    for (const { button, block } of buttons) {
+      const active = editor.isActive(block.name, block.level ? { level: block.level } : {});
       button.setAttribute("aria-pressed", String(active));
     }
   });
