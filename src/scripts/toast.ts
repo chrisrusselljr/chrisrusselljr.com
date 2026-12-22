@@ -2,7 +2,13 @@
 const SECONDS = 6;
 let timer: number;
 
-export function showToast(text: string, link?: { text: string; href: string }) {
+interface Extras {
+  link?: { text: string; href: string };
+  /** Leaves out the tick, because it would say that everything went well. */
+  isProblem?: boolean;
+}
+
+export function showToast(text: string, { link, isProblem = false }: Extras = {}) {
   const toast = document.querySelector<HTMLElement>("#toast")!;
   toast.querySelector("span")!.textContent = text;
 
@@ -10,6 +16,7 @@ export function showToast(text: string, link?: { text: string; href: string }) {
   anchor.hidden = !link;
   if (link) Object.assign(anchor, { textContent: link.text, href: link.href });
 
+  toast.classList.toggle("problem", isProblem);
   toast.classList.add("shown");
   hideLater(toast);
 }
