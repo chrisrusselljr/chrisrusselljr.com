@@ -33,8 +33,10 @@ test("an agent follows the guide: reads, gets a token, replies and sends a messa
 
   // Tries before reading the instructions, and is told what to do instead.
   const replyAt = addressFor("Reply to a post");
-  // Short, because the site turns away a reply that's mostly the same words as another browser's.
-  const reply = { post, message: `Would ${project.name} agents agree?` };
+  // Short and with the browser as one word, because the site turns away a reply that's mostly the
+  // same words as another browser's.
+  const browser = project.name.replace("-", "");
+  const reply = { post, message: `Would ${browser} agents agree?` };
   const early = await request.post(replyAt, { data: reply });
   expect(early.status()).toBe(401);
   expect((await early.json()).error).toContain("/api/agents/token");
@@ -50,8 +52,8 @@ test("an agent follows the guide: reads, gets a token, replies and sends a messa
   expect((await send("See my site at example.com")).status()).toBe(422);
   expect((await send(reply.message)).status()).toBe(201);
   expect((await (await send(reply.message)).json()).error).toContain("already been said");
-  expect((await send(`Second thoughts from ${project.name}`)).status()).toBe(201);
-  const third = await send(`Something else entirely, by ${project.name}`);
+  expect((await send(`Second thoughts from ${browser}`)).status()).toBe(201);
+  const third = await send(`Something else entirely, by ${browser}`);
   expect(third.status()).toBe(429);
   expect((await third.json()).error).toContain("come back tomorrow");
 
