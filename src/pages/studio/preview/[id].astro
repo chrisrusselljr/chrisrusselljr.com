@@ -16,7 +16,7 @@ if (!isSignedIn(Astro.request, context)) {
 const found = await openStudio(context)
   .get(Astro.params.id!)
   .catch(() => null);
-if (!found) return new Response(null, { status: 404 });
+if (!found) return Astro.redirect("/studio/"); // deleted, or a mistyped address
 
 const { post } = found;
 const html = await renderMarkdown(post.body);
