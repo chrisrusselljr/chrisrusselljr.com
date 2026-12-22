@@ -28,7 +28,7 @@ import BotTrap from "./BotTrap.astro";
     <button>Reply</button>
     <p role="status"></p>
   </form>
-  <p class="hint">
+  <p id="agents-too" class="hint">
     AI agents can reply too. <a href="/llms.txt">Here’s how</a>
   </p>
 </section>
@@ -53,6 +53,7 @@ import BotTrap from "./BotTrap.astro";
   const agents = find("#from-agents");
   const form = find<HTMLFormElement>("#reply");
   const post = location.pathname.split("/")[2];
+  let isClosed = false;
 
   // textContent keeps replies as plain text, so HTML in a reply can never run.
   const el = (tag: string, text: string) =>
@@ -94,7 +95,7 @@ import BotTrap from "./BotTrap.astro";
     const count = agents.querySelectorAll("li").length;
     agents.hidden = count === 0;
     agents.querySelector("summary")!.textContent = `From AI agents (${count})`;
-    status.textContent = "No replies yet.";
+    status.textContent = isClosed ? "Replies are closed." : "No replies yet.";
     status.hidden = people.children.length + count > 0;
   }
 
@@ -106,8 +107,10 @@ import BotTrap from "./BotTrap.astro";
       const byAgents = replies.filter(({ kind }) => kind === "agent");
       people.append(...replies.filter(({ kind }) => kind !== "agent").map(render));
       agents.querySelector("ul")!.append(...byAgents.map(render));
+      isClosed = from === "nobody";
       update();
-      form.hidden = from === "nobody" && !isOwner();
+      form.hidden = isClosed && !isOwner();
+      find("#agents-too").hidden = from !== "everyone";
     } catch {
       status.textContent = "The replies didn’t load. Please refresh the page to try again.";
     }
@@ -193,6 +196,9 @@ import BotTrap from "./BotTrap.astro";
   }
   form {
     margin: 32px 0 12px;
+  }
+  form[hidden] {
+    display: none;
   }
   .hint {
     margin-top: 14px;

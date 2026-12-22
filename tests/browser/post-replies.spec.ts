@@ -5,14 +5,6 @@ import { PASSWORD } from "./fixtures.ts";
 const POST = "/blog/five-tips-for-effective-team-members/";
 const slug = POST.split("/")[2];
 
-// The visit counter sends its last count as a page closes. That can crash the local server's
-// request handling, and its error then covers the next page, so these tests opt out of it.
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => {
-    Object.defineProperty(navigator, "globalPrivacyControl", { value: true });
-  }),
-);
-
 const reply = (page: Page, text: string) => page.getByRole("listitem").filter({ hasText: text });
 
 test("a visitor and an agent reply, then I answer and delete one", async ({ page }, testInfo) => {
@@ -86,4 +78,21 @@ test("replies line up with the post, on any screen", async ({ page }) => {
     expect([replies!.x, replies!.width]).toEqual([text!.x, text!.width]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
+});
+
+test("the form waits for the replies to load, and stays away when replies are closed", async ({
+  page,
+}) => {
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/replies?*", async (route) => {
+    await asked;
+    await route.fulfill({ json: { replies: [], from: "nobody" } });
+  });
+  await page.goto(POST);
+  await expect(page.getByText("Loading replies…")).toBeVisible();
+  await expect(page.getByLabel("Your reply")).toBeHidden();
+  answer();
+  await expect(page.getByText("Replies are closed.")).toBeVisible();
+  await expect(page.getByLabel("Your reply")).toBeHidden();
 });
