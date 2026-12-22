@@ -1,0 +1,97 @@
+---
+import Base from "../../layouts/Base.astro";
+---
+
+<Base title="Review notes" description="For Chris." noindex>
+  <h1>Review notes</h1>
+  <form id="unlock">
+    <label>Password <input id="key" type="password" autocomplete="current-password" required /></label>
+    <button>Show notes</button>
+  </form>
+  <p id="status" role="status"></p>
+  <div id="lists" hidden>
+    <h2>Waiting for you</h2>
+    <ul id="pending"></ul>
+    <h2>On the site</h2>
+    <ul id="approved"></ul>
+  </div>
+</Base>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("#unlock")!;
+  const keyInput = document.querySelector<HTMLInputElement>("#key")!;
+  const status = document.querySelector<HTMLElement>("#status")!;
+  const lists = document.querySelector<HTMLElement>("#lists")!;
+
+  async function call(method: string, id?: string) {
+    const res = await fetch(`/api/guestbook${method === "GET" ? "?review" : ""}`, {
+      method,
+      headers: { Authorization: `Bearer ${keyInput.value}`, "Content-Type": "application/json" },
+      body: id ? JSON.stringify({ id }) : undefined,
+    });
+    if (res.status === 429) throw new Error("Too many tries. Please wait a minute.");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    return data;
+  }
+
+  function action(label: string, method: string, id: string) {
+    const button = Object.assign(document.createElement("button"), { type: "button", textContent: label });
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        await call(method, id);
+        await load();
+      } catch (error) {
+        status.textContent = (error as Error).message;
+        button.disabled = false;
+      }
+    });
+    return button;
+  }
+
+  async function load() {
+    const data = await call("GET");
+    for (const group of ["pending", "approved"]) {
+      const list = document.getElementById(group)!;
+      list.replaceChildren();
+      for (const note of data[group]) {
+        const item = document.createElement("li");
+        const text = Object.assign(document.createElement("p"), { textContent: note.message });
+        const from = Object.assign(document.createElement("small"), {
+          textContent: `${note.name}, ${new Date(note.createdAt).toLocaleString()}`,
+        });
+        const actions = document.createElement("div");
+        if (group === "pending") actions.append(action("Approve", "PUT", note.id));
+        actions.append(action("Delete", "DELETE", note.id));
+        item.append(text, from, actions);
+        list.append(item);
+      }
+      if (!data[group].length) list.append(Object.assign(document.createElement("li"), { textContent: "Nothing here." }));
+    }
+    status.textContent = "";
+    lists.hidden = false;
+    form.hidden = true;
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      await load();
+    } catch (error) {
+      status.textContent = (error as Error).message;
+    }
+  });
+</script>
+
+<style>
+  form { display: grid; gap: 16px; margin-top: 28px; max-width: 360px; }
+  form[hidden] { display: none; }
+  #status { margin-top: 16px; color: var(--quiet); }
+  h2 { margin-top: 32px; }
+  ul { list-style: none; margin: 12px 0 0; padding: 0; }
+  ul :global(li) { padding: 18px 0; border-top: 1px solid var(--line); }
+  ul :global(p) { white-space: pre-line; }
+  ul :global(small) { display: block; color: var(--quiet); font-size: 15px; }
+  ul :global(div) { display: flex; gap: 10px; margin-top: 10px; }
+</style>

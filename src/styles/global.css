@@ -49,3 +49,15 @@ nav a { padding: 8px 0; }
 nav a[aria-current] { font-weight: 700; }
 
 footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--quiet); font-size: 15px; }
+
+label { display: grid; gap: 6px; color: var(--quiet); font-size: 16px; }
+input, textarea { width: 100%; min-height: 46px; padding: 10px 14px; border: 1px solid #757575; border-radius: 10px; background: var(--panel); color: var(--bright); font: inherit; font-size: 17px; }
+textarea { resize: vertical; }
+button { justify-self: start; min-height: 46px; padding: 0 20px; border: 1px solid var(--bright); border-radius: 10px; background: var(--bright); color: var(--bg); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+button:hover { background: #d6d6d6; }
+button:disabled { opacity: 0.6; cursor: default; }
+
+@media (max-width: 480px) {
+  nav { gap: 0 12px; }
+  nav a { font-size: 16px; }
+}

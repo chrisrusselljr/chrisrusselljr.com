@@ -1,7 +1,5 @@
 ---
 import Base from "../layouts/Base.astro";
-import Purchase from "../components/Purchase.astro";
-import { EMAIL } from "../config";
 ---
 
 <Base>
@@ -21,23 +19,27 @@ import { EMAIL } from "../config";
     </div>
   </header>
 
-  <p class="belief">I think business software should be agent-first.</p>
   <p>
-    That means the agent does the work, and a person makes the calls that matter. Software companies, and software teams
-    inside bigger ones, should be racing to get there. The ones that do will have a real edge.
+    I build the software that purchasing teams use. I've been a buyer and a mechanical engineer too, so I design for the
+    person on the other side of the screen.
   </p>
   <p>
-    It won't stop at one company, either. A supplier's agent should be able to work directly with yours. Here's a small
-    version of what I mean:
+    What interests me most right now is agent-first software, where AI agents do the work and people make the decisions that
+    matter. I think that's where business software is heading.
   </p>
 
-  <div class="demo"><Purchase /></div>
+  <dl>
+    <div>
+      <dt>2020 to now</dt>
+      <dd><strong>SpaceX</strong> Analyst, then software engineer</dd>
+    </div>
+    <div>
+      <dt>Before that</dt>
+      <dd><strong>Volvo and Textron</strong> Started out as a mechanical engineer</dd>
+    </div>
+  </dl>
 
-  <p>
-    I've been the buyer, and now I build the software buyers use. I've worked at SpaceX since 2020. Before that I was at
-    Volvo and Textron, and I started out as a mechanical engineer.
-  </p>
-  <p>Thinking about this too? <a href={`mailto:${EMAIL}`}>Send me an email</a>.</p>
+  <p>Passing through? <a href="/guestbook/">Sign the guestbook</a>.</p>
 </Base>
 
 <style>
@@ -45,6 +47,10 @@ import { EMAIL } from "../config";
   header p { margin-top: 8px; color: var(--quiet); }
   img { display: block; border-radius: 50%; }
   p + p { margin-top: 22px; }
-  .belief { color: var(--bright); font-size: 27px; line-height: 1.35; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
-  .demo { margin: 28px 0 36px; }
+  dl { margin: 40px 0; border-bottom: 1px solid var(--line); }
+  dl div { display: grid; grid-template-columns: 132px 1fr; gap: 0 28px; padding: 16px 0; border-top: 1px solid var(--line); }
+  dt { color: var(--quiet); }
+  dd { margin: 0; }
+  strong { display: block; color: var(--bright); }
+  @media (max-width: 480px) { dl div { grid-template-columns: 1fr; } }
 </style>

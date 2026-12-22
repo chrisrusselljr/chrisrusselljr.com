@@ -1,0 +1,83 @@
+---
+import Base from "../../layouts/Base.astro";
+---
+
+<Base title="Guestbook" description="Stop by and say hi.">
+  <h1>Guestbook</h1>
+  <p class="intro">Stop by and say hi. A thought, a tip, a joke, anything goes. I read each note before it goes up.</p>
+
+  <form id="sign">
+    <label>Your name <input id="name" name="name" maxlength="60" autocomplete="name" required /></label>
+    <label>Your note <textarea id="message" name="message" rows="3" maxlength="500" required></textarea></label>
+    <label class="trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off" /></label>
+    <button>Sign the guestbook</button>
+    <p id="status" role="status"></p>
+  </form>
+
+  <section aria-label="Notes">
+    <p id="empty">Loading notes…</p>
+    <ul id="notes"></ul>
+  </section>
+</Base>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("#sign")!;
+  const button = form.querySelector("button")!;
+  const status = document.querySelector<HTMLElement>("#status")!;
+  const empty = document.querySelector<HTMLElement>("#empty")!;
+  const list = document.querySelector<HTMLElement>("#notes")!;
+
+  const el = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text });
+
+  try {
+    const res = await fetch("/api/guestbook");
+    if (!res.ok) throw new Error(String(res.status));
+    const { notes } = await res.json();
+    empty.textContent = "No notes yet. Yours could be the first.";
+    empty.hidden = notes.length > 0;
+    for (const note of notes) {
+      const item = document.createElement("li");
+      const date = new Date(note.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" });
+      item.append(el("p", note.message), el("small", `${note.name}, ${date}`));
+      list.append(item);
+    }
+  } catch {
+    empty.textContent = "The notes didn't load. Please refresh the page to try again.";
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    status.textContent = "Sending…";
+    try {
+      const res = await fetch("/api/guestbook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      });
+      if (res.ok) {
+        form.reset();
+        status.textContent = "Thanks for stopping by. Your note will show up once I've read it.";
+      } else if (res.status === 429) {
+        status.textContent = "That was a lot of tries. Please wait a minute and send it again.";
+      } else {
+        status.textContent = (await res.json()).error;
+      }
+    } catch {
+      status.textContent = "Your note didn't send. Please try again.";
+    }
+    button.disabled = false;
+  });
+</script>
+
+<style>
+  .intro { margin-top: 14px; color: var(--quiet); }
+  form { display: grid; gap: 16px; margin: 32px 0 44px; }
+  .trap { position: absolute; left: -9999px; }
+  #status { min-height: 1.65em; color: var(--quiet); font-size: 16px; }
+  #empty { color: var(--quiet); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  ul :global(li) { padding: 20px 0; border-top: 1px solid var(--line); }
+  ul :global(p) { white-space: pre-line; }
+  ul :global(small) { display: block; margin-top: 6px; color: var(--quiet); font-size: 15px; }
+</style>

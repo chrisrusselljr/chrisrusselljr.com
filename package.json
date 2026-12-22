@@ -14,6 +14,10 @@
   "dependencies": {
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.8",
+    "@netlify/blobs": "^11.1.15",
     "astro": "^7.5.3"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^7.1.1"
   }
 }
