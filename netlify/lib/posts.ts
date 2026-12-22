@@ -1,7 +1,7 @@
 /**
  * Where posts are kept, in Netlify Blobs.
  *
- *   drafts/<id>             the working copy, which only the studio and Claude read
+ *   drafts/<id>             the working copy, which only the studio and connected apps read
  *   history/<id>/<time>_<author>    earlier copies of the draft
  *   published/<slug>        a snapshot taken when I publish, which the public pages read
  *   images/<name>           every upload
@@ -19,8 +19,8 @@ import { imagesIn } from "./images.ts";
 
 export const CACHE_TAG = "blog";
 
-/** Who made a change: me in the studio, or Claude through its connection. */
-export type Author = "Chris" | "Claude";
+/** Who made a change: a person in the studio, or an app. "Claude" alone is mine. */
+export type Author = string;
 
 /** What a save can change. The note is Claude's message to me, and is never published. */
 export type Changes = Partial<Fields> & { note?: string };
@@ -108,7 +108,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     return entries
       .map(({ key }) => {
         const [at, editedBy] = key.slice(prefix.length).split("_");
-        return { key, at, editedBy: editedBy as Author };
+        return { key, at, editedBy: decodeURIComponent(editedBy) };
       })
       .sort((a, b) => b.at.localeCompare(a.at));
   }
@@ -120,7 +120,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     const age = Date.now() - Date.parse(copies[0]?.at ?? post.createdAt);
     if (!always && post.editedBy === author && age < HISTORY_GAP) return;
 
-    await blobs.setJSON(`history/${post.id}/${post.updatedAt}_${post.editedBy}`, post);
+    await blobs.setJSON(`history/${post.id}/${post.updatedAt}_${nameInKey(post.editedBy)}`, post);
     await Promise.all(copies.slice(HISTORY_KEPT - 1).map(({ key }) => blobs.delete(key)));
   }
 
@@ -241,6 +241,9 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     },
   };
 }
+
+/** A name that can't be mistaken for the parts of a key around it. */
+const nameInKey = (name: string) => encodeURIComponent(name).replaceAll("_", "%5F");
 
 /** Whether the draft has edits that aren't on the site yet. */
 export const hasUnpublishedEdits = ({ live, updatedAt }: Post) =>

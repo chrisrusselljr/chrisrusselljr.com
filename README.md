@@ -45,8 +45,6 @@ flowchart LR
 | Token collecting           | Limits for each network address and for all agents together, however many tokens it has                  |
 | Repeated replies           | An agent can't post nearly the same words twice, on any post                                             |
 | Email abuse                | Email only ever goes to me, and never more than 100 a day, which is all Resend's free plan allows        |
-| Password guesses           | The same ten tries every three minutes, and short passwords are refused                                  |
-| Stolen sign-ins            | A signed cookie that scripts can't read, and deletes only work from this site's pages                    |
 
 ## How it looks
 
@@ -122,22 +120,69 @@ flowchart LR
   readers will get.
 - **Drafts** are kept in Netlify Blobs, not in this repository. Public pages can only read the
   published copies, so an unfinished post or its pictures can't leak.
-- **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can write
-  drafts and read the guestbook, replies and visitor numbers. If I allow it when connecting, it can
-  also publish and unpublish posts, and delete notes and replies. It can't delete drafts.
+- **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can read
+  drafts, the guestbook, replies and visitor numbers. I tick what else it may do when it connects:
+  write drafts, publish, or delete notes and replies. It can't delete drafts.
 - **Working together:** Claude's changes appear while the post is open, with a note about what to look
   at. Earlier versions are kept, so either of us can change anything without losing the other's work.
 - **Why not a ready-made CMS?** The ones that save to Git would put drafts in this public repository.
   The hosted ones, and [EmDash](https://github.com/emdash-cms/emdash), need a database or an account
   that a one-person blog doesn't.
 
-| Risk                    | What stops it                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------ |
-| Another site posing     | Sign-in is a cookie that scripts can't read, and writes must come from this site     |
-| A stranger's app        | Only Claude's own addresses can connect, and a sign-in code works once, for a minute |
-| A lost or leaked token  | Disconnecting Claude works right away, and a new password signs everyone out         |
-| Code hidden in a post   | HTML in posts is dropped, and links that run code are removed                        |
-| Overwriting newer edits | Every save names the version it started from, and is refused if there's a newer one  |
+| Risk                    | What stops it                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| Code hidden in a post   | HTML in posts is dropped, and links that run code are removed                       |
+| Overwriting newer edits | Every save names the version it started from, and is refused if there's a newer one |
+
+## Who can sign in
+
+I sign in with a passkey: Touch ID, a phone, or a security key such as a YubiKey. There's nothing to
+type, and a fake copy of this site can't use it. Nobody can sign up. To let someone in, I send them a
+link from `/studio/people/`, and they use it to make their own passkey.
+
+```mermaid
+flowchart LR
+  me([Chris]) -- sends a link --> person([Someone I invite])
+  person -- makes a passkey --> account[(Their account)]
+  account -- their passkey --> studio[Studio]
+  studio -- "OAuth, with ticked rights" --> app([Claude or another app])
+  app -- "/mcp" --> site[What they can both do]
+```
+
+| Who        | Can do                                                           |
+| ---------- | ---------------------------------------------------------------- |
+| **Me**     | Everything, and I alone decide who gets in                       |
+| **Admin**  | Write, publish, and look after the guestbook and replies         |
+| **Writer** | Write drafts, and see everything, but not change the public site |
+
+- **My password** (`GUESTBOOK_KEY`) signs me in until I've used a passkey. Then I turn it off at
+  `/studio/account/`, and there's nothing left to guess.
+- **If I lose every passkey,** I set a new `GUESTBOOK_KEY` in Netlify and deploy. It signs
+  everyone out, disconnects every app, and works as my password again, so I can add a new passkey and
+  remove the lost one. Two passkeys make this unlikely. For anyone else, I send a new link,
+  which also disconnects their apps.
+- **Old deploys** keep the code and key they were built with, at an address of their own. Using a new
+  key ends what the old one signed there too. Deploys from before passkeys don't check that, so they
+  have to be deleted in Netlify.
+- **Apps** ask through [OAuth](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
+  An app never gets more than the person who allowed it has, even if I change their role later.
+- **Previews** have their own accounts and passkeys, so nobody let in to one is let in to the live site.
+- **Why not a ready-made service?** They cost money for passkeys, need a database, or don't have them
+  yet. [SimpleWebAuthn](https://simplewebauthn.dev) does the cryptography here, and the rest is a few
+  files in `netlify/lib/`.
+
+| Risk                         | What stops it                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| A stranger making an account | A passkey can only be added by someone signed in, or with an invite that works once in three days |
+| Guessing                     | Ten tries every three minutes, and the password can be turned off                                 |
+| A copy of this site          | A passkey only answers the real address, and each answer works once                               |
+| A stolen cookie              | Scripts can't read it, it ends after two weeks, and I can sign out everywhere else                |
+| A borrowed laptop            | Letting anyone or anything in needs the passkey again after ten minutes                           |
+| A copy of the store          | It holds public keys, and hashes of sessions and links, so nothing in it signs anyone in          |
+| Another site posing          | Writes must come from this site's own pages                                                       |
+| A stranger's app             | It has to say who it is at an address it controls, and gets a one-minute code that works once     |
+| Someone I let in             | I see who did what, and removing them stops them and their apps right away                        |
+| Something I didn't expect    | I get an email when a passkey is added, or someone uses a link                                    |
 
 ## Who's reading
 
@@ -170,7 +215,7 @@ link was shared, end it with `?utm_source=linkedin`.
 
 ```
 netlify/functions/                the API: guestbook, messages, replies, sign-in, the studio, stats, and Claude's connection
-netlify/lib/                      the rules behind it: checks, storage, email, sign-in, posts and stats
+netlify/lib/                      the rules behind it: checks, storage, email, accounts, passkeys, apps, posts and stats
 netlify/edge-functions/           counts visits by AI agents, and gives them the guide and posts as Markdown
 public/resume.json                my resume, which the agent guide and MCP server also use
 src/public-mcp.ts                 where agents find things
@@ -212,10 +257,10 @@ sends a real email. GitHub runs all of these on every pull request.
 
 ## Settings
 
-| Variable         | What it does                                                                     |
-| ---------------- | -------------------------------------------------------------------------------- |
-| `GUESTBOOK_KEY`  | My password, for the studio and the guestbook. At least 12 characters.           |
-| `RESEND_API_KEY` | Lets the site email me. Without it, notes still post but messages can't be sent. |
+| Variable         | What it does                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| `GUESTBOOK_KEY`  | My password, until I turn it off. It also signs what apps use, so keep it set. At least 12 characters. |
+| `RESEND_API_KEY` | Lets the site email me. Without it, notes still post but messages can't be sent.                       |
 
 Set them in Netlify under **Project configuration > Environment variables**. New values take effect on
 the next deploy.

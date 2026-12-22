@@ -1,30 +1,48 @@
-/** Signs me in to the studio, and out again. */
+/**
+ * Signs people in to the studio, and out again. All of it shares the strict limit in submit.mts.
+ *
+ *   POST   { passkey }       sign in
+ *   POST   { password }      sign me in, until I turn my password off
+ *   POST   { invite }        start joining with a link I sent. Returns what the device needs
+ *   POST   { newPasskey }    finish joining, and sign in
+ *   DELETE                   sign out
+ */
 import type { Context } from "@netlify/functions";
-import { endedCookie, isPassword, isSameOrigin, ownerKey, sessionCookie } from "./auth.ts";
+import type { Person, Way } from "./accounts.ts";
+import { endSession, isSameOrigin, ownerKey, startSession } from "./auth.ts";
 import { readJson } from "./body.ts";
-import { fail, reply } from "./reply.ts";
+import { askToJoin, savePasskey, usePasskey } from "./passkeys.ts";
+import { usePassword } from "./password.ts";
+import { fail, reply, withCookies } from "./reply.ts";
+import { refusals } from "./studio.ts";
 
-export async function session(request: Request, context: Context): Promise<Response> {
+const MAX_LENGTH = 20_000;
+
+export const session = refusals(async (request, context) => {
   if (!isSameOrigin(request)) return fail(403, "Not allowed.");
-
-  switch (request.method) {
-    case "POST": {
-      if (!ownerKey()) return fail(503, "Set GUESTBOOK_KEY to at least 12 characters first.");
-      const body = await readJson(request, 1000);
-      if (!isPassword(body?.password)) return fail(401, "That password isn't right.");
-      return withCookie(sessionCookie(context));
-    }
-
-    case "DELETE":
-      return withCookie(endedCookie());
-
-    default:
-      return fail(405, "Not allowed.");
+  if (request.method === "DELETE") {
+    return withCookies(reply({ ok: true }), await endSession(request, context));
   }
-}
+  if (request.method !== "POST") return fail(405, "Not allowed.");
+  if (!ownerKey()) return fail(503, "Set GUESTBOOK_KEY to at least 12 characters first.");
 
-function withCookie(cookie: string) {
-  const response = reply({ ok: true });
-  response.headers.set("Set-Cookie", cookie);
-  return response;
+  const body = (await readJson(request, MAX_LENGTH)) ?? {};
+  if (body.passkey)
+    return signIn(await usePasskey(request, body.passkey, context), request, context);
+  if (body.newPasskey) {
+    return signIn(await savePasskey(request, body.newPasskey, context), request, context);
+  }
+  if (typeof body.invite === "string") {
+    const { cookie, ...asked } = await askToJoin(request, body.invite, context);
+    return withCookies(reply(asked), cookie);
+  }
+  const me = await usePassword(request, body.password, context);
+  return signIn(me, request, context, "password");
+});
+
+/** Signing in again replaces the session, so an older one can't be left behind. */
+async function signIn(person: Person, request: Request, context: Context, by?: Way) {
+  await endSession(request, context);
+  const { name, role } = person;
+  return withCookies(reply({ me: { name, role } }), await startSession(person, context, by));
 }

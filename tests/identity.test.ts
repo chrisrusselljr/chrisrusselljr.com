@@ -14,12 +14,13 @@ import repliesApi from "../netlify/functions/replies.mts";
 import studioContacts from "../netlify/functions/studio-contacts.mts";
 import studioReplies from "../netlify/functions/studio-replies.mts";
 import submit from "../netlify/functions/submit.mts";
-import { sessionCookie } from "../netlify/lib/auth.ts";
+import { openAccounts, OWNER_ID } from "../netlify/lib/accounts.ts";
 import { openReplies } from "../netlify/lib/replies.ts";
 import { forgetKeys } from "../netlify/lib/signature.ts";
 import { openStore } from "../netlify/lib/store.ts";
 import { buildServer } from "../netlify/lib/tools.ts";
 import { startBlobs } from "./blobs.ts";
+import { signInAs } from "./passkey.ts";
 
 const SITE = "https://www.example.com";
 const CHATGPT = "https://chatgpt.com";
@@ -54,7 +55,7 @@ beforeEach(async () => {
   stopBlobs = await startBlobs();
   process.env.GUESTBOOK_KEY = "only-ever-used-in-these-tests";
   process.env.RESEND_API_KEY = "test";
-  me = sessionCookie(from()).split(";")[0];
+  me = await signInAs("owner", from());
   forgetKeys();
 
   background = [];
@@ -284,6 +285,10 @@ test("an address is never shown to anyone else, or to an AI agent", async () => 
   }
 
   assert.equal((await contacts("GET", undefined, { Cookie: "" })).status, 401);
+  // An admin can delete the note, but the address was only left for me.
+  const admin = { Cookie: await signInAs("admin", from(), "Sam") };
+  assert.equal((await contacts("GET", undefined, admin)).status, 403);
+  assert.equal((await contacts("DELETE", {}, admin)).status, 403);
   assert.equal((await contacts("DELETE", {}, { Origin: "https://evil.example" })).status, 403);
 });
 
@@ -325,10 +330,11 @@ async function callTool(name: string, input: object) {
 
 /** Uses a tool of my private server. */
 async function callMine(name: string) {
+  const person = (await openAccounts(from()).get(OWNER_ID))!;
   const { InMemoryTransport } = await import("@modelcontextprotocol/client");
   const [mine, its] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "1.0.0" });
-  await buildServer(from(), SITE, true).connect(its);
+  await buildServer(from(), SITE, { person, app: "Claude", can: ["moderate"] }).connect(its);
   await client.connect(mine);
   const answer = await client.callTool({ name, arguments: {} });
   await client.close();

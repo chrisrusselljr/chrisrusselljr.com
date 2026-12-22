@@ -1,15 +1,16 @@
 /**
- * The parts of connecting that Claude talks to directly. lib/connections.ts explains the steps.
+ * The parts of connecting that apps talk to directly. lib/connections.ts explains the steps.
  *
  *   GET  /.well-known/oauth-protected-resource      where to sign in
  *   GET  /.well-known/oauth-authorization-server    how to sign in
- *   POST /oauth/register                            Claude introduces itself
- *   POST /oauth/token                               Claude collects or renews its tokens
+ *   POST /oauth/register                            Claude introduces itself, the older way
+ *   POST /oauth/token                               an app collects or renews its tokens
  */
 import type { Config, Context } from "@netlify/functions";
 import { ownerKey } from "../lib/auth.ts";
 import { readJson, readText } from "../lib/body.ts";
-import { isClaude, openConnections } from "../lib/connections.ts";
+import { isClaude } from "../lib/apps.ts";
+import { openConnections, SCOPES } from "../lib/connections.ts";
 import { reply } from "../lib/reply.ts";
 
 const MAX_LENGTH = 20_000;
@@ -30,7 +31,12 @@ export default async function oauth(request: Request, context: Context): Promise
   switch (`${request.method} ${pathname}`) {
     case "GET /.well-known/oauth-protected-resource":
     case "GET /.well-known/oauth-protected-resource/mcp":
-      return reply({ resource: `${origin}/mcp`, authorization_servers: [origin] });
+      return reply({
+        resource: `${origin}/mcp`,
+        authorization_servers: [origin],
+        scopes_supported: SCOPES,
+        bearer_methods_supported: ["header"],
+      });
 
     case "GET /.well-known/oauth-authorization-server":
       return reply({
@@ -42,10 +48,13 @@ export default async function oauth(request: Request, context: Context): Promise
         grant_types_supported: ["authorization_code", "refresh_token"],
         code_challenge_methods_supported: ["S256"],
         token_endpoint_auth_methods_supported: ["none"],
+        scopes_supported: SCOPES,
+        client_id_metadata_document_supported: true,
+        authorization_response_iss_parameter_supported: true,
       });
 
-    // Nothing is stored. Only Claude's own addresses are ever allowed, so there's
-    // nothing about the app asking that needs remembering.
+    // Nothing is stored. Only Claude's own addresses are allowed this way, so there's nothing
+    // about the app asking that needs remembering. Others say who they are with lib/apps.ts.
     case "POST /oauth/register": {
       const body = await readJson(request, MAX_LENGTH);
       const addresses: unknown = body?.redirect_uris;
@@ -76,7 +85,9 @@ export default async function oauth(request: Request, context: Context): Promise
       }
       const tokens =
         ownerKey() &&
-        (grant === "refresh_token" ? await connections.renew(form) : await connections.start(form));
+        (grant === "refresh_token"
+          ? await connections.renew(form)
+          : await connections.start(form, origin));
       return tokens ? reply(tokens) : reply({ error: "invalid_grant" }, 400);
     }
 

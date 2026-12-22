@@ -1,0 +1,63 @@
+---
+// Where an invite link leads. The secret is after the # in the address, which browsers don't send.
+import KeyRound from "@lucide/astro/icons/key-round";
+import Studio from "../../layouts/Studio.astro";
+---
+
+<Studio title="Join">
+  <h1 id="hello">Your invite</h1>
+  <p id="status" role="status">
+    Loading…
+  </p>
+  <div id="invite" hidden>
+    <p>
+      Chris invited you to help with this site as <strong id="role"></strong>. There’s no password.
+      You’ll use this device’s fingerprint, face or PIN, or a security key.
+    </p>
+    <button type="button" id="join">
+      <KeyRound size={17} aria-hidden="true" />
+      Make my passkey
+    </button>
+  </div>
+</Studio>
+
+<script>
+  import { call, find } from "../../studio/api";
+  import { finishJoining, type NewPasskey } from "../../studio/passkeys";
+  import { attempt } from "../../studio/rows";
+
+  type Invite = NewPasskey & { name: string; role: "admin" | "writer" };
+
+  const invite = location.hash.slice(1);
+  const ask = () => call<Invite>("POST", "session", { invite });
+
+  find("#join").addEventListener("click", () =>
+    attempt(async () => {
+      await finishJoining(await ask()); // asked again, because a request only lasts five minutes
+      history.replaceState(null, "", location.pathname);
+      location.replace("/studio/");
+    }),
+  );
+
+  attempt(async () => {
+    if (!invite) throw new Error("Open the whole link from your invite to join.");
+    const { name, role } = await ask();
+    find("#hello").textContent = `Hi ${name}`;
+    find("#role").textContent = role === "admin" ? "an admin" : "a writer";
+    find("#status").textContent = "";
+    find("#invite").hidden = false;
+  });
+</script>
+
+<style>
+  #status:not(:empty) {
+    margin-top: 14px;
+    color: var(--quiet);
+  }
+  #invite {
+    display: grid;
+    justify-items: start;
+    gap: 24px;
+    margin-top: 20px;
+  }
+</style>

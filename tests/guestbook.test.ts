@@ -8,10 +8,10 @@ import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import guestbook from "../netlify/functions/guestbook.mts";
 import submit from "../netlify/functions/submit.mts";
-import { session } from "../netlify/lib/session.ts";
 import { openStore } from "../netlify/lib/store.ts";
 import { sendMessage } from "../netlify/lib/submissions.ts";
 import { startBlobs } from "./blobs.ts";
+import { signInAs } from "./passkey.ts";
 
 const PASSWORD = "only-ever-used-in-these-tests";
 const SITE = "http://localhost";
@@ -72,15 +72,6 @@ async function readNotes() {
   return (await response.json()).notes;
 }
 
-async function signIn(password: string) {
-  const request = new Request(`${SITE}/api/studio/session`, {
-    method: "POST",
-    headers: { Origin: SITE },
-    body: JSON.stringify({ password }),
-  });
-  return (await session(request, context)).headers.get("set-cookie")?.split(";")[0] ?? "";
-}
-
 async function remove(id: string, cookie: string, origin = SITE) {
   const request = new Request(`${SITE}/api/guestbook`, {
     method: "DELETE",
@@ -99,16 +90,15 @@ test("a note shows right away, newest first", async () => {
   assert.deepEqual(names, ["Grace", "Ada"]);
 });
 
-test("only the owner can delete a note", async () => {
+test("only someone signed in can delete a note", async () => {
   await sign({ name: "Ada", message: "Hello!" });
   const [note] = await readNotes();
 
-  assert.equal(await signIn("wrong"), "");
   for (const cookie of ["", "__Host-studio=made.up"]) {
     assert.equal(await remove(note.id, cookie), 401);
   }
 
-  const cookie = await signIn(PASSWORD);
+  const cookie = await signInAs("owner", context);
   assert.equal(await remove(note.id, cookie, "https://elsewhere.example"), 403);
   assert.equal((await readNotes()).length, 1);
 
@@ -191,7 +181,7 @@ test("a crowd can leave 50 notes a day and no more", async () => {
 test("deleting spam doesn't make room for more of it", async () => {
   const note = { name: "Ada", message: "Hi" };
   for (let i = 0; i < 5; i++) await sign(note);
-  const cookie = await signIn(PASSWORD);
+  const cookie = await signInAs("owner", context);
   for (const { id } of await readNotes()) await remove(id, cookie);
   assert.equal(await sign(note), 429);
 });

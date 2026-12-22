@@ -1,0 +1,178 @@
+---
+// Who can sign in, and what everyone has done. Only for me.
+import Studio from "../../layouts/Studio.astro";
+---
+
+<Studio title="People">
+  <h1>People</h1>
+  <p id="status" role="status">
+    Loading…
+  </p>
+
+  <div id="people" class="lists" hidden>
+    <p class="hint">
+      Nobody can sign up by themselves. Admins can publish, and delete notes and replies. Writers
+      can only write drafts. Everything goes out under your name, and only you can change this page.
+    </p>
+    <ul id="everyone"></ul>
+
+    <h2>Invite someone</h2>
+    <form id="invite">
+      <label>
+        Name <input id="invite-name" maxlength="60" required autocomplete="off" />
+      </label>
+      <label>
+        They’re
+        <select id="invite-role">
+          <option value="writer">A writer</option>
+          <option value="admin">An admin</option>
+        </select>
+      </label>
+      <button>Make an invite link</button>
+    </form>
+    <div id="made" class="made" hidden>
+      <p>
+        Send this to <strong id="made-for"></strong> and nobody else. It works once, for three days.
+      </p>
+      <input id="link" readonly aria-label="Invite link" />
+      <button type="button" id="copy-link">
+        Copy
+      </button>
+      <a id="email-link">Email it</a>
+    </div>
+    <ul id="invites"></ul>
+
+    <h2>Activity</h2>
+    <p id="no-activity" class="hint">
+      Nothing yet.
+    </p>
+    <ul id="activity"></ul>
+  </div>
+</Studio>
+
+<script>
+  import type { Activity } from "../../../netlify/lib/activity";
+  import type { Role } from "../../../netlify/lib/accounts";
+  import { showToast } from "../../scripts/toast";
+  import { call, find, make, timeAgo } from "../../studio/api";
+  import { type Connection, connectionRow } from "../../studio/connections";
+  import { attempt, removeButton } from "../../studio/rows";
+
+  type Person = { id: string; name: string; role: Role; usedAt: string; apps: Connection[] };
+  type Invite = { id: string; name: string; role: Role; isReset: boolean; expires: number };
+  type People = { people: Person[]; invites: Invite[]; activity: Activity[] };
+  type Link = { url: string; name: string };
+
+  const shortDate = (date: number) =>
+    new Date(date).toLocaleDateString("en-US", { dateStyle: "medium" });
+
+  function showLink({ url, name }: Link) {
+    find("#made-for").textContent = name;
+    find<HTMLInputElement>("#link").value = url;
+    const subject = encodeURIComponent("Your link to chrisrusselljr.com");
+    const text = encodeURIComponent(`Here's your link. It works once, for three days:\n\n${url}`);
+    find<HTMLAnchorElement>("#email-link").href = `mailto:?subject=${subject}&body=${text}`;
+    find("#made").hidden = false;
+    find<HTMLInputElement>("#link").select();
+  }
+
+  function rolePicker({ id, name, role }: Person) {
+    const select = document.createElement("select");
+    select.ariaLabel = `What ${name} can do`;
+    select.append(new Option("Writer", "writer"), new Option("Admin", "admin"));
+    select.value = role;
+    select.addEventListener("change", () =>
+      attempt(async () => {
+        try {
+          await call("PUT", `people/${id}`, { role: select.value });
+          showToast(`${name} is now ${select.value === "admin" ? "an admin" : "a writer"}`);
+        } finally {
+          await load(); // shows what's really set, whatever happened
+        }
+      }),
+    );
+    return select;
+  }
+
+  function personRow(person: Person) {
+    const { id, name, role, usedAt, apps } = person;
+    const about = make("small", {}, `Last signed in ${timeAgo(usedAt)}`);
+    const details = make("div", {}, name, about);
+    const row: HTMLLIElement = make("li", {}, details);
+    if (role === "owner") {
+      details.append(make("small", {}, "That’s you. Your passkeys and apps are under Account."));
+      return row;
+    }
+    if (apps.length) details.append(make("ul", {}, ...apps.map(connectionRow)));
+    const lost = make("button", { type: "button", className: "plain" }, "Lost passkey");
+    lost.addEventListener("click", () =>
+      attempt(async () => {
+        if (!confirm(`Make a link that replaces ${name}’s passkeys?`)) return;
+        const link = await call<Link>("POST", `people/${id}`);
+        await load();
+        showLink(link);
+      }),
+    );
+    row.append(
+      rolePicker(person),
+      lost,
+      removeButton("Remove", {
+        question: `Remove ${name}? They’re signed out and their apps stop working right away.`,
+        path: `people/${id}`,
+        then: load,
+      }),
+    );
+    return row;
+  }
+
+  function inviteRow({ id, name, role, isReset, expires }: Invite) {
+    const what = isReset
+      ? "New passkey link"
+      : `Invited as ${role === "admin" ? "an admin" : "a writer"}`;
+    return make(
+      "li",
+      {},
+      make("div", {}, name, make("small", {}, `${what}, works until ${shortDate(expires)}`)),
+      removeButton("Cancel", {
+        question: `Cancel the link for ${name}?`,
+        path: `people/${id}?invite`,
+        then: load,
+      }),
+    );
+  }
+
+  function activityRow({ at, who, via, did }: Activity) {
+    const by = via ? `${who}, using ${via},` : who;
+    return make("li", {}, make("div", {}, `${by} ${did}`, make("small", {}, timeAgo(at))));
+  }
+
+  async function load() {
+    const { people, invites, activity } = await call<People>("GET", "people");
+    find("#everyone").replaceChildren(...people.map(personRow));
+    find("#invites").replaceChildren(...invites.map(inviteRow));
+    find("#activity").replaceChildren(...activity.map(activityRow));
+    find("#no-activity").hidden = activity.length > 0;
+    find("#status").textContent = "";
+    find("#people").hidden = false;
+  }
+
+  find("#invite").addEventListener("submit", (event) => {
+    event.preventDefault();
+    attempt(async () => {
+      const name = find<HTMLInputElement>("#invite-name");
+      const role = find<HTMLSelectElement>("#invite-role").value;
+      const link = await call<Link>("POST", "people", { name: name.value, role });
+      name.value = "";
+      await load();
+      showLink(link);
+    });
+  });
+  find("#copy-link").addEventListener("click", () =>
+    attempt(async () => {
+      await navigator.clipboard.writeText(find<HTMLInputElement>("#link").value);
+      showToast("Link copied");
+    }),
+  );
+
+  attempt(load);
+</script>

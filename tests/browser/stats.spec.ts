@@ -1,15 +1,20 @@
 /** The part of the visitor count that runs in the reader's browser. */
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import type { PostSummary, Summary } from "../../netlify/lib/report.ts";
-import { PASSWORD } from "./fixtures.ts";
+import { signIn } from "./fixtures.ts";
 
 const PARAGRAPH = "Buyers compare quotes and write down why they chose one. ".repeat(8);
 
 let me: APIRequestContext;
 
-test.beforeEach(async ({ playwright, baseURL }) => {
-  me = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { origin: baseURL! } });
-  await me.post("/api/studio/session", { data: { password: PASSWORD } });
+test.beforeEach(async ({ playwright, browser, baseURL }) => {
+  // In a browser of its own, because my visits aren't counted.
+  const page = await browser.newPage({ baseURL });
+  await signIn(page);
+  const storageState = await page.context().storageState();
+  await page.context().close();
+  const extraHTTPHeaders = { origin: baseURL! };
+  me = await playwright.request.newContext({ baseURL, extraHTTPHeaders, storageState });
 });
 
 test.afterEach(() => me.dispose());

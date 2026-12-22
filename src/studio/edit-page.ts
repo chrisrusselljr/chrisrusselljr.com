@@ -5,6 +5,7 @@ import { countWords, readingTime, slugify } from "../lib/text";
 import { askClaude, call, type Draft, find, make, type PostState, timeAgo } from "./api";
 import { createEditor } from "./editor";
 import { uploadImage } from "./images";
+import type { SignedIn } from "./passkeys";
 import { createPreview, type Device } from "./preview";
 
 const SAVE_DELAY = 800;
@@ -25,6 +26,9 @@ const history = find<HTMLDialogElement>("#history");
 type Text = Pick<Draft, "title" | "slug" | "description" | "body">;
 
 let editor: Editor;
+let mayPublish = true;
+/** What the server calls whoever is signed in. */
+let myName: string;
 let preview: ReturnType<typeof createPreview>;
 let state: PostState;
 /** The text as last saved. The body is as the editor writes it, so opening a post isn't a change. */
@@ -130,13 +134,14 @@ function show(next: PostState) {
   else if (state.edited) say("Saved, not on the site yet", "waiting");
   else say("On the site", "live");
   publish.textContent = live ? "Publish changes" : "Publish";
-  publish.disabled = state.blockers.length > 0 || (live !== null && !state.edited);
+  publish.disabled = !mayPublish || state.blockers.length > 0 || (live !== null && !state.edited);
   slug.readOnly = live !== null;
 
   find("#note").hidden = !note;
   find("#note-text").textContent = note ?? "";
 
-  find("#unpublish").hidden = !live;
+  find("#unpublish").hidden = !live || !mayPublish;
+  find("#cannot-publish").hidden = mayPublish;
   const view = find<HTMLAnchorElement>("#view");
   view.hidden = !live;
   if (live) view.href = `/blog/${live.slug}/`;
@@ -180,7 +185,8 @@ async function checkForChanges() {
   load(next);
   editor.commands.setTextSelection(Math.min(cursor, editor.state.doc.content.size));
   if (next.post.note) find("#note").scrollIntoView({ block: "end" });
-  showToast(next.post.editedBy === "Claude" ? "Claude updated this draft" : "Draft updated");
+  const { editedBy } = next.post;
+  showToast(editedBy === myName ? "Draft updated" : `${editedBy} updated this draft`);
 }
 
 // Buttons
@@ -214,7 +220,7 @@ async function openHistory() {
     return make(
       "li",
       {},
-      make("span", {}, `${editedBy === "Claude" ? "Claude’s" : "Your"} version, ${timeAgo(at)}`),
+      make("span", {}, `${editedBy === myName ? "Your" : `${editedBy}’s`} version, ${timeAgo(at)}`),
       button,
     );
   });
@@ -334,7 +340,12 @@ const press = (group: string, pressed: HTMLElement) => {
 };
 
 async function start() {
-  const first = await call<PostState>("GET", path);
+  const [first, account] = await Promise.all([
+    call<PostState>("GET", path),
+    call<SignedIn>("GET", "account"),
+  ]);
+  myName = account.me.name;
+  mayPublish = account.me.role !== "writer";
   find<HTMLAnchorElement>("#ask-claude").href = askClaude(
     `Work with me on a draft for chrisrusselljr.com. Read it with get_post (id ${id}), then tell me what you'd improve before you change anything.`,
   );

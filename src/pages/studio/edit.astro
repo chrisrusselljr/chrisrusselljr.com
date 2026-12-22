@@ -50,7 +50,6 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     <span id="status" role="status">
       Loading…
     </span>
-    <span class="space"></span>
     <div class="group" role="group" aria-label="View">
       <button type="button" class="quiet" data-view="write">
         Write
@@ -89,7 +88,7 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
         </aside>
         <aside id="note" class="card" hidden>
           <div>
-            <strong>From Claude</strong>
+            <strong>Note for you</strong>
             <p id="note-text"></p>
           </div>
           <button type="button" id="dismiss" class="quiet" title="Done" aria-label="Done">
@@ -191,6 +190,9 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
       <input id="slug" maxlength="80" autocapitalize="off" spellcheck="false" />
     </label>
     <p id="problem" role="alert"></p>
+    <p id="cannot-publish" hidden>
+      Only Chris or an admin can publish. Your draft is saved for them.
+    </p>
     <ul id="blockers"></ul>
     <ul id="suggestions"></ul>
     <div class="actions">
@@ -214,7 +216,9 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
         <X size={18} />
       </button>
     </div>
-    <p id="no-copies">None yet. A copy is kept as you write, and whenever Claude makes a change.</p>
+    <p id="no-copies">
+      None yet. A copy is kept as you write, and whenever someone else makes a change.
+    </p>
     <ul id="copies"></ul>
   </dialog>
 </Studio>

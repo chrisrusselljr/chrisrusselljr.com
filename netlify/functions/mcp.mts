@@ -1,4 +1,4 @@
-/** The address Claude connects to: /mcp. The tools themselves are in lib/tools.ts. */
+/** The address Claude and other apps connect to: /mcp. The tools themselves are in lib/tools.ts. */
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { Config, Context } from "@netlify/functions";
 import { openConnections } from "../lib/connections.ts";
@@ -9,9 +9,9 @@ export const config: Config = { path: "/mcp" };
 
 export default async function mcp(request: Request, context: Context): Promise<Response> {
   const { origin } = new URL(request.url);
-  const connection = await openConnections(context).find(request);
-  if (!connection) {
-    const response = fail(401, "Connect Claude first.");
+  const caller = await openConnections(context).find(request);
+  if (!caller) {
+    const response = fail(401, "Connect first.");
     const metadata = `${origin}/.well-known/oauth-protected-resource`;
     response.headers.set("WWW-Authenticate", `Bearer resource_metadata="${metadata}"`);
     return response;
@@ -19,7 +19,7 @@ export default async function mcp(request: Request, context: Context): Promise<R
   // Anything else would hold a stream open, which a function can't do.
   if (request.method !== "POST") return fail(405, "Not allowed.");
 
-  const server = buildServer(context, origin, connection.canPublish);
+  const server = buildServer(context, origin, caller);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

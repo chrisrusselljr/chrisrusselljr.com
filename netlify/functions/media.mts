@@ -1,17 +1,17 @@
 /**
  * Images for posts.
  *
- *   GET  /media/:name          an image. Until a post that uses it is published, only I can see it
+ *   GET  /media/:name          an image. Until a post that uses it is published, only people who can sign in, and their apps, see it
  *   POST /api/studio/images    upload one, as raw bytes with ?width= and ?height=
  */
 import { randomUUID } from "node:crypto";
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
-import { isSignedIn } from "../lib/auth.ts";
+import { mayRead } from "../lib/connections.ts";
 import { detectExtension, imageType, isImageName } from "../lib/images.ts";
 import { CACHE_TAG, openBlobs } from "../lib/posts.ts";
 import { fail, reply } from "../lib/reply.ts";
-import { ownerOnly } from "../lib/studio.ts";
+import { signedInOnly } from "../lib/studio.ts";
 
 // Netlify limits a function's request to 6 MB, and encoding uses up part of that.
 const MAX_BYTES = 4_000_000;
@@ -39,7 +39,8 @@ async function serve(request: Request, context: Context) {
   }
 
   const draft =
-    isSignedIn(request, context) && (await blobs.get(`images/${name}`, { type: "arrayBuffer" }));
+    (await mayRead(request, context)) &&
+    (await blobs.get(`images/${name}`, { type: "arrayBuffer" }));
   return draft
     ? image(name, draft, { "Cache-Control": "private, max-age=3600" })
     : fail(404, "Not found.");
@@ -49,7 +50,7 @@ function image(name: string, bytes: ArrayBuffer, headers: Record<string, string>
   return new Response(bytes, { headers: { "Content-Type": imageType(name), ...headers } });
 }
 
-const upload = ownerOnly(async (request, context) => {
+const upload = signedInOnly(async (request, context) => {
   if (request.method !== "POST") return fail(405, "Not allowed.");
 
   const side = z.coerce.number().int().min(1).max(20_000);
