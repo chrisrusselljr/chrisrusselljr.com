@@ -4,7 +4,7 @@ My personal site: a few pages, a blog I can write from Claude, a guestbook, and 
 AI agents. Built with [Astro](https://astro.build) and TypeScript, and hosted on
 [Netlify](https://www.netlify.com). There's no database to run.
 
-[![The home page: a photo, a short introduction and a work history](docs/home.png)](https://www.chrisrusselljr.com)
+<a href="https://www.chrisrusselljr.com"><img src="docs/home.png" width="520" alt="The home page: a photo, a short introduction and a work history"></a>
 
 **You're welcome to use it for your own site.** One command swaps my details for yours: see
 [Make it yours](#make-it-yours).
