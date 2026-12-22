@@ -18,7 +18,7 @@ test("the end of a post says where to follow me", async ({ page }) => {
   }
 
   const share = await page.getByRole("link", { name: "Share on X" }).getAttribute("href");
-  expect(new URL(share!).searchParams.get("via")).toBe("chrisrusselljr");
+  expect(new URL(share!).searchParams.get("via")).toBe(new URL(X).pathname.slice(1));
 });
 
 test("a thank-you offers to stay in touch, and other messages don't", async ({ page }, {
