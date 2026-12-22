@@ -172,8 +172,10 @@ test("a post comes as Markdown, and pages without a Markdown copy come as usual"
   }
 });
 
-test("an agent that opens the home page gets the guide, unless it's using a real browser", async () => {
+test("an agent is greeted on the home page and on posts, unless it's using a real browser", async () => {
   assert.equal(await (await greetAgents(new Request(`${SITE}/`)))?.text(), "# Chris");
+  const post = await greetAgents(new Request(`${SITE}/blog/empowerment/`));
+  assert.equal(await post?.text(), "# Empowerment");
   const browser = { headers: { "Sec-Fetch-Dest": "document" } };
   assert.equal(await greetAgents(new Request(`${SITE}/`, browser)), undefined);
 });

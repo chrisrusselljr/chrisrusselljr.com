@@ -69,6 +69,7 @@ async function accept(
       return sendMessage(body, context);
     case "/api/reply": {
       const isMe = isSignedIn(request, context) && isSameOrigin(request);
+      if (body.asAuthor && !isMe) throw new Rejected(401, "Please sign in again to reply.");
       return isMe ? replyAsAuthor(body, context) : replyAsPerson(body, context);
     }
     case "/api/agents/token": {
