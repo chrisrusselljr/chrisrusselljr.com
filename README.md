@@ -57,6 +57,9 @@ flowchart LR
 - **Small touches** share one idea, the green dot that marks today on the home page's timeline. It moves
   along the menu, ends each post, and marks what was just sent or published. It's nearly all CSS, in
   `src/styles/motion.css`, and nothing moves for people who ask for less motion.
+- **The paper plane** comes from my first site, along with the balloon, airliner, rocket and saucer beside
+  my career. I commissioned them, and I own them. The code here is open to read and learn from, but
+  please don't reuse the drawings in `src/craft/`, or the icons and pictures made from them.
 - **Sharing** is plain links, with no scripts from other companies. Each post gets its own preview
   picture, drawn from its title by `src/lib/card.ts`.
 
@@ -167,6 +170,7 @@ public/resume.json                my resume, which the agent guide and MCP serve
 src/public-mcp.ts                 where agents find things
 src/config.ts                     name, description and links
 src/components/                   small pieces shared by pages, such as the share links
+src/craft/                        the paper plane and the others that fly, which aren't free to reuse
 src/fonts/                        the fonts for link preview pictures, which need a different format
 src/layouts/                      page shell, and how a post looks
 src/lib/                          reading time, tidy quotes and link preview pictures

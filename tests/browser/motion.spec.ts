@@ -76,3 +76,22 @@ test("a pop-up only shows a tick when things went well", async ({ page, context 
   await expect(page.locator("#toast")).toContainText("@");
   await expect(page.locator("#toast svg")).toBeHidden();
 });
+
+test("a paper plane takes off when something is sent, unless motion is off", async ({ page }) => {
+  const send = async () => {
+    await page.goto("/message/");
+    await page.getByLabel("Your name").fill("Sam Ortiz");
+    await page.getByLabel("Your email").fill("sam@example.com");
+    await page.getByLabel("Your message").fill("Hello from the paper plane test.");
+    const button = page.getByRole("button", { name: "Send", exact: true });
+    await button.click();
+    await expect(page.locator("#toast")).toContainText("Message sent");
+    return button.locator("> span");
+  };
+  const plane = await send();
+  await expect(plane).toBeVisible();
+  await expect(plane).toBeHidden(); // it has flown away
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(await send()).toBeHidden();
+});

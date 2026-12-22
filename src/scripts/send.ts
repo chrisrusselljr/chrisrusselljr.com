@@ -27,6 +27,8 @@ export function onSubmit(form: HTMLFormElement, send: () => Promise<void>) {
   const button = form.querySelector("button")!;
   const status = form.querySelector<HTMLElement>("[role=status]")!;
 
+  button.addEventListener("animationend", () => button.classList.remove("sent"));
+
   let isSending = false;
   button.disabled = false; // it can send now
 
@@ -39,6 +41,7 @@ export function onSubmit(form: HTMLFormElement, send: () => Promise<void>) {
     try {
       await send();
       status.textContent = "";
+      button.classList.add("sent"); // the paper plane takes off
     } catch (error) {
       status.textContent = (error as Error).message;
     }
