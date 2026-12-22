@@ -1,6 +1,6 @@
 /** Visits the site the way an AI agent does. Storage is a local copy, and emails are caught. */
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, mock, test } from "node:test";
@@ -103,6 +103,10 @@ test("the resume is the one on the site, with no phone number, address or dollar
   const { text } = await call("get_resume");
   assert.deepEqual(JSON.parse(text), resume);
   assert.doesNotMatch(text, /\$\d|"phone"|"address"|"postalCode"/);
+});
+
+test("the resume's photo exists", async () => {
+  await access(join("public", new URL(resume.basics.image).pathname));
 });
 
 test("a message is emailed, and says an agent sent it", async () => {
