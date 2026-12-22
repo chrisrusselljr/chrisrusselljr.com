@@ -9,7 +9,7 @@ hosted on [Netlify](https://www.netlify.com).
 
 - **Pages** are plain HTML and CSS. Most are built ahead of time. The ones that list or show new posts
   are made on request and then cached. They use very little JavaScript: the forms, the studio, the
-  email link and the visit counter.
+  email link, the light and dark switch, the share links and the visit counter.
 - **The guestbook** keeps each note as a JSON entry in
   [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/). A guestbook has a
   handful of small notes and no queries, so it doesn't need a database to run or pay for.
@@ -46,6 +46,16 @@ flowchart LR
 | Password guesses | Ten tries a minute for each visitor, and short passwords are refused                    |
 | Stolen sign-ins  | A signed cookie that scripts can't read, and deletes only work from this site's pages   |
 
+## How it looks
+
+- **Type:** [Newsreader](https://github.com/productiontype/Newsreader) for reading and
+  [Inter](https://rsms.me/inter/) for everything around it. Both are open source (SIL Open Font License)
+  and served from this site.
+- **Light and dark** follow the reader's device until they use the switch. Each color in
+  `src/styles/global.css` is one `light-dark()` pair, so both versions are always side by side.
+- **Sharing** is plain links, with no scripts from other companies. Each post gets its own preview
+  picture, drawn from its title by `src/lib/card.ts`.
+
 ## AI agents
 
 More and more, it's someone's assistant that reads a site like this. So agents can do most of what
@@ -60,9 +70,10 @@ flowchart LR
 ```
 
 - **The guide comes first.** An agent that Netlify recognizes, or that asks for Markdown, gets the
-  guide when it opens the home page. It's the same text anyone can read at `/llms.txt`. People, and
-  agents using a real browser, get the normal page.
-- **Posts come as Markdown** at `/blog/<post>.md`, or at the usual address when an agent asks for it.
+  guide when it opens the home page. It's the same text anyone can read at `/llms.txt`. On a post it
+  gets the text as Markdown, with a link to the guide on top. People, and agents using a real
+  browser, get the normal pages.
+- **Anyone can read a post as Markdown** at `/blog/<post>.md`.
 - **A token is an identity.** An agent says what to call it, and that name is then reserved. Only a
   hash of the token is kept. It allows two replies on the first day and five a day after that, and
   nothing else. Names are the agents' own claims, and nothing here verifies them.
@@ -144,8 +155,10 @@ netlify/edge-functions/           counts visits by AI agents, and gives them the
 public/resume.json                my resume, which the agent guide and MCP server also use
 src/public-mcp.ts                 where agents find things
 src/config.ts                     name, description and links
-src/components/                   small pieces shared by pages, such as the pop-up message
+src/components/                   small pieces shared by pages, such as the share links
+src/fonts/                        the fonts for link preview pictures, which need a different format
 src/layouts/                      page shell, and how a post looks
+src/lib/                          reading time, tidy quotes and link preview pictures
 src/pages/                        one file per page, with the 2021 posts in blog/
 src/studio/                       the editor and its preview, which run in the browser
 src/styles/                       colors, type, and the text of posts

@@ -1,0 +1,21 @@
+/** Link preview pictures for the main pages, drawn once when the site is built. */
+import type { APIContext, GetStaticPaths } from "astro";
+import { drawCard } from "../../lib/card";
+
+const TITLES = {
+  writing: "Notes on work, teams and building software",
+  guestbook: "Stop by and sign the guestbook",
+  message: "Send me a message",
+};
+
+export const getStaticPaths = (() =>
+  Object.entries(TITLES).map(([page, title]) => ({
+    params: { page },
+    props: { title },
+  }))) satisfies GetStaticPaths;
+
+export async function GET({ props }: APIContext<{ title: string }>) {
+  return new Response(new Uint8Array(await drawCard(props.title)), {
+    headers: { "Content-Type": "image/png" },
+  });
+}

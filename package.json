@@ -25,6 +25,7 @@
     "@modelcontextprotocol/server": "^2.6.0",
     "@netlify/blobs": "^11.1.15",
     "@netlify/cache": "^4.2.5",
+    "@resvg/resvg-js": "^2.6.2",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-image": "^3.35.3",
     "@tiptap/extension-placeholder": "^3.35.3",
@@ -42,6 +43,8 @@
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
+    "remark-smartypants": "^3.1.0",
+    "satori": "^0.67.1",
     "unified": "^11.0.5",
     "unist-util-visit": "^5.2.0",
     "zod": "^4.6.7"

@@ -1,15 +1,28 @@
 /* The text of a post. The editor uses this too, so writing looks like reading. */
+.prose {
+  font: 400 var(--reading-size) / 1.6 var(--serif);
+}
 .prose > * {
-  margin: 18px 0 0;
+  margin: 22px 0 0;
 }
 .prose > :first-child {
   margin-top: 0;
 }
 .prose > :is(h2, h3) {
-  margin-top: 40px;
+  margin-top: 46px;
+}
+/* A heading sits close to the text it introduces. */
+.prose > :is(h2, h3) + * {
+  margin-top: 8px;
 }
 .prose h3 {
-  font-size: 20px;
+  font-size: 22px;
+}
+.prose strong {
+  font-weight: 600;
+}
+.prose a {
+  text-decoration-line: underline;
 }
 .prose :is(ul, ol) {
   padding-left: 26px;
@@ -22,8 +35,9 @@
 }
 .prose blockquote {
   padding-left: 20px;
-  border-left: 3px solid var(--line);
+  border-left: 2px solid var(--line);
   color: var(--quiet);
+  font-style: italic;
 }
 .prose hr {
   margin: 40px 0;
@@ -43,7 +57,7 @@
 .prose figcaption {
   margin-top: 10px;
   color: var(--quiet);
-  font-size: 15px;
+  font: 14px/1.5 var(--sans);
 }
 
 .prose code {
@@ -51,7 +65,7 @@
   border-radius: 6px;
   background: var(--panel);
   font:
-    0.88em/1.6 ui-monospace,
+    0.8em/1.6 ui-monospace,
     "SF Mono",
     Menlo,
     Consolas,
@@ -72,7 +86,7 @@
   display: block;
   overflow-x: auto;
   border-collapse: collapse;
-  font-size: 16px;
+  font: 15px/1.6 var(--sans);
 }
 .prose :is(th, td) {
   padding: 8px 14px;
@@ -83,6 +97,7 @@
 .prose th {
   background: var(--panel);
   color: var(--bright);
+  font-weight: 500;
 }
 
 /* The heading above footnotes, which is only for screen readers. */
@@ -96,23 +111,23 @@
 
 /* Code colors */
 .hljs-comment {
-  color: #8f8f8f;
+  color: var(--quiet);
 }
 .hljs-keyword,
 .hljs-literal,
 .hljs-tag,
 .hljs-name {
-  color: #7db0ff;
+  color: light-dark(#1f5fbf, #94b8f0);
 }
 .hljs-string,
 .hljs-attr {
-  color: #9fd6a4;
+  color: light-dark(#2a6b38, #9fd6a4);
 }
 .hljs-number,
 .hljs-built_in,
 .hljs-type {
-  color: #f0c078;
+  color: light-dark(#855600, #f0c078);
 }
 .hljs-title {
-  color: #d3b4f5;
+  color: light-dark(#7440a8, #d3b4f5);
 }

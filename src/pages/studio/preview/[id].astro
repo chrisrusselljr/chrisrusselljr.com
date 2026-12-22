@@ -27,6 +27,8 @@ const html = await renderMarkdown(post.body);
 <Article
   title={post.title || "Untitled"}
   description={post.description}
+  body={post.body}
+  path={`/blog/${post.slug}/`}
   publishedAt={new Date(post.live?.firstAt ?? Date.now())}
   updatedAt={post.live ? new Date(post.updatedAt) : undefined}
   noindex
@@ -47,6 +49,6 @@ const html = await renderMarkdown(post.body);
     border-radius: 10px;
     background: var(--panel);
     color: var(--quiet);
-    font-size: 16px;
+    font: 15px/1.6 var(--sans);
   }
 </style>

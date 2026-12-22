@@ -14,10 +14,15 @@ test.beforeEach(({ page }) => {
 });
 
 for (const path of PAGES) {
-  test(`${path} is accessible and fits a small phone`, async ({ page }) => {
+  test(`${path} is accessible in light and dark, and fits a small phone`, async ({ page }) => {
     await page.goto(path);
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      // The local server can cover the page with an error of its own, which visitors never see.
+      const scan = new AxeBuilder({ page }).exclude("vite-error-overlay");
+      const { violations } = await scan.analyze();
+      expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
+    }
 
     await page.setViewportSize({ width: 320, height: 700 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);

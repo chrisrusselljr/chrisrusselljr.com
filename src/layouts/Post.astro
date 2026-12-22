@@ -6,12 +6,15 @@ import Article from "./Article.astro";
 
 type Props = MarkdownLayoutProps<Frontmatter>;
 
-const { title, description, pubDate, updatedDate } = Astro.props.frontmatter;
+const { frontmatter, rawContent, url } = Astro.props;
+const { title, description, pubDate, updatedDate } = frontmatter;
 ---
 
 <Article
   {title}
   {description}
+  body={rawContent()}
+  path={`${url}/`}
   publishedAt={new Date(pubDate)}
   updatedAt={updatedDate ? new Date(updatedDate) : undefined}
 >

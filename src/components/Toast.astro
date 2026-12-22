@@ -24,11 +24,10 @@
     padding: 12px 18px 12px 14px;
     border: 1px solid var(--line);
     border-radius: 14px;
-    background: #262626;
-    box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+    background: var(--raised);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
     color: var(--bright);
-    font-size: 16px;
-    line-height: 1.4;
+    font: 15px/1.4 var(--sans);
     visibility: hidden;
     opacity: 0;
     translate: -50% 12px;
@@ -41,11 +40,11 @@
   }
   svg {
     flex: none;
-    fill: #7ee2a8;
+    fill: var(--link);
   }
   path {
     fill: none;
-    stroke: #171717;
+    stroke: var(--raised);
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;

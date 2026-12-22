@@ -4,15 +4,18 @@
  */
 import type { Editor } from "@tiptap/core";
 import { renderMarkdown } from "../../netlify/lib/markdown";
+import { curlQuotes, readingTime } from "../lib/text";
 import { find } from "./api";
 
-/** How wide the page thinks its window is. It's scaled down to fit when there's less room. */
+/** How wide the page thinks its window is, at least. It's scaled down when there's less room. */
 const WIDTHS = { desktop: 800, phone: 390 };
 export type Device = keyof typeof WIDTHS;
 
 const DELAY = 120;
 
-export function createPreview(id: string, editor: Editor, readTitle: () => string) {
+type ReadFields = () => { title: string; description: string };
+
+export function createPreview(id: string, editor: Editor, readFields: ReadFields) {
   const stage = find("#stage");
   const frame = find<HTMLIFrameElement>("#frame");
   const writing = find("#writing");
@@ -25,17 +28,21 @@ export function createPreview(id: string, editor: Editor, readTitle: () => strin
 
   async function draw() {
     const turn = ++latest;
-    const html = await renderMarkdown(editor.getMarkdown());
-    const heading = page()?.querySelector("article h1");
-    const text = page()?.querySelector(".prose");
+    const body = editor.getMarkdown();
+    const html = await renderMarkdown(body);
+    const article = page()?.querySelector("article");
+    const text = article?.querySelector(".prose");
     // A slower, older render must not replace a newer one.
-    if (turn !== latest || !heading || !text) return;
-    heading.textContent = readTitle() || "Untitled";
+    if (turn !== latest || !article || !text) return;
+    const { title, description } = readFields();
+    find("h1", article).textContent = curlQuotes(title || "Untitled");
+    find(".description", article).textContent = curlQuotes(description);
+    find(".reading-time", article).textContent = readingTime(body);
     replaceChanged(text, html);
   }
 
   function resize() {
-    const width = WIDTHS[device];
+    const width = device === "phone" ? WIDTHS.phone : Math.max(WIDTHS.desktop, stage.clientWidth);
     const scale = Math.min(1, stage.clientWidth / width);
     frame.style.width = `${width}px`;
     frame.style.height = `${stage.clientHeight / scale}px`;

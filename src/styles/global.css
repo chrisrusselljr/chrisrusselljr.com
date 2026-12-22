@@ -1,25 +1,47 @@
+/* Posts and headings are set in Newsreader. Menus, forms and small print are in Inter. */
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/Inter-Regular.woff2") format("woff2");
-  font-weight: 400;
+  font-family: "Newsreader";
+  src: url("/fonts/Newsreader.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Newsreader";
+  src: url("/fonts/Newsreader-Italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400 600;
   font-display: swap;
 }
 @font-face {
   font-family: "Inter";
-  src: url("/fonts/Inter-Bold.woff2") format("woff2");
-  font-weight: 700;
+  src: url("/fonts/Inter.woff2") format("woff2");
+  font-weight: 400 600;
   font-display: swap;
 }
 
+/* Each color is a light and a dark pair. Theme.astro picks which, and the device decides without it. */
 :root {
+  color-scheme: light dark;
+  --bg: light-dark(#fbfbfa, #22252a);
+  --panel: light-dark(#f1f2f2, #2b2f35);
+  --raised: light-dark(#ffffff, #30353c);
+  --line: light-dark(#e2e3e3, #393d44);
+  --edge: light-dark(#7f8489, #868c94);
+  --text: light-dark(#2f3133, #d3d5d7);
+  --quiet: light-dark(#66696d, #a3a8ae);
+  --bright: light-dark(#1a1c1e, #eff0f1);
+  --link: light-dark(#245a4c, #9ccdbd);
+  --warning: light-dark(#855600, #f0c078);
+
+  --serif: "Newsreader", Georgia, serif;
+  --sans: "Inter", system-ui, sans-serif;
+  --reading-size: 21px;
+}
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #171717;
-  --panel: #1f1f1f;
-  --line: #383838;
-  --text: #e5e5e5;
-  --quiet: #b3b3b3;
-  --bright: #fafafa;
-  --link: #7db0ff;
 }
 
 * {
@@ -28,14 +50,11 @@
 
 body {
   margin: 0 auto;
-  max-width: 728px;
-  padding: 28px 24px 56px;
+  max-width: 688px;
+  padding: 28px 24px 64px;
   background: var(--bg);
   color: var(--text);
-  font:
-    400 18px/1.65 "Inter",
-    system-ui,
-    sans-serif;
+  font: 400 var(--reading-size) / 1.6 var(--serif);
   -webkit-font-smoothing: antialiased;
   overflow-wrap: break-word;
 }
@@ -45,17 +64,19 @@ h2,
 h3 {
   margin: 0;
   color: var(--bright);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 h1 {
-  font-size: 40px;
+  font-size: 50px;
+  font-weight: 400;
   line-height: 1.1;
+  letter-spacing: -0.022em;
 }
 h2 {
-  font-size: 24px;
+  font-size: 27px;
 }
 p {
   margin: 0;
@@ -70,9 +91,9 @@ a {
 }
 /* Underlined in running text, so that color isn't the only sign of a link. */
 p a,
-a:hover,
-a[aria-current] {
-  text-decoration: underline;
+footer a,
+a:hover {
+  text-decoration-line: underline;
 }
 :focus-visible {
   outline: 2px solid var(--link);
@@ -80,17 +101,39 @@ a[aria-current] {
   border-radius: 2px;
 }
 
+nav,
+footer,
+form,
+button,
+small,
+time {
+  font-family: var(--sans);
+}
+
 nav {
   display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 72px;
+  font-size: 15px;
+  line-height: 20px;
+}
+nav div {
+  display: flex;
   flex-wrap: wrap;
-  gap: 0 20px;
-  margin-bottom: 40px;
+  gap: 0 24px;
 }
 nav a {
-  padding: 8px 0;
+  padding: 12px 0;
+  color: var(--quiet);
+}
+nav a:hover,
+nav a[aria-current] {
+  color: var(--bright);
 }
 nav a[aria-current] {
-  font-weight: 700;
+  font-weight: 500;
 }
 
 footer {
@@ -98,7 +141,10 @@ footer {
   padding-top: 20px;
   border-top: 1px solid var(--line);
   color: var(--quiet);
-  font-size: 15px;
+  font-size: 14px;
+}
+footer a {
+  color: inherit;
 }
 
 form {
@@ -115,26 +161,26 @@ form [role="status"] {
 }
 form [role="status"] {
   min-height: 1.65em;
-  font-size: 16px;
+  font-size: 15px;
 }
 
 label {
   display: grid;
   gap: 6px;
   color: var(--quiet);
-  font-size: 16px;
+  font-size: 15px;
 }
 input,
 textarea {
   width: 100%;
   min-height: 46px;
   padding: 10px 14px;
-  border: 1px solid #757575;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--panel);
   color: var(--bright);
   font: inherit;
-  font-size: 17px;
+  font-size: 16px;
 }
 textarea {
   resize: vertical;
@@ -148,15 +194,15 @@ button {
   background: var(--bright);
   color: var(--bg);
   font: inherit;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 500;
   cursor: pointer;
 }
 button:hover {
-  background: #d6d6d6;
+  background: var(--text);
 }
 button.plain {
-  border-color: #757575;
+  border-color: var(--edge);
   background: none;
   color: var(--text);
 }
@@ -169,10 +215,22 @@ button:disabled {
 }
 
 @media (max-width: 480px) {
-  nav {
-    gap: 0 12px;
+  :root {
+    --reading-size: 19.5px;
   }
-  nav a {
-    font-size: 16px;
+  body {
+    padding: 14px 24px 48px;
+  }
+  h1 {
+    font-size: 37px;
+  }
+  h2 {
+    font-size: 24px;
+  }
+  nav {
+    margin-bottom: 40px;
+  }
+  nav div {
+    gap: 0 18px;
   }
 }

@@ -159,6 +159,7 @@ test("only I can reply as the author", async () => {
   const elsewhere = { Cookie: me, Origin: "https://evil.example" };
   const body = { post: POST, name: "Eve", message: "Hi", kind: "author" };
   assert.equal((await send("/api/reply", body, "1.1.1.1", elsewhere)).reply.kind, "person");
+  assert.equal((await person("Hello", { asAuthor: "yes" })).status, 401);
 });
 
 test("an agent gets a token and replies under its own name", async () => {

@@ -7,6 +7,7 @@ import rehypeStringify from "rehype-stringify";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
+import remarkSmartypants from "remark-smartypants";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { imageSize } from "./images.ts";
@@ -16,6 +17,7 @@ import { imageSize } from "./images.ts";
 const processor = unified()
   .use(remarkParse)
   .use(remarkGfm)
+  .use(remarkSmartypants)
   .use(remarkRehype)
   // Footnote ids already have a safe prefix. Adding another would break their links.
   .use(rehypeSanitize, { ...defaultSchema, clobberPrefix: "" })
