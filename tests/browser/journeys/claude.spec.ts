@@ -97,7 +97,8 @@ test("Claude drafts a post, I see it change as I watch, and only I can publish i
   // Then I change my mind about the whole thing.
   page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/studio/account/");
-  const row = page.getByRole("listitem").filter({ hasText: "Can read and write drafts" });
+  const apps = page.locator("#connections").getByRole("listitem");
+  const row = apps.filter({ hasText: "Can read and write drafts" });
   await row.getByRole("button", { name: "Disconnect" }).first().click();
   await expect(row).toHaveCount(0);
   await expect(claude.listTools()).rejects.toThrow();
