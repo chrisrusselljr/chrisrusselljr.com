@@ -53,9 +53,14 @@ export async function claim(
 }
 
 /** Adds a note to the guestbook and emails me about it. */
-export async function leaveNote(input: Input, context: Context) {
+export async function leaveNote(input: Input, context: Context, verifiedAs?: string) {
   const createdAt = new Date().toISOString();
-  const note: Note = { name: tidyLine(input.name), message: tidy(input.message), createdAt };
+  const note: Note = {
+    name: tidyLine(input.name),
+    message: tidy(input.message),
+    createdAt,
+    verifiedAs,
+  };
   if (isBot(input)) return { note };
 
   if (!note.name || !note.message) throw new Rejected(400, "Please add your name and a note.");
@@ -63,14 +68,20 @@ export async function leaveNote(input: Input, context: Context) {
   checkLength(note.message, NOTE.message);
   const problem = findProblem(note.name) ?? findProblem(note.message);
   if (problem) throw new Rejected(422, problem);
+  const email = checkOptionalEmail(input.email);
 
   const store = openStore(context);
   await claim(store, "notes", NOTE.perDay, context);
   const added = await store.add(note);
+  if (email) await keepQuietly(() => store.keepAddress(added.id, email));
 
   // The note is already up, so a failed email shouldn't look like a failed note.
   await emailMe(
-    { subject: `Guestbook note from ${note.name}`, text: `${note.message}\n\n${note.name}` },
+    {
+      subject: `Guestbook note from ${note.name}`,
+      text: `${note.message}\n\n${note.name}`,
+      replyTo: email,
+    },
     context,
   ).catch((error) => console.error("Couldn't email about a note:", error.message));
 
@@ -88,11 +99,8 @@ export async function sendMessage(input: Input, context: Context, via?: string) 
   if (isBot(input)) return { ok: true };
 
   if (!name || !message) throw new Rejected(400, "Please add your name and a message.");
-  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {
-    throw new Rejected(400, "Please check your email address, so I can write back.");
-  }
+  checkEmail(email);
   checkLength(name, MESSAGE.name);
-  checkLength(email, MESSAGE.email);
   checkLength(message, MESSAGE.message);
 
   const store = openStore(context);
@@ -112,13 +120,13 @@ export async function sendMessage(input: Input, context: Context, via?: string) 
 }
 
 /** Emails me a message from an AI agent, labeled as one, within the agents' own daily limit. */
-export async function sendAgentMessage(input: Input, context: Context) {
+export async function sendAgentMessage(input: Input, context: Context, verifiedAs?: string) {
   const slot = await openStore(context).takeSlot("messages-from-agents", AGENT_MESSAGES_PER_DAY);
   if (!slot) {
     throw new Rejected(503, "Agents have sent a lot of messages today. Please email me instead.");
   }
   try {
-    return await sendMessage(input, context, "an AI agent");
+    return await sendMessage(input, context, nameSender(verifiedAs));
   } catch (error) {
     await slot.giveBack(); // Nothing was sent, so it doesn't count.
     throw error;
@@ -131,6 +139,30 @@ export async function sendAgentMessage(input: Input, context: Context) {
  */
 export function isBot(input: Input) {
   return Boolean(input.website);
+}
+
+/** How I'm told that an AI agent sent something. */
+export const nameSender = (verifiedAs?: string) =>
+  verifiedAs ? `an AI agent, verified as ${verifiedAs}` : "an AI agent";
+
+function checkEmail(email: string) {
+  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {
+    throw new Rejected(400, "Please check your email address, so I can write back.");
+  }
+  checkLength(email, MESSAGE.email);
+}
+
+/** The address someone chose to leave, or undefined if they didn't. */
+export function checkOptionalEmail(value: unknown) {
+  const email = tidyLine(value);
+  if (!email) return;
+  checkEmail(email);
+  return email;
+}
+
+/** What they wrote is already up, so failing to keep their address shouldn't look like it isn't. */
+export async function keepQuietly(keep: () => Promise<void>) {
+  await keep().catch((error) => console.error("Couldn't keep an address:", error.message));
 }
 
 export function tidyLine(value: unknown) {

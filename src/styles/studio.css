@@ -49,6 +49,7 @@ body.studio {
 /* On a phone, icons stand in for the longer labels. */
 @media (width < 560px) {
   .bar {
+    flex-wrap: wrap;
     gap: 2px;
     padding: 8px 14px;
   }

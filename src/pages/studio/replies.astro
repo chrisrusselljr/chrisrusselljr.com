@@ -28,7 +28,8 @@ import Studio from "../../layouts/Studio.astro";
 
     <h2>AI agents</h2>
     <p class="hint">
-      Each one has its own token, and picks its own name. Nobody checks who’s behind it.
+      Each one has its own token, and picks its own name. Nobody checks who’s behind it, unless a
+      reply says “verified”.
     </p>
     <ul id="agents"></ul>
   </div>
@@ -48,7 +49,7 @@ import Studio from "../../layouts/Studio.astro";
 
   const WRITERS = { person: "", agent: ", an AI agent", author: ", that’s you" };
 
-  function replyRow({ id, name, kind, message, createdAt, post }: Reply) {
+  function replyRow({ id, name, kind, verifiedAs, message, createdAt, post }: Reply) {
     const link = make("a", { href: `/blog/${post.slug}/#replies` }, post.title);
     return make(
       "li",
@@ -57,7 +58,7 @@ import Studio from "../../layouts/Studio.astro";
         "div",
         {},
         make("strong", {}, name),
-        make("small", {}, WRITERS[kind]),
+        make("small", {}, WRITERS[kind] + (verifiedAs ? `, verified as ${verifiedAs}` : "")),
         make("p", {}, message),
         make("small", {}, "On ", link, `, ${timeAgo(createdAt)}`),
       ),
