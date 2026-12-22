@@ -1,0 +1,99 @@
+/** The part of the visitor count that runs in the reader's browser. */
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import type { PostSummary, Summary } from "../../netlify/lib/report.ts";
+import { PASSWORD } from "./fixtures.ts";
+
+const PARAGRAPH = "Buyers compare quotes and write down why they chose one. ".repeat(8);
+
+let me: APIRequestContext;
+
+test.beforeEach(async ({ playwright, baseURL }) => {
+  me = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { origin: baseURL! } });
+  await me.post("/api/studio/session", { data: { password: PASSWORD } });
+});
+
+test.afterEach(() => me.dispose());
+
+const stats = async (query = ""): Promise<Summary> =>
+  (await me.get(`/api/studio/stats?days=1${query}`)).json();
+const viewsOf = async (path: string) =>
+  (await stats()).pages.find((page) => page.path === path)?.views ?? 0;
+
+/** Publishes a post that's many screens long, and returns its address. */
+async function publishLongPost(slug: string) {
+  const { post, version } = await (await me.post("/api/studio/posts")).json();
+  const body = Array(30).fill(PARAGRAPH).join("\n\n");
+  const changes = { title: "A long post", slug, description: "For the visitor count.", body };
+  const saved = await me.put(`/api/studio/posts/${post.id}`, { data: { version, changes } });
+  const data = { version: (await saved.json()).version };
+  const published = await me.post(`/api/studio/posts/${post.id}/publish`, { data });
+  expect(published.ok()).toBe(true);
+  return `/blog/${slug}/`;
+}
+
+/** Scrolls to the middle of a tenth of the post and stays there, without really waiting. */
+async function readPart(page: Page, part: number, seconds: number) {
+  await page.evaluate(
+    (progress) => {
+      const { bottom } = document.querySelector("[data-reading]")!.getBoundingClientRect();
+      // The counter has to notice the scroll before the clock jumps ahead.
+      const noticed = new Promise<void>((resolve) =>
+        addEventListener("scroll", () => resolve(), { once: true }),
+      );
+      scrollTo({ top: (scrollY + bottom - innerHeight) * progress, behavior: "instant" });
+      return noticed;
+    },
+    part / 10 - 0.05,
+  );
+  await page.clock.runFor(seconds * 1000);
+}
+
+test("reading a post counts where the time went, what was clicked and where I came from", async ({
+  page,
+  context,
+}, { project }) => {
+  test.slow(); // the local server prepares each page the first time it's opened
+  const path = await publishLongPost(`long-post-${project.name}`);
+
+  // From here, time only passes when told to.
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  await page.goto(`${path}?utm_source=test-${project.name}`);
+  for (const part of [1, 2, 3, 4, 5]) await readPart(page, part, part === 4 ? 40 : 10);
+  await page.clock.runFor(5 * 60_000); // walks away, so most of this shouldn't count
+  await page.getByRole("link", { name: "Writing" }).click();
+  await expect(page).toHaveURL("/blog/");
+
+  await expect.poll(() => viewsOf(path)).toBe(1);
+  const post = (await (
+    await me.get(`/api/studio/stats?days=1&path=${path}`)
+  ).json()) as PostSummary;
+  const seconds = post.parts.map((part) => part.averageSeconds);
+  expect(seconds.slice(1, 4)).toEqual([10, 10, 40]);
+  expect(seconds[4]).toBeGreaterThanOrEqual(59); // it stops a minute after the last scroll
+  expect(seconds[4]).toBeLessThanOrEqual(61);
+  expect(seconds.slice(5)).toEqual([0, 0, 0, 0, 0]);
+  expect(post.parts[9].reachedPercent).toBe(0);
+  expect(post.sources).toEqual([{ name: `test-${project.name}`, count: 1 }]);
+  expect(post.clicks).toEqual([{ name: "/blog/", count: 1 }]);
+
+  // The privacy page promises this.
+  expect(await context.cookies()).toEqual([]);
+  expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({});
+});
+
+test("the switch on the privacy page stops the count", async ({ page }) => {
+  await page.goto("/privacy/");
+  await page.getByRole("button", { name: "Don't count me" }).click();
+  await expect(page.getByRole("button", { name: "Count me again" })).toBeVisible();
+
+  const before = await viewsOf("/message/");
+  await page.goto("/message/");
+  await page.goto("/privacy/");
+  await page.getByRole("button", { name: "Count me again" }).click();
+  await page.goto("/message/");
+  await page.goto("/privacy/");
+  // The second visit arriving proves that the first would have by now.
+  await expect.poll(() => viewsOf("/message/")).toBe(before + 1);
+});
