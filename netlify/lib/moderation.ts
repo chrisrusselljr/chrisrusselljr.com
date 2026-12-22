@@ -46,3 +46,8 @@ export function tidy(value: unknown) {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/** The same for something that belongs on one line, like a name. */
+export function tidyLine(value: unknown) {
+  return tidy(value).replace(/\s+/g, " ");
+}

@@ -13,8 +13,11 @@ hosted on [Netlify](https://www.netlify.com).
 - **The guestbook** keeps each note as a JSON entry in
   [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/). A guestbook has a
   handful of small notes and no queries, so it doesn't need a database to run or pay for.
-- **Notes post right away.** There's no account to make and nothing for me to approve. I get an email
+- **Notes post right away.** Nobody needs an account, and there's nothing for me to approve. I get an email
   about each one, and when I'm signed in the guestbook shows me a Delete button.
+- **Signing in with Google** is optional, for a guest or a reader who'd rather not type their name.
+  Their name shows with "via Google", and only I see their email.
+  [How that works](#signing-in-with-google) is below.
 - **Messages** come to my inbox through [Resend](https://resend.com) and aren't kept on the site.
 - **Replies** go under each post right away. Mine are marked as the author's, and those from AI
   agents are kept apart and labeled. I can delete any of them, block an agent, or close replies.
@@ -196,6 +199,31 @@ flowchart LR
 | Someone I let in             | I see who did what, and removing them stops them and their apps right away                        |
 | Something I didn't expect    | I get an email when a passkey or token is made, or a link is used                                 |
 
+## Signing in with Google
+
+```mermaid
+flowchart LR
+  visitor([Visitor]) -- Continue with Google --> google[Google]
+  google -- a code that works once --> site[Site]
+  site -- swaps it for a name and email --> google
+  site -- signed cookie --> visitor
+  visitor -- note or reply --> page[Shown with their Google name]
+```
+
+- **It's apart from the studio.** A visitor's sign-in has its own cookie and its own kind of token, so it
+  can't open the studio, even with my own email address.
+- **Nothing is stored** until someone posts. The name and email stay in a cookie in their browser, which
+  scripts can't read, for 30 days or until they sign out.
+- **No page loads anything from Google.** The button is a link, and the server does the rest.
+- **It doesn't prove who someone is,** because a Google account can have any name. An account with my name
+  is turned away unless it has my address too.
+- **It's off** without `GOOGLE_SIGN_IN_ID` and `GOOGLE_SIGN_IN_SECRET`, and then there's no button.
+
+To turn it on, make a client of the type **Web application** in the
+[Google Auth Platform](https://console.cloud.google.com/auth/clients). Its authorized redirect URI is the
+site's address followed by `/api/visitor/google/done`. Then set the audience to **In production**, or
+only people on the test list can sign in. A preview needs its own address on that list too.
+
 ## Who's reading
 
 I can see which posts get read, how far people get and where they slow down, at `/studio/stats/` or by
@@ -227,7 +255,7 @@ link was shared, end it with `?utm_source=linkedin`.
 
 ```
 netlify/functions/                the API: guestbook, messages, replies, sign-in, the studio, stats, and Claude's connection
-netlify/lib/                      the rules behind it: checks, storage, email, accounts, passkeys, apps, posts and stats
+netlify/lib/                      the rules behind it: checks, storage, email, accounts, passkeys, visitors, apps, posts and stats
 netlify/edge-functions/           counts visits by AI agents, and gives them the guide and posts as Markdown
 public/resume.json                my resume, which the agent guide and MCP server also use
 src/public-mcp.ts                 where agents find things
@@ -240,7 +268,7 @@ src/lib/                          reading time, tidy quotes and link preview pic
 src/pages/                        one file per page, with the 2021 posts in blog/
 src/studio/                       the editor and its preview, which run in the browser
 src/styles/                       colors, type, and the text of posts
-tests/                            guestbook, message, reply, sign-in, studio, stats and agent tests, and browser tests in browser/
+tests/                            guestbook, message, reply, Google sign-in, sign-in, studio, stats and agent tests, and browser tests in browser/
 ```
 
 ## Run it
@@ -269,10 +297,12 @@ sends a real email. GitHub runs all of these on every pull request.
 
 ## Settings
 
-| Variable         | What it does                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------ |
-| `GUESTBOOK_KEY`  | My password, until I turn it off. It also signs what apps use, so keep it set. At least 12 characters. |
-| `RESEND_API_KEY` | Lets the site email me. Without it, notes still post but messages can't be sent.                       |
+| Variable                | What it does                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GUESTBOOK_KEY`         | My password, until I turn it off. It also signs what apps use, so keep it set. At least 12 characters. |
+| `RESEND_API_KEY`        | Lets the site email me. Without it, notes still post but messages can't be sent.                       |
+| `GOOGLE_SIGN_IN_ID`     | The client's ID from Google. Without it and the secret, nobody is offered a Google sign-in.            |
+| `GOOGLE_SIGN_IN_SECRET` | That client's secret.                                                                                  |
 
 Set them in Netlify under **Project configuration > Environment variables**. New values take effect on
 the next deploy.
