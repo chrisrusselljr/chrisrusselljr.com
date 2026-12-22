@@ -1,0 +1,87 @@
+---
+// Claude sends me here to ask for access. netlify/lib/connections.ts explains the steps.
+import Base from "../../layouts/Base.astro";
+---
+
+<Base title="Connect Claude" description="For Chris." noindex>
+  <h1>Connect Claude</h1>
+  <p id="status" role="status">
+    Loading…
+  </p>
+  <form hidden>
+    <p>
+      This lets Claude write and edit your posts, including private drafts, and read the guestbook.
+      You'll be sent back to <strong id="host"></strong>.
+    </p>
+    <p id="local" hidden>
+      That's a program on this computer. Only continue if you just started this from Claude Code.
+    </p>
+    <label class="choice">
+      <input type="checkbox" id="can-publish" checked />
+      Claude can also publish posts and delete guestbook notes when I ask
+    </label>
+    <div class="actions">
+      <button>Allow</button>
+      <a href="/studio/">Cancel</a>
+    </div>
+  </form>
+</Base>
+
+<script>
+  import { call, find } from "../../studio/api";
+
+  const status = find("#status");
+  const form = find("form");
+  const asked = Object.fromEntries(new URLSearchParams(location.search));
+  const showError = (error: Error) => (status.textContent = error.message);
+
+  async function start() {
+    await call("GET", "connections"); // sends me to sign in first if I haven't
+    const to = URL.parse(asked.redirect_uri ?? "");
+    if (!to) throw new Error("Start this from Claude, by adding a connector.");
+    find("#host").textContent = to.host;
+    find("#local").hidden = to.hostname === "claude.ai";
+    status.textContent = "";
+    form.hidden = false;
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const canPublish = find<HTMLInputElement>("#can-publish").checked;
+    call<{ url: string }>("POST", "connections", { ...asked, canPublish })
+      .then(({ url }) => location.assign(url))
+      .catch(showError);
+  });
+
+  start().catch(showError);
+</script>
+
+<style>
+  #status:not(:empty) {
+    margin-top: 14px;
+    color: var(--quiet);
+  }
+  form {
+    display: grid;
+    gap: 20px;
+    margin-top: 24px;
+  }
+  form[hidden] {
+    display: none;
+  }
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--text);
+  }
+  .choice input {
+    width: 20px;
+    min-height: 20px;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+</style>

@@ -1,16 +1,12 @@
 ---
-import type { MarkdownInstance } from "astro";
 import Base from "../layouts/Base.astro";
+import { cachePage, listPosts } from "../lib/posts";
 import { NAME, DESCRIPTION, LINKEDIN, GITHUB } from "../config";
 
-const latestPosts = Object.values(
-  import.meta.glob<MarkdownInstance<{ title: string; pubDate: string }>>("./blog/*.md", {
-    eager: true,
-  }),
-)
-  .sort((a, b) => Date.parse(b.frontmatter.pubDate) - Date.parse(a.frontmatter.pubDate))
-  .slice(0, 3)
-  .map((post) => ({ title: post.frontmatter.title, url: `${post.url}/` }));
+export const prerender = false;
+
+const latestPosts = (await listPosts(Astro.locals.netlify.context)).slice(0, 3);
+cachePage(Astro.response.headers);
 
 // Tells search engines that this site, LinkedIn and GitHub all belong to the same person.
 const profile = {

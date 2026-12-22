@@ -1,11 +1,23 @@
 import type { APIContext } from "astro";
-import rss, { pagesGlobToRssItems } from "@astrojs/rss";
+import rss from "@astrojs/rss";
 import { NAME } from "../config";
+import { cachePage, listPosts } from "../lib/posts";
 
-export const GET = async ({ site }: APIContext) =>
-  rss({
+export const prerender = false;
+
+export async function GET({ site, locals }: APIContext) {
+  const posts = await listPosts(locals.netlify.context);
+  const response = await rss({
     title: NAME,
     description: "Posts by Chris Russell Jr.",
     site: site!,
-    items: await pagesGlobToRssItems(import.meta.glob("./blog/*.md")),
+    items: posts.map(({ title, description, url, publishedAt }) => ({
+      title,
+      description,
+      link: url,
+      pubDate: publishedAt,
+    })),
   });
+  cachePage(response.headers);
+  return response;
+}

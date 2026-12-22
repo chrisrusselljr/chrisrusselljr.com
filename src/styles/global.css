@@ -135,6 +135,14 @@ button {
 button:hover {
   background: #d6d6d6;
 }
+button.plain {
+  border-color: #757575;
+  background: none;
+  color: var(--text);
+}
+button.plain:hover {
+  background: var(--line);
+}
 button:disabled {
   opacity: 0.6;
   cursor: default;

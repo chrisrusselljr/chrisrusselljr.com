@@ -1,13 +1,14 @@
 # chrisrusselljr.com
 
-My personal site: a few static pages and a guestbook. Built with [Astro](https://astro.build) and
+My personal site: a few pages, a blog I can write from Claude, and a guestbook. Built with [Astro](https://astro.build) and
 hosted on [Netlify](https://www.netlify.com).
 
 [![The home page: a photo, a short introduction and a work history](docs/home.png)](https://www.chrisrusselljr.com)
 
 ## How it works
 
-- **Pages** are plain HTML and CSS, built ahead of time. Only the guestbook uses JavaScript.
+- **Pages** are plain HTML and CSS. Most are built ahead of time. The ones that list or show new posts
+  are made on request and then cached. Only the guestbook and the studio use JavaScript.
 - **The guestbook** is two small serverless functions that keep each note as a JSON entry in
   [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/). A guestbook has a
   handful of small notes and no queries, so it doesn't need a database to run or pay for.
@@ -33,16 +34,50 @@ flowchart LR
 | Code injection | Notes are only ever shown as plain text                                        |
 | Tampering      | Deleting needs a password, which is checked on the server                      |
 
+## The writing studio
+
+I write posts at `/studio/`, or from Claude, and they show up as soon as I publish them. Nothing needs
+to be rebuilt.
+
+```mermaid
+flowchart LR
+  me([Chris]) -- signs in --> studio[Studio]
+  claude([Claude]) -- "/mcp" --> drafts
+  studio --> drafts[(Drafts<br/>private)]
+  drafts -- publish --> published[(Published)]
+  published --> blog[Blog, RSS and sitemap]
+```
+
+- **The editor** is [Tiptap](https://tiptap.dev): rich text on screen, plain Markdown underneath.
+- **Drafts** are kept in Netlify Blobs, not in this repository. Public pages can only read the
+  published copies, so an unfinished post or its pictures can't leak.
+- **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can write
+  drafts, read the guestbook and, if I allow it when connecting, publish posts and delete notes. It
+  can't delete drafts.
+- **Why not a ready-made CMS?** The ones that save to Git would put drafts in this public repository.
+  The hosted ones, and [EmDash](https://github.com/emdash-cms/emdash), need a database or an account
+  that a one-person blog doesn't.
+
+| Risk                    | What stops it                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------ |
+| Guessing the password   | The site refuses to use one shorter than 20 characters                               |
+| Another site posing     | Sign-in is a cookie that scripts can't read, and writes must come from this site     |
+| A stranger's app        | Only Claude's own addresses can connect, and a sign-in code works once, for a minute |
+| A lost or leaked token  | Disconnecting Claude works right away, and a new password signs everyone out         |
+| Code hidden in a post   | HTML in posts is dropped, and links that run code are removed                        |
+| Overwriting newer edits | Every save names the version it started from, and is refused if there's a newer one  |
+
 ## Where things are
 
 ```
-netlify/functions/                guestbook API: one function reads and deletes, one adds
-netlify/lib/                      note storage and moderation
+netlify/functions/                the guestbook, the studio, and Claude's connection
+netlify/lib/                      storage, sign-in, and the rules for notes and posts
 src/config.ts                     name, description and links
-src/layouts/                      page shell and blog post layout
-src/pages/                        one file per page, posts in blog/
-src/styles/global.css             colors, type and form styles
-tests/                            guestbook tests
+src/layouts/                      page shell, and how a post looks
+src/pages/                        one file per page, with the 2021 posts in blog/
+src/studio/                       the editor, which runs in the browser
+src/styles/                       colors, type, and the text of posts
+tests/                            guestbook and studio tests
 ```
 
 ## Run it
@@ -52,18 +87,19 @@ Needs Node 22.23 or later.
 ```sh
 npm install
 npm run dev      # pages only
-npm test         # guestbook tests, against a local copy of Netlify Blobs
+npm test         # against a local copy of Netlify Blobs
 npm run check    # formatting and types
 npm run build    # output in dist/
 ```
 
-To run the guestbook locally too, use `npx netlify dev`.
+To run the guestbook and the studio locally too, use `npx netlify dev`. If you've run a build, delete
+`.netlify/v1` first, or the built pages answer in place of the functions.
 
 ## Settings
 
-| Variable        | What it does                                         |
-| --------------- | ---------------------------------------------------- |
-| `GUESTBOOK_KEY` | Password for deleting notes at `/guestbook/manage/`. |
+| Variable        | What it does                                                          |
+| --------------- | --------------------------------------------------------------------- |
+| `GUESTBOOK_KEY` | My password, for the studio and the guestbook. 20 characters or more. |
 
 Set it in Netlify under **Project configuration > Environment variables**. A new value takes effect on
 the next deploy.

@@ -1,15 +1,11 @@
 ---
-import type { MarkdownInstance } from "astro";
 import Base from "../../layouts/Base.astro";
+import { cachePage, listPosts } from "../../lib/posts";
 
-interface Frontmatter {
-  title: string;
-  pubDate: string;
-}
+export const prerender = false;
 
-const posts = Object.values(
-  import.meta.glob<MarkdownInstance<Frontmatter>>("./*.md", { eager: true }),
-).sort((a, b) => Date.parse(b.frontmatter.pubDate) - Date.parse(a.frontmatter.pubDate));
+const posts = await listPosts(Astro.locals.netlify.context);
+cachePage(Astro.response.headers);
 ---
 
 <Base title="Writing" description="Posts by Chris Russell Jr.">
@@ -17,8 +13,8 @@ const posts = Object.values(
   <ul>
     {posts.map((post) => (
       <li>
-        <a href={post.url}>{post.frontmatter.title}</a>
-        <span>{new Date(post.frontmatter.pubDate).getUTCFullYear()}</span>
+        <a href={post.url}>{post.title}</a>
+        <span>{post.publishedAt.getUTCFullYear()}</span>
       </li>
     ))}
   </ul>

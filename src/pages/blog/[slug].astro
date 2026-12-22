@@ -1,0 +1,27 @@
+---
+// A post published from the studio.
+import Article from "../../layouts/Article.astro";
+import { cachePage } from "../../lib/posts";
+import { imagesIn } from "../../../netlify/lib/images.ts";
+import { renderMarkdown } from "../../../netlify/lib/markdown.ts";
+import { openBlog } from "../../../netlify/lib/posts.ts";
+
+export const prerender = false;
+
+const post = await openBlog(Astro.locals.netlify.context).get(Astro.params.slug!);
+if (!post) return new Response(null, { status: 404 });
+
+const [image] = imagesIn(post.body);
+const html = await renderMarkdown(post.body);
+cachePage(Astro.response.headers);
+---
+
+<Article
+  title={post.title}
+  description={post.description}
+  publishedAt={new Date(post.publishedAt)}
+  updatedAt={new Date(post.updatedAt)}
+  image={image && `/media/${image}`}
+>
+  <Fragment set:html={html} />
+</Article>

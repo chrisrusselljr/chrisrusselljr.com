@@ -1,44 +1,19 @@
 ---
-// Layout for the Markdown posts in src/pages/blog.
+// Layout for the older posts, kept as Markdown files in src/pages/blog.
 import type { MarkdownLayoutProps } from "astro";
-import Base from "./Base.astro";
+import type { Frontmatter } from "../lib/posts";
+import Article from "./Article.astro";
 
-type Props = MarkdownLayoutProps<{ title: string; description: string; pubDate: string }>;
+type Props = MarkdownLayoutProps<Frontmatter>;
 
-const { title, description, pubDate } = Astro.props.frontmatter;
-const date = new Date(pubDate);
+const { title, description, pubDate, updatedDate } = Astro.props.frontmatter;
 ---
 
-<Base title={title} description={description}>
-  <article>
-    <header>
-      <h1>{title}</h1>
-      <time datetime={date.toISOString().slice(0, 10)}>
-        {date.toLocaleDateString("en-US", {
-          year: "numeric",
-          month: "long",
-          day: "numeric",
-          timeZone: "UTC",
-        })}
-      </time>
-    </header>
-    <slot />
-  </article>
-</Base>
-
-<style>
-  header {
-    margin-bottom: 32px;
-  }
-  time {
-    display: block;
-    margin-top: 10px;
-    color: var(--quiet);
-  }
-  article > :global(p) {
-    margin-top: 18px;
-  }
-  article > :global(h2) {
-    margin-top: 40px;
-  }
-</style>
+<Article
+  {title}
+  {description}
+  publishedAt={new Date(pubDate)}
+  updatedAt={updatedDate ? new Date(updatedDate) : undefined}
+>
+  <slot />
+</Article>

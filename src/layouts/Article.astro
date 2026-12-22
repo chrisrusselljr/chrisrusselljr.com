@@ -1,0 +1,78 @@
+---
+// How a post looks, wherever its text comes from.
+import Base from "./Base.astro";
+import { NAME } from "../config";
+
+interface Props {
+  title: string;
+  description: string;
+  publishedAt: Date;
+  updatedAt?: Date;
+  /** A picture for link previews, as a path on this site. */
+  image?: string;
+  noindex?: boolean;
+}
+
+const { title, description, publishedAt, updatedAt, image, noindex } = Astro.props;
+
+const day = (date: Date) => date.toISOString().slice(0, 10);
+const longDate = (date: Date) =>
+  date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+const wasUpdated = updatedAt && day(updatedAt) !== day(publishedAt);
+
+// Tells search engines who wrote this and when.
+const details = {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  headline: title,
+  description,
+  datePublished: publishedAt.toISOString(),
+  dateModified: (updatedAt ?? publishedAt).toISOString(),
+  mainEntityOfPage: new URL(Astro.url.pathname, Astro.site).href,
+  image: new URL(image ?? "/images/share.png", Astro.site).href,
+  author: { "@type": "Person", name: NAME, url: new URL("/", Astro.site).href },
+};
+// "<" is escaped so that no title can close the script tag early.
+const structuredData = JSON.stringify(details).replaceAll("<", "\\u003c");
+---
+
+<Base {title} {description} {image} {noindex} type="article">
+  <script is:inline type="application/ld+json" set:html={structuredData} slot="head" />
+  <slot name="before" />
+  <article>
+    <header>
+      <h1>{title}</h1>
+      <p>
+        By{" "}
+        <a href="/" rel="author">
+          {NAME}
+        </a>
+        {", "}
+        <time datetime={day(publishedAt)}>{longDate(publishedAt)}</time>
+        {wasUpdated && (
+          <>
+            (updated <time datetime={day(updatedAt)}>{longDate(updatedAt)}</time>)
+          </>
+        )}
+      </p>
+    </header>
+    <div class="prose">
+      <slot />
+    </div>
+  </article>
+</Base>
+
+<style>
+  header {
+    margin-bottom: 32px;
+  }
+  header p {
+    margin-top: 10px;
+    color: var(--quiet);
+  }
+</style>
