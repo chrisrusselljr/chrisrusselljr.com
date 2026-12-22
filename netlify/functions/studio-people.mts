@@ -17,7 +17,7 @@ import { hashOf, type Me, newSecret } from "../lib/auth.ts";
 import { openConnections } from "../lib/connections.ts";
 import { fail, reply } from "../lib/reply.ts";
 import { mustBeFresh, mustBeOwner, Refused, signedInOnly } from "../lib/studio.ts";
-import { tidyLine } from "../lib/submissions.ts";
+import { tidyLine } from "../lib/moderation.ts";
 
 export const config: Config = { path: ["/api/studio/people", "/api/studio/people/:id"] };
 

@@ -14,6 +14,7 @@ If you add something to the site, add its journey here.
 | Someone who'd rather not count       | Turns the visitor count off                                                               | [stats](../stats.spec.ts)                                        |
 | Someone who wants to work with Chris | Sees who Chris is without scrolling, reads the resume, and gets in touch                  | [visitor](visitor.spec.ts)                                       |
 | Guest                                | Signs the guestbook, or rewords a note that was turned away                               | [site](../site.spec.ts), [visitor](visitor.spec.ts)              |
+|                                      | Signs in with Google instead of typing a name, or changes their mind                      | [google](../google.spec.ts)                                      |
 | Anyone on a poor connection          | Sees that something is sending, sends it once, and loses nothing                          | [visitor](visitor.spec.ts)                                       |
 | Anyone who reaches a limit           | Is told when to come back, and keeps their text                                           | [visitor](visitor.spec.ts)                                       |
 | Someone using a keyboard             | Skips the menu, signs the guestbook, and keeps their place                                | [access](access.spec.ts)                                         |
