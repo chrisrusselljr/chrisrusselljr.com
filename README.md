@@ -155,8 +155,9 @@ flowchart LR
   everyone out, disconnects every app, and works as my password again, so I can add a new passkey and
   remove the lost one. Two passkeys make this unlikely. For anyone else, I send a new link,
   which also disconnects their apps.
-- **Old deploys** keep the code and the key they were built with, at an address of their own. After
-  changing the key because it leaked, I delete the older production deploys in Netlify.
+- **Old deploys** keep the code and key they were built with, at an address of their own. Using a new
+  key ends what the old one signed there too. Deploys from before passkeys don't check that, so they
+  have to be deleted in Netlify.
 - **Apps** ask through [OAuth](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
   An app never gets more than the person who allowed it has, even if I change their role later.
 - **Previews** have their own accounts and passkeys, so nobody let in to one is let in to the live site.

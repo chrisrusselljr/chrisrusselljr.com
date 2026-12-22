@@ -71,7 +71,7 @@ interface Code {
   redirectUri: string;
   challenge: string;
   can: Right[];
-  expires: number;
+  approvedAt: number;
 }
 
 /** A token is only for this site's MCP server, so an app that wants another gets nothing. */
@@ -95,7 +95,7 @@ export async function approve(
     redirectUri: asked.redirect_uri,
     challenge: asked.code_challenge,
     can: within(asked.can, person),
-    expires: Date.now() + CODE_SECONDS * 1000,
+    approvedAt: Date.now(),
   };
   const url = new URL(asked.redirect_uri);
   url.searchParams.set("code", await seal("code", code, CODE_SECONDS, context));
@@ -179,8 +179,9 @@ export function openConnections(context: Context) {
 
       // Using a code twice fails here, even if it's been disconnected in between.
       const accounts = openAccounts(context);
-      if (!(await accounts.useOnce(code.id, code.expires))) return null;
-      if (!(await accounts.get(code.person))) return null;
+      if (!(await accounts.useOnce(code.id, code.approvedAt + CODE_SECONDS * 1000))) return null;
+      const person = await accounts.get(code.person);
+      if (!person || code.approvedAt <= (person.replacedAt ?? 0)) return null;
 
       const refresh = randomUUID();
       const connection: Connection = {

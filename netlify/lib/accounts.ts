@@ -62,6 +62,8 @@ export interface Person {
   role: Role;
   createdAt: string;
   passkeys: Passkey[];
+  /** When a link last replaced their passkeys. Nothing they allowed before that counts. */
+  replacedAt?: number;
 }
 
 export interface Invite {
@@ -73,6 +75,8 @@ export interface Invite {
   isReset: boolean;
   expires: number;
 }
+
+const newSigningSecret = () => randomBytes(32).toString("base64url");
 
 const DAY = 24 * 60 * 60 * 1000;
 const ACTIVITY_DAYS = 180;
@@ -176,7 +180,9 @@ export function openAccounts(site: Pick<Context, "deploy">) {
 
     /** Uses up something that only works once. False if it already has been. */
     async useOnce(id: string, expires: number) {
-      const { modified } = await blobs.set(`used/${expires}_${id}`, "", { onlyIfNew: true });
+      const key = `used/${expires}_${id}`;
+      if ((await blobs.get(key, { type: "text" })) !== null) return false;
+      const { modified } = await blobs.set(key, "used", { onlyIfNew: true }); // settles a tie
       return modified;
     },
 
@@ -185,10 +191,14 @@ export function openAccounts(site: Pick<Context, "deploy">) {
       const found = await blobs.get(`password/${host}`, { type: "json" });
       return found?.hash === hash ? found : null;
     },
-    /** Notes that a new password has been used. Never turns one that's off back on. */
+    /**
+     * Notes that a new password has been used. Never turns one that's off back on. Replacing the
+     * signing secret ends what the old password signed, even on older deploys that still have it.
+     */
     async usedPassword(host: string, hash: string) {
       const entry = await blobs.getWithMetadata(`password/${host}`, { type: "json" });
       if (entry?.data.hash === hash) return;
+      if (entry) await blobs.set("signing-secret", newSigningSecret());
       const condition = entry?.etag ? { onlyIfMatch: entry.etag } : { onlyIfNew: true as const };
       await blobs.setJSON(`password/${host}`, { hash, isOff: false }, condition);
     },
@@ -200,8 +210,7 @@ export function openAccounts(site: Pick<Context, "deploy">) {
       const read = () => blobs.get("signing-secret", { type: "text" });
       const found = await read();
       if (found) return found;
-      const made = randomBytes(32).toString("base64url");
-      await blobs.set("signing-secret", made, { onlyIfNew: true });
+      await blobs.set("signing-secret", newSigningSecret(), { onlyIfNew: true });
       return (await read())!; // another request may have made it first
     },
 

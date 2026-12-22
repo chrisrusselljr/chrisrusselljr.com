@@ -242,6 +242,7 @@ async function replacePasskeys(id: string, passkey: Passkey, context: Context) {
   const person = await accounts.change(id, (current) => ({
     ...current,
     passkeys: [...current.passkeys.filter(({ host }) => host !== passkey.host), passkey],
+    replacedAt: Date.now(),
   }));
   await accounts.endSessions(id);
   return person;

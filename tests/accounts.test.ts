@@ -170,6 +170,11 @@ test("if I lose every passkey, a new password in Netlify lets me in to replace t
   assert.equal(await isIn(thief), false);
   assert.equal(await signIn(browser(), lost), 401);
   assert.equal(await signIn(browser(), found), 200);
+
+  // An older deploy still has the old password, but what it signed is over there too.
+  process.env.GUESTBOOK_KEY = PASSWORD;
+  assert.equal(await isIn(me), false);
+  assert.equal(await tools(token), 401);
 });
 
 /** What a token of this site's would be signed with, by someone who only knows the password. */
@@ -186,9 +191,9 @@ test("knowing the password isn't enough to make a token once it's off", async ()
     redirectUri: CLAUDE,
     challenge: createHash("sha256").update("v").digest("base64url"),
     can: ["draft", "publish", "moderate"],
-    expires: Date.now() + 60_000,
+    approvedAt: Date.now(),
   };
-  const sealed = JSON.stringify({ data: code, expires: code.expires });
+  const sealed = JSON.stringify({ data: code, expires: Date.now() + 60_000 });
   const body = Buffer.from(sealed).toString("base64url");
   const answer = await trade({ code: `${body}.${forge("code", body)}`, code_verifier: "v" });
   assert.equal(answer.status, 400);
@@ -418,8 +423,10 @@ test("a new link for lost passkeys ends the older ones, and disconnects their ap
   const [older, newer] = [await reset(), await reset()];
   assert.equal(await accept(browser(), makeKey(ORIGIN), older), 410);
   assert.ok((await tools(token)).includes("publish_post"));
+  const early = await allow(sam); // approved, but not collected yet
   assert.equal(await accept(browser(), makeKey(ORIGIN), newer), 200);
   assert.equal(await tools(token), 401);
+  assert.equal((await early.trade()).status, 400);
   assert.equal(await accept(browser(), makeKey(ORIGIN), older), 410);
 });
 
