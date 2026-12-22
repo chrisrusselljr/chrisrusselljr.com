@@ -1,0 +1,68 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Privacy" description="What this site counts, and how to turn it off.">
+  <h1>Privacy</h1>
+  <div class="prose">
+    <p>
+      I count visits so I know which posts are worth writing. The numbers are only for me, they stay
+      on this site, and there are no cookies or ads.
+    </p>
+    <p>
+      <strong>What's counted:</strong> the page, the site you came from, the links you click, and
+      for posts, how far you read and how long you spend on each part. Each page view is counted by
+      itself. After about two days the views are added into daily totals and deleted.
+    </p>
+    <p>
+      <strong>What isn't kept:</strong> your name, IP address, location or device, or anything that
+      connects one visit to another. The host, Netlify, handles IP addresses to deliver pages and
+      stop abuse.
+    </p>
+    <p>
+      AI agents that say who they are get counted too, by name and by the page or tool they used.
+    </p>
+  </div>
+  <button type="button" id="choice" class="plain" hidden></button>
+  <p id="status" role="status"></p>
+</Base>
+
+<script>
+  import { browserSaysNo, hasOptedOut, setOptedOut } from "../lib/privacy";
+
+  const button = document.querySelector<HTMLButtonElement>("#choice")!;
+  const status = document.querySelector<HTMLElement>("#status")!;
+
+  function show() {
+    if (browserSaysNo()) {
+      status.textContent = "Your browser asks sites not to track you, so you aren't counted.";
+      return;
+    }
+    button.hidden = false;
+    button.textContent = hasOptedOut() ? "Count me again" : "Don't count me";
+    status.textContent = hasOptedOut()
+      ? "You aren't counted in this browser. It remembers only this choice."
+      : "";
+  }
+
+  button.addEventListener("click", () => {
+    try {
+      setOptedOut(!hasOptedOut());
+      show();
+    } catch {
+      status.textContent = "This browser won't save your choice.";
+    }
+  });
+  show();
+</script>
+
+<style>
+  .prose {
+    margin: 28px 0 32px;
+  }
+  #status {
+    min-height: 1.65em;
+    margin-top: 14px;
+    color: var(--quiet);
+  }
+</style>

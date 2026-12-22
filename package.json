@@ -43,6 +43,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@netlify/edge-functions": "^5.1.1",
     "@netlify/functions": "^7.1.1",
     "@types/hast": "^3.0.5",
     "@types/node": "^24.19.5",

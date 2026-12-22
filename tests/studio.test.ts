@@ -270,6 +270,14 @@ test("Claude can read the guestbook and delete a note", async () => {
   assert.deepEqual(await openStore(contextFor()).list(10), []);
 });
 
+test("Claude can read the visitor numbers", async () => {
+  const { trade } = await connect(await signIn(), false);
+  const token = (await trade()).data.access_token;
+  assert.equal((await useTool(token, "get_reader_stats")).data.views, 0);
+  const path = "/blog/hi/";
+  assert.deepEqual((await useTool(token, "get_reader_stats", { path })).data, { path, readers: 0 });
+});
+
 test("a connection for drafts only can't publish", async () => {
   const { trade } = await connect(await signIn(), false);
   const token = (await trade()).data.access_token;

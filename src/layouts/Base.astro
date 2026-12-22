@@ -72,7 +72,10 @@ const isHome = Astro.url.pathname === "/";
       <slot />
     </main>
     <footer>
-      &copy; {new Date().getFullYear()} {NAME}
+      &copy; {new Date().getFullYear()} {NAME} &middot; <a href="/privacy/">Privacy</a>
     </footer>
+    {!noindex && <script>
+      import "../lib/count";
+    </script>}
   </body>
 </html>
