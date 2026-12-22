@@ -37,7 +37,8 @@ test("the home page leads to a post in one step", async ({ page }) => {
 
 test("the feed has every post, and its links work", async ({ page, baseURL }) => {
   await page.goto("/blog/");
-  const listed = await page.getByRole("main").getByRole("heading", { level: 2 }).count();
+  const posts = page.getByRole("main").getByRole("listitem");
+  const listed = await posts.getByRole("heading", { level: 2 }).count();
   const feed = await page.getByRole("link", { name: "RSS" }).getAttribute("href");
   const xml = await (await page.request.get(feed!)).text();
   const links = [...xml.matchAll(/<item>.*?<link>(.*?)<\/link>/gs)].map(([, link]) => link);
