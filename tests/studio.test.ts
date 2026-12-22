@@ -3,10 +3,11 @@
  * check what must never happen: strangers writing, and drafts being readable.
  */
 import assert from "node:assert/strict";
-import { getStore } from "@netlify/blobs";
 import { createHash, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, mock, test } from "node:test";
+import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
+import { MarkdownManager } from "@tiptap/markdown";
 import sharp from "sharp";
 import closeStats from "../netlify/functions/close-stats.mts";
 import mcp from "../netlify/functions/mcp.mts";
@@ -19,12 +20,11 @@ import upload from "../netlify/functions/upload.mts";
 import { renderMarkdown } from "../netlify/lib/markdown.ts";
 import { imageMarkdown } from "../netlify/lib/save-image.ts";
 import { openTrash } from "../netlify/lib/trash.ts";
-import { FORMATS } from "../src/studio/formats.ts";
-import { MarkdownManager } from "@tiptap/markdown";
 import { openBlobs, openBlog } from "../netlify/lib/posts.ts";
 import { openReplies } from "../netlify/lib/replies.ts";
 import { session } from "../netlify/lib/session.ts";
 import { openStore } from "../netlify/lib/store.ts";
+import { FORMATS } from "../src/studio/formats.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
 
@@ -349,7 +349,7 @@ test("an edit saved while a draft is being deleted is in the copy that's kept", 
     // The edit lands just as the copy is written.
     async set(key: string, value: string) {
       await drafts.set(key, value);
-      if ((await drafts.get("drafts/a"))?.includes("Before")) {
+      if ((await drafts.get("drafts/a", { type: "text" }))?.includes("Before")) {
         await drafts.setJSON("drafts/a", { body: "After" });
       }
     },
