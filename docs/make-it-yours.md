@@ -58,7 +58,7 @@ open them, so keep three there if you want to run the tests. New posts are easie
 - **Email.** Without `RESEND_API_KEY`, notes and replies still post, but you aren't told about them. Only
   the message form can't send. To turn email on, make a free [Resend](https://resend.com) account with the
   same address as `EMAIL` in `src/config.ts`, and give the key sending access only.
-- **Claude.** The studio works without it. To connect it, open `/studio/connect/`.
+- **Claude.** The studio works without it. To connect it, follow the steps at `/studio/account/`.
 - **AI agents.** They use the same pages and data as everyone else, so there's nothing to set up.
 
 Storage comes with Netlify and belongs to your project. A copy never shares notes, posts, sign-ins or

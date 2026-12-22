@@ -265,8 +265,8 @@ async function add(passkey: Passkey, { id }: Person, context: Context) {
 /** Tells me by email, so that I'd hear about it if it wasn't me. */
 export async function warnMe(what: string, context: Context) {
   const text =
-    `${what}\n\nIf you didn't expect this, sign in and remove any passkey or person you don't ` +
-    "know. If you can't get in, set a new GUESTBOOK_KEY in Netlify, deploy again, and sign in with it.";
+    `${what}\n\nIf you didn't expect this, sign in and remove any passkey, token or person you ` +
+    "don't know. If you can't get in, set a new GUESTBOOK_KEY in Netlify, deploy again, and sign in with it.";
   await emailMe({ subject: "A change to who can sign in", text }, context).catch((error) =>
     console.error("Couldn't email about an account:", error.message),
   );

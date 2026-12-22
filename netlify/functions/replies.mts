@@ -1,7 +1,7 @@
 /**
  * Reads the replies to a post, and lets me or an admin delete one.
  *
- *   GET    /api/replies?post=empowerment    the replies, cached so a crowd can't overload it
+ *   GET    /api/replies?post=my-first-post  the replies, cached so a crowd can't overload it
  *   DELETE /api/replies                     { id }, once signed in
  */
 import type { Config, Context } from "@netlify/functions";

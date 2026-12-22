@@ -5,6 +5,7 @@
  *   GET    /api/studio/connections        list them
  *   GET    /api/studio/connections/app    ?client_id= &redirect_uri=, says which app is asking
  *   POST   /api/studio/connections        allow an app. Returns where to go next
+ *   POST   /api/studio/connections/token  { name, can, days }, makes an access token
  *   DELETE /api/studio/connections/:id    disconnect one
  */
 import type { Config, Context } from "@netlify/functions";
@@ -12,7 +13,8 @@ import { type Right, rightsOf } from "../lib/accounts.ts";
 import { record } from "../lib/activity.ts";
 import { findApp } from "../lib/apps.ts";
 import type { Me } from "../lib/auth.ts";
-import { approve, ConnectRequest, openConnections } from "../lib/connections.ts";
+import { approve, ConnectRequest, openConnections, TokenRequest } from "../lib/connections.ts";
+import { warnMe } from "../lib/passkeys.ts";
 import { fail, reply } from "../lib/reply.ts";
 import { mustBeFresh, signedInOnly } from "../lib/studio.ts";
 
@@ -50,9 +52,19 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
     case "POST": {
       const asked = ConnectRequest.parse(await request.json());
       mustBeFresh(me);
-      const { url, app, can } = await approve(asked, person, origin, context);
+      const { url, app, can } = await approve(asked, me, origin, context);
       await record(context, { who: person.name, did: `let ${app} ${power(can)}` });
       return reply({ url });
+    }
+
+    case "POST token": {
+      const asked = TokenRequest.parse(await request.json());
+      mustBeFresh(me);
+      const { token, can } = await connections.makeToken(asked, me);
+      const did = `made the access token “${asked.name}” to ${power(can)}`;
+      await record(context, { who: person.name, did });
+      await warnMe(`${person.name} ${did}. It works for ${asked.days} days.`, context);
+      return reply({ token }, 201);
     }
   }
 
@@ -62,7 +74,10 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
       return fail(404, "That's already disconnected.");
     }
     await connections.remove(id);
-    await record(context, { who: person.name, did: `disconnected ${found.app}` });
+    await record(context, {
+      who: person.name,
+      did: `${found.token ? "deleted the access token" : "disconnected"} ${found.app}`,
+    });
     return reply({ ok: true });
   }
   return fail(405, "Not allowed.");
