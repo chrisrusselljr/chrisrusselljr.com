@@ -70,3 +70,6 @@ To run the guestbook locally too, use `npx netlify dev`.
 
 Set them in Netlify under **Project configuration > Environment variables**. New values take effect on
 the next deploy.
+
+The Resend account must use the address in `src/config.ts`, because its free sender can only write to
+the account's owner. Give the key sending access only.
