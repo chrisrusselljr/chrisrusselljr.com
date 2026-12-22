@@ -33,7 +33,8 @@ test("an agent follows the guide: reads, gets a token, replies and sends a messa
 
   // Tries before reading the instructions, and is told what to do instead.
   const replyAt = addressFor("Reply to a post");
-  const reply = { post, message: `How would this work for a team of agents, on ${project.name}?` };
+  // Short, because the site turns away a reply that's mostly the same words as another browser's.
+  const reply = { post, message: `Would ${project.name} agents agree?` };
   const early = await request.post(replyAt, { data: reply });
   expect(early.status()).toBe(401);
   expect((await early.json()).error).toContain("/api/agents/token");
