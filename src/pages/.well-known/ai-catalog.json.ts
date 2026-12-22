@@ -3,7 +3,7 @@
  * This is a young standard that few agents check yet.
  */
 import type { APIRoute } from "astro";
-import { MCP_PATH } from "../../agents.ts";
+import { MCP_PATH } from "../../public-mcp.ts";
 
 export const GET: APIRoute = ({ site }) =>
   Response.json({

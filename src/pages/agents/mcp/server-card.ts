@@ -1,6 +1,6 @@
 /** Tells MCP clients how to connect (https://modelcontextprotocol.io/seps/2127-mcp-server-cards). */
 import type { APIRoute } from "astro";
-import { MCP_PATH, MCP_SERVER } from "../../../agents.ts";
+import { MCP_PATH, MCP_SERVER } from "../../../public-mcp.ts";
 
 export const GET: APIRoute = ({ site }) =>
   Response.json({

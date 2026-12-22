@@ -8,7 +8,8 @@ hosted on [Netlify](https://www.netlify.com).
 ## How it works
 
 - **Pages** are plain HTML and CSS. Most are built ahead of time. The ones that list or show new posts
-  are made on request and then cached. Only the forms and the studio use JavaScript.
+  are made on request and then cached. They use very little JavaScript: the forms, the studio, the
+  email link and the visit counter.
 - **The guestbook** keeps each note as a JSON entry in
   [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/). A guestbook has a
   handful of small notes and no queries, so it doesn't need a database to run or pay for.
@@ -59,7 +60,7 @@ flowchart LR
 - **Drafts** are kept in Netlify Blobs, not in this repository. Public pages can only read the
   published copies, so an unfinished post or its pictures can't leak.
 - **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can write
-  drafts, read the guestbook and, if I allow it when connecting, publish posts and delete notes. It
+  drafts, read the guestbook and visitor numbers and, if I allow it when connecting, publish posts and delete notes. It
   can't delete drafts.
 - **Why not a ready-made CMS?** The ones that save to Git would put drafts in this public repository.
   The hosted ones, and [EmDash](https://github.com/emdash-cms/emdash), need a database or an account
@@ -73,21 +74,48 @@ flowchart LR
 | Code hidden in a post   | HTML in posts is dropped, and links that run code are removed                        |
 | Overwriting newer edits | Every save names the version it started from, and is refused if there's a newer one  |
 
+## Who's reading
+
+I can see which posts get read, how far people get and where they slow down, at `/studio/stats/` or by
+asking Claude. It works without cookies or knowing who anyone is.
+
+```mermaid
+flowchart LR
+  person([Reader]) -- "about 1 KB of script" --> views[(Page views)]
+  agent([AI agent]) -- edge function --> requests[(Agent requests)]
+  views -- nightly --> totals[(Daily totals)]
+  requests -- nightly --> totals
+  totals --> page[Stats page]
+  totals --> claude([Claude])
+```
+
+- **Each page view stands alone.** It has a random id that lasts until the page closes, so nothing links
+  one visit to another. That means visits can be counted, but not unique people.
+- **Reading is time, not scrolling.** Someone who jumps to the end hasn't finished. Words only count as
+  read if there was time to read them, at up to 450 words a minute.
+- **Old views are deleted.** Finished days are added up and only the totals are kept.
+- **Anyone can say no** at `/privacy/`, or with their browser's Global Privacy Control or Do Not Track.
+- **Why not a ready-made tool?** The free ones either can't show where people slow down or don't let
+  Claude read the numbers.
+
+To count something that isn't a link, give it a `data-count="short-name"` attribute. To name the place a
+link was shared, end it with `?utm_source=linkedin`.
+
 ## Where things are
 
 ```
 netlify/functions/                the API: guestbook, messages, sign-in, the studio, and Claude's connection
-netlify/lib/                      the rules behind it: checks, storage, email, sign-in and posts
-netlify/edge-functions/           gives agents the home page as Markdown when they ask for it
+netlify/lib/                      the rules behind it: checks, storage, email, sign-in, posts and stats
+netlify/edge-functions/           counts visits by AI agents, and gives them the home page as Markdown
 public/resume.json                my resume, which the agent guide and MCP server also use
-src/agents.ts                     where agents find things
+src/public-mcp.ts                 where agents find things
 src/config.ts                     name, description and links
 src/components/                   small pieces shared by pages, such as the pop-up message
 src/layouts/                      page shell, and how a post looks
 src/pages/                        one file per page, with the 2021 posts in blog/
 src/studio/                       the editor, which runs in the browser
 src/styles/                       colors, type, and the text of posts
-tests/                            guestbook, message, sign-in, studio and agent tests
+tests/                            guestbook, message, sign-in, studio, stats and agent tests
 ```
 
 ## Run it

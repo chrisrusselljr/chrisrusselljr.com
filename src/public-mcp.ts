@@ -1,4 +1,4 @@
-/** Where AI agents find things on the site. The pages and the public MCP server share this. */
+/** The public MCP server's address and name. The pages and the server share this. */
 import { NAME } from "./config.ts";
 
 export const MCP_PATH = "/agents/mcp";

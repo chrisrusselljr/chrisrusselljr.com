@@ -4,7 +4,7 @@
  */
 import type { APIRoute } from "astro";
 import resume from "../../public/resume.json";
-import { MCP_PATH } from "../agents.ts";
+import { MCP_PATH } from "../public-mcp.ts";
 import { DESCRIPTION, EMAIL, GITHUB, LINKEDIN, NAME } from "../config.ts";
 
 const jobs = resume.work

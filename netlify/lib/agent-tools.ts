@@ -3,14 +3,22 @@ import { McpServer } from "@modelcontextprotocol/server";
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
 import resume from "../../public/resume.json" with { type: "json" };
-import { MCP_SERVER } from "../../src/agents.ts";
+import { MCP_SERVER } from "../../src/public-mcp.ts";
+import { recordAgentAction } from "./stats.ts";
 import { openStore } from "./store.ts";
 import { Rejected, sendMessage } from "./submissions.ts";
 
 /** Well under the daily limit for all messages, so agents can't use up the form for people. */
 const AGENT_MESSAGES_PER_DAY = 10;
 
-export function buildAgentServer(context: Context) {
+export function buildAgentServer(request: Request, context: Context) {
+  /** Runs a tool and counts it, if it worked. */
+  async function run(tool: string, action: () => Promise<string>) {
+    const result = await answer(action);
+    if (!result.isError) recordAgentAction(request, context, tool);
+    return result;
+  }
+
   const server = new McpServer(MCP_SERVER, {
     instructions:
       "The public side of Chris Russell Jr.'s site. If the resume doesn't answer a question " +
@@ -24,7 +32,7 @@ export function buildAgentServer(context: Context) {
       description: "Chris's full work history, skills and links, in the JSON Resume format.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    () => answer(async () => JSON.stringify(resume)),
+    () => run("get_resume", async () => JSON.stringify(resume)),
   );
 
   server.registerTool(
@@ -42,7 +50,7 @@ export function buildAgentServer(context: Context) {
       annotations: { destructiveHint: false, openWorldHint: true },
     },
     (input) =>
-      answer(async () => {
+      run("send_message", async () => {
         await sendAgentMessage(input, context);
         return "Sent. Any reply will come by email.";
       }),
@@ -65,10 +73,10 @@ async function sendAgentMessage(input: Record<string, string>, context: Context)
   }
 }
 
-/** Runs a tool, and tells the agent what went wrong without giving away anything internal. */
+/** Gives a tool's result, or tells the agent what went wrong without giving away anything internal. */
 async function answer(action: () => Promise<string>) {
   try {
-    return { content: [{ type: "text" as const, text: await action() }] };
+    return { isError: false, content: [{ type: "text" as const, text: await action() }] };
   } catch (error) {
     if (!(error instanceof Rejected)) console.error("An agent tool failed:", error);
     const text = error instanceof Rejected ? error.message : "Something went wrong on the site.";

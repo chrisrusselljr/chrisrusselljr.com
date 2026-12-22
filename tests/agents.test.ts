@@ -9,12 +9,17 @@ import { BlobsServer } from "@netlify/blobs/server";
 import type { Context } from "@netlify/functions";
 import markdown from "../netlify/edge-functions/markdown.ts";
 import agentsMcp from "../netlify/functions/agents-mcp.mts";
+import { openStats } from "../netlify/lib/stats.ts";
 import resume from "../public/resume.json" with { type: "json" };
 
 const SITE = "http://localhost";
 const MESSAGE = { name: "Ada", email: "ada@example.com", message: "Hello!" };
-const context = { deploy: { context: "deploy-preview" } } as Context;
+const context = {
+  deploy: { context: "deploy-preview" },
+  waitUntil: (work: Promise<unknown>) => background.push(work),
+} as unknown as Context;
 
+let background: Promise<unknown>[];
 let client: Client;
 let directory: string;
 let emails: { to: string; text: string; reply_to?: string }[];
@@ -31,6 +36,7 @@ beforeEach(async () => {
   process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify(settings)).toString("base64");
   process.env.RESEND_API_KEY = "test";
 
+  background = [];
   emails = [];
   emailWorks = true;
   guide = new Response("# Chris");
@@ -45,6 +51,7 @@ beforeEach(async () => {
   client = new Client({ name: "test-agent", version: "1.0.0" });
   await client.connect(
     new StreamableHTTPClientTransport(new URL(`${SITE}/agents/mcp`), {
+      requestInit: { headers: { "User-Agent": "Claude-User/1.0" } },
       fetch: (url, init) => agentsMcp(new Request(url, init), context),
     }),
   );
@@ -52,6 +59,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await client.close();
+  await Promise.all(background);
   mock.restoreAll();
   await server.stop();
   await rm(directory, { recursive: true });
@@ -119,6 +127,16 @@ test("a message that isn't sent doesn't count", async () => {
   assert.match((await call("send_message", MESSAGE)).text, /didn't send/);
   emailWorks = true;
   assert.equal((await call("send_message", MESSAGE)).ok, true);
+});
+
+test("tools are counted by agent, but only when they work", async () => {
+  await call("get_resume");
+  await call("send_message", MESSAGE);
+  await call("send_message", { ...MESSAGE, email: "nope" });
+  await Promise.all(background);
+
+  const [today] = await openStats(context).read(1);
+  assert.deepEqual({ ...today.totals.agents.Claude }, { get_resume: 1, send_message: 1 });
 });
 
 test("the home page comes as Markdown, or as usual if the guide is missing", async () => {
