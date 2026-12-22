@@ -1,5 +1,6 @@
 ---
 // Someone's own passkeys, and the apps that can act for them.
+import Rights from "../../components/Rights.astro";
 import Studio from "../../layouts/Studio.astro";
 ---
 
@@ -35,19 +36,68 @@ import Studio from "../../layouts/Studio.astro";
       <div class="actions" id="password-actions"></div>
     </div>
 
-    <h2>Connected apps</h2>
-    <p class="hint">
-      To connect Claude or another app that supports MCP, give it this address:{" "}
-      <code id="address"></code>
+    <h2 id="apps">Claude and other apps</h2>
+    <p id="no-connections" class="hint">
+      Nothing is connected yet.
     </p>
     <ul id="connections"></ul>
+    <div class="made">
+      <p>To connect Claude, or another app that supports MCP, give it this address.</p>
+      <input id="address" readonly aria-label="Address for apps" />
+      <button type="button" id="copy-address">
+        Copy
+      </button>
+      <ol>
+        <li>
+          Open{" "}
+          <a href="https://claude.ai/customize/connectors" target="_blank">
+            Claude’s connectors
+          </a>{" "}
+          and choose <strong>Add custom connector</strong>.
+        </li>
+        <li>
+          Paste the address, add it, then press <strong>Connect</strong>.
+        </li>
+        <li>You’ll come back here to choose what it may do.</li>
+      </ol>
+    </div>
+
+    <h2>Access tokens</h2>
+    <p class="hint">
+      For a script, or an agent that can’t send you here to sign in. Give each its own, so you can
+      see what it did and remove it alone. It’s sent as <code>Authorization: Bearer …</code> to the
+      address above, or to a draft’s preview.
+    </p>
+    <ul id="tokens"></ul>
+    <form id="new-token">
+      <label>
+        What it’s for <input id="token-name" maxlength="60" required autocomplete="off" />
+      </label>
+      <label>
+        Works for
+        <select id="token-days">
+          <option value="30">30 days</option>
+          <option value="90">90 days</option>
+          <option value="365">1 year</option>
+        </select>
+      </label>
+      <Rights legend="It can" />
+      <button>Make a token</button>
+    </form>
+    <div id="made" class="made" hidden>
+      <p>Copy this now. It won’t be shown again, and it works like a password.</p>
+      <input id="token" readonly aria-label="Your new token" />
+      <button type="button" id="copy-token">
+        Copy
+      </button>
+    </div>
   </div>
 </Studio>
 
 <script>
   import { showToast } from "../../scripts/toast";
   import { call, find, make, timeAgo } from "../../studio/api";
-  import { type Connection, connectionRow } from "../../studio/connections";
+  import { type Connection, connectionRow, ticked } from "../../studio/connections";
   import { type Account, addPasskey, type Passkey, passkeysHere } from "../../studio/passkeys";
   import { attempt, removeButton } from "../../studio/rows";
 
@@ -97,8 +147,15 @@ import Studio from "../../layouts/Studio.astro";
         then: load,
       }),
     );
-    find("#connections").replaceChildren(...connections.map(connectionRow));
-    find("#address").textContent = `${location.origin}/mcp`;
+    const apps = connections.filter(({ expires }) => !expires);
+    const tokens = connections.filter(({ expires }) => expires);
+    find("#connections").replaceChildren(...apps.map(connectionRow));
+    find("#no-connections").hidden = apps.length > 0;
+    find("#tokens").replaceChildren(...tokens.map(connectionRow));
+    for (const box of document.querySelectorAll<HTMLInputElement>("#new-token [name=can]")) {
+      box.disabled = me.role === "writer" && box.value !== "draft";
+    }
+    find<HTMLInputElement>("#address").value = `${location.origin}/mcp`;
     find("#status").textContent = "";
     find("#account").hidden = false;
   }
@@ -118,5 +175,38 @@ import Studio from "../../layouts/Studio.astro";
     }),
   );
 
-  attempt(load);
+  find("#new-token").addEventListener("submit", (event) => {
+    event.preventDefault();
+    attempt(async () => {
+      const name = find<HTMLInputElement>("#token-name");
+      const { token } = await call<{ token: string }>("POST", "connections/token", {
+        name: name.value,
+        can: ticked(find<HTMLFormElement>("#new-token")),
+        days: Number(find<HTMLSelectElement>("#token-days").value),
+      });
+      name.value = "";
+      find<HTMLInputElement>("#token").value = token;
+      find("#made").hidden = false;
+      find<HTMLInputElement>("#token").select();
+      await load();
+    });
+  });
+
+  for (const [button, field, done] of [
+    ["#copy-address", "#address", "Address copied"],
+    ["#copy-token", "#token", "Token copied"],
+  ]) {
+    find(button).addEventListener("click", () =>
+      attempt(async () => {
+        await navigator.clipboard.writeText(find<HTMLInputElement>(field).value);
+        showToast(done);
+      }),
+    );
+  }
+
+  attempt(async () => {
+    await load();
+    // The page was empty when the browser looked for the part a link asked for.
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  });
 </script>

@@ -472,6 +472,7 @@ test("letting anyone or anything in needs a passkey from the last few minutes", 
     await me.call(account, "POST", "/api/studio/account/passkeys", undefined, passkeys),
     await me.call(account, "DELETE", "/api/studio/account/passkeys", { id: key.id }, passkeys),
     await connect(me),
+    await makeToken(me),
   ];
   for (const { status, data } of tries) assert.deepEqual([status, data.confirm], [403, true]);
   assert.equal(await signIn(me, key), 200);
@@ -576,6 +577,73 @@ test("an app only gets what I tick", async () => {
   assert.ok(moderator.includes("delete_guestbook_note"));
   assert.equal(moderator.includes("publish_post"), false);
   assert.equal((await connect(me, ["everything"])).status, 400);
+});
+
+const makeToken = (who: Browser, changes = {}) =>
+  who.call(
+    connections,
+    "POST",
+    "/api/studio/connections/token",
+    { name: "Backup script", can: ["draft"], days: 30, ...changes },
+    { id: "token" },
+  );
+
+test("an access token does what it was made for, until it ends, and is never kept", async () => {
+  const { me } = await owner();
+  const { status, data } = await makeToken(me);
+  assert.equal(status, 201);
+  const { token } = data;
+  const allowed = await tools(token);
+  assert.ok(allowed.includes("create_draft"));
+  assert.equal(allowed.includes("publish_post"), false);
+  assert.equal(await tools(`${token.slice(0, -2)}${token.endsWith("AA") ? "BB" : "AA"}`), 401);
+  const [, id, secret] = token.match(/^crjs_([^_]+)_(.+)$/)!;
+  assert.equal(await tools(`crjs_${crypto.randomUUID()}_${secret}`), 401);
+
+  const store = getStore({ name: "blog-preview", consistency: "strong" });
+  assert.equal((await store.get(`connections/${id}`, { type: "text" })).includes(secret), false);
+  const { connections: listed } = (await me.call(connections, "GET", "/")).data;
+  assert.equal(listed[0].app, "Backup script");
+  assert.equal(JSON.stringify(listed).includes("hash"), false);
+
+  mock.timers.enable({ apis: ["Date"], now: Date.now() + 31 * 86_400_000 });
+  assert.equal(await tools(token), 401);
+});
+
+test("an access token never outlives the trust in it", async () => {
+  const { me } = await owner();
+  const sam = browser();
+  await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "writer"));
+  const everything = { can: ["draft", "publish", "moderate"] };
+  const theirs = (await makeToken(sam, everything)).data.token;
+  assert.equal((await tools(theirs)).includes("publish_post"), false);
+  const { people: everyone } = (await me.call(people, "GET", "/api/studio/people")).data;
+  const { id } = everyone.find(({ name }: { name: string }) => name === "Sam");
+  await me.call(people, "DELETE", `/api/studio/people/${id}`, undefined, { id });
+  assert.equal(await tools(theirs), 401);
+
+  // It isn't a sign-in, so it can't make another.
+  const { token } = (await makeToken(me, everything)).data;
+  const request = new Request(`${ORIGIN}/api/studio/connections/token`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, origin: ORIGIN },
+    body: JSON.stringify({ name: "Another", can: [], days: 365 }),
+  });
+  assert.equal((await connections(request, contextFor({ id: "token" }))).status, 401);
+
+  const key = process.env.GUESTBOOK_KEY;
+  process.env.GUESTBOOK_KEY = "another-key-for-this-test";
+  assert.equal(await tools(token), 401);
+  process.env.GUESTBOOK_KEY = key;
+  assert.ok((await tools(token)).includes("publish_post"));
+});
+
+test("an access token needs a name, an end date and known rights", async () => {
+  const { me } = await owner();
+  for (const wrong of [{ name: " " }, { days: 9999 }, { days: undefined }, { can: ["people"] }]) {
+    assert.equal((await makeToken(me, wrong)).status, 400);
+  }
+  assert.equal((await makeToken(browser())).status, 401);
 });
 
 test("people only see and disconnect their own apps, except me", async () => {

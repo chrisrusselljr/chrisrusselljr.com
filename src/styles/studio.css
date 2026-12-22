@@ -219,6 +219,18 @@ body.studio {
 .lists .made input {
   flex: 1 1 240px;
 }
+.lists .made ol {
+  flex-basis: 100%;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 22px;
+}
+.lists .made ol li {
+  display: list-item;
+  padding: 0;
+  border: 0;
+}
 .lists form fieldset {
   flex-basis: 100%;
 }

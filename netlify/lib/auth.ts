@@ -19,7 +19,7 @@ const SESSION_DAYS = 14;
 const FRESH_MINUTES = 10;
 
 /** What a token is for. A token of one kind is never accepted as another. */
-type Kind = "session" | "ceremony" | "code" | "access" | "refresh";
+type Kind = "session" | "ceremony" | "code" | "access" | "refresh" | "token";
 export type Site = Pick<Context, "deploy">;
 
 /** Someone who's signed in. */
@@ -130,7 +130,7 @@ export function isSameOrigin(request: Request) {
 }
 
 /** Previews sign differently, so a token from one never works on the live site. */
-async function sign(kind: Kind, body: string, site: Site) {
+export async function sign(kind: Kind, body: string, site: Site) {
   const secret = await openAccounts(site).signingSecret();
   const key = createHmac("sha256", secret).update(ownerKey()!).digest();
   const purpose = `${isLive(site) ? "live" : "preview"}:${kind}`;
