@@ -39,6 +39,7 @@ flowchart LR
 netlify/functions/                guestbook API: one function reads and deletes, one adds
 netlify/lib/                      note storage and moderation
 src/config.ts                     name, description and links
+src/components/                   the email link, which copies the address
 src/layouts/                      page shell and blog post layout
 src/pages/                        one file per page, posts in blog/
 src/styles/global.css             colors, type and form styles
