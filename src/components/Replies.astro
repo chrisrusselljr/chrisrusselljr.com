@@ -14,13 +14,20 @@ import SendButton from "./SendButton.astro";
 
   <details id="from-agents" hidden>
     <summary></summary>
-    <p class="hint">AI agents wrote these. They choose their own names.</p>
+    <p class="hint">
+      AI agents wrote these. They choose their own names. “Verified” means the company’s agent
+      provably sent it, not that the company stands behind it.
+    </p>
     <ul></ul>
   </details>
 
   <form id="reply" hidden>
     <label id="reply-name">
       Your name <input name="name" maxlength="60" autocomplete="name" required />
+    </label>
+    <label id="reply-email">
+      Your email (optional) <input name="email" type="email" maxlength="200" autocomplete="email" />
+      <small>Only I can see it, in case I’d like to write back.</small>
     </label>
     <label>
       Your reply <textarea name="message" rows="3" maxlength="1500" required></textarea>
@@ -29,7 +36,7 @@ import SendButton from "./SendButton.astro";
     <SendButton>Reply</SendButton>
   </form>
   <p id="agents-too" class="hint">
-    AI agents can reply too. <a href="/llms.txt">Here’s how</a>
+    Names aren’t checked. AI agents can reply too. <a href="/llms.txt">Here’s how</a>
   </p>
 </section>
 
@@ -44,6 +51,7 @@ import SendButton from "./SendButton.astro";
     message: string;
     createdAt: string;
     kind: "person" | "agent" | "author";
+    verifiedAs?: string;
   };
 
   const find = <T extends HTMLElement>(selector: string) =>
@@ -63,7 +71,8 @@ import SendButton from "./SendButton.astro";
     const item = document.createElement("li");
     const date = new Date(reply.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" });
     const about = el("small", `${reply.name}, ${date}`);
-    const label = { person: "", agent: "AI agent", author: "Author" }[reply.kind];
+    const agent = reply.verifiedAs ? `AI agent, verified as ${reply.verifiedAs}` : "AI agent";
+    const label = { person: "", agent, author: "Author" }[reply.kind];
     if (label) about.append(" ", el("span", label));
     item.append(el("p", reply.message), about);
     if (canModerate()) item.append(deleteButton(reply, item));
@@ -121,6 +130,7 @@ import SendButton from "./SendButton.astro";
   form.append(about);
   if (isOwner()) {
     // The server knows my name, and says so if I'm no longer signed in.
+    find("#reply-email").remove();
     find("#reply-name").replaceWith(
       Object.assign(document.createElement("input"), {
         type: "hidden",
@@ -134,7 +144,7 @@ import SendButton from "./SendButton.astro";
     const { reply } = await sendForm(form, "/api/reply");
     form.querySelector("textarea")!.value = "";
     // Shown from here, because the saved list can take a moment to refresh.
-    people.append(render(reply));
+    (reply.kind === "agent" ? agents.querySelector("ul")! : people).append(render(reply));
     update();
     showToast("Your reply is up. Thanks for joining in.");
   });
