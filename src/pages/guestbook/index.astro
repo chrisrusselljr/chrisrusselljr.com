@@ -19,6 +19,10 @@ import SendButton from "../../components/SendButton.astro";
       Your name <input name="name" maxlength="60" autocomplete="name" required />
     </label>
     <label>
+      Your email (optional) <input name="email" type="email" maxlength="200" autocomplete="email" />
+      <small>Only I can see it, in case I’d like to write back.</small>
+    </label>
+    <label>
       Your note <textarea name="message" rows="3" maxlength="500" required></textarea>
     </label>
     <BotTrap />
@@ -42,7 +46,7 @@ import SendButton from "../../components/SendButton.astro";
   import { onSubmit, sendForm, toName } from "../../scripts/send";
   import { showToast } from "../../scripts/toast";
 
-  type Note = { id: string; name: string; message: string; createdAt: string };
+  type Note = { id: string; name: string; message: string; createdAt: string; verifiedAs?: string };
 
   const form = document.querySelector<HTMLFormElement>("#sign")!;
   const owner = document.querySelector<HTMLElement>("#owner")!;
@@ -56,7 +60,8 @@ import SendButton from "../../components/SendButton.astro";
   function render(note: Note) {
     const item = document.createElement("li");
     const date = new Date(note.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" });
-    item.append(el("p", note.message), el("small", `${note.name}, ${date}`));
+    const agent = note.verifiedAs ? `, AI agent, verified as ${note.verifiedAs}` : "";
+    item.append(el("p", note.message), el("small", `${note.name}, ${date}${agent}`));
     if (isOwner()) item.append(deleteButton(note, item));
     return item;
   }
