@@ -2,6 +2,7 @@
 // The shell around my private pages. Visitors never see these, so they get their own
 // top bar and more room than the public site.
 import ExternalLink from "@lucide/astro/icons/external-link";
+import LogOut from "@lucide/astro/icons/log-out";
 import Icons from "../components/Icons.astro";
 import Theme from "../components/Theme.astro";
 import ThemeSwitch from "../components/ThemeSwitch.astro";
@@ -43,11 +44,13 @@ const links = [
           </a>
         ))}
         <span class="space"></span>
-        <a href="/">
-          View site <ExternalLink size={15} aria-hidden="true" />
+        <a href="/" aria-label="View site">
+          <span class="label">View site</span>
+          <ExternalLink size={15} aria-hidden="true" />
         </a>
-        <button type="button" id="sign-out" class="quiet" hidden>
-          Sign out
+        <button type="button" id="sign-out" class="quiet" aria-label="Sign out" hidden>
+          <span class="label">Sign out</span>
+          <LogOut size={16} class="small-only" aria-hidden="true" />
         </button>
       </slot>
       <ThemeSwitch />

@@ -130,7 +130,7 @@ import Studio from "../../layouts/Studio.astro";
   select {
     min-height: 40px;
     padding: 0 10px;
-    border: 1px solid #757575;
+    border: 1px solid var(--edge);
     border-radius: 10px;
     background: var(--panel);
     color: var(--text);
@@ -140,7 +140,8 @@ import Studio from "../../layouts/Studio.astro";
   h2 {
     margin-top: 40px;
     color: var(--quiet);
-    font-size: 16px;
+    font: 500 15px/1.6 var(--sans);
+    letter-spacing: 0;
   }
   .hint {
     margin-top: 10px;
@@ -169,6 +170,7 @@ import Studio from "../../layouts/Studio.astro";
   }
   ul :global(strong) {
     color: var(--bright);
+    font-weight: 600;
   }
   ul :global(small) {
     color: var(--quiet);

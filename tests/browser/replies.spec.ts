@@ -29,7 +29,10 @@ test("I look after replies from the studio", async ({ page, request, baseURL }, 
   await expect(page).toHaveTitle(/^Replies/);
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await page.setViewportSize(size);
 
   page.on("dialog", (dialog) => dialog.accept());
   await row(message).getByRole("button", { name: "Delete" }).click();
