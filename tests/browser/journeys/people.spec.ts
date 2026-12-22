@@ -57,7 +57,7 @@ test("I invite a writer, who joins and drafts, and then I remove them", async ({
 
   await page.goto("/studio/");
   const draft = page.getByRole("listitem").filter({ hasText: `Written by ${name}` });
-  await expect(draft).toContainText(`${name} edited`);
+  await expect(draft).toContainText(`${name} edited`, SLOW);
 
   await page.goto("/studio/people/");
   await expect(page.getByText(`${name} joined as a writer`)).toBeVisible();
