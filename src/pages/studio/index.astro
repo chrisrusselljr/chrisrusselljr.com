@@ -106,7 +106,7 @@ import Studio from "../../layouts/Studio.astro";
     const next = new URLSearchParams(location.search).get("next");
     if (!next) return null;
     const url = new URL(next, location.origin);
-    const isMine = url.pathname.startsWith("/studio/") || url.pathname === "/guestbook/";
+    const isMine = /^\/(studio|guestbook|blog)\//.test(url.pathname);
     return url.origin === location.origin && isMine ? url.href : null;
   }
 

@@ -12,5 +12,8 @@ export default defineConfig({
     devFeatures: { edgeFunctions: false, environmentVariables: false, images: true },
   }),
   devToolbar: { enabled: false },
+  // The local server throws an error when a page sends its last count while closing, and Vite would
+  // cover the next page with it. Errors still show in the terminal.
+  vite: { server: { hmr: { overlay: false } } },
   integrations: [sitemap({ filter: (page) => !/\/(studio|blog)\//.test(page) })],
 });

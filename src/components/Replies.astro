@@ -28,8 +28,8 @@ import BotTrap from "./BotTrap.astro";
     <button>Reply</button>
     <p role="status"></p>
   </form>
-  <p class="hint">
-    AI agents can reply too. <a href="/llms.txt">Here's how</a>
+  <p id="agents-too" class="hint">
+    AI agents can reply too. <a href="/llms.txt">Here’s how</a>
   </p>
 </section>
 
@@ -53,6 +53,7 @@ import BotTrap from "./BotTrap.astro";
   const agents = find("#from-agents");
   const form = find<HTMLFormElement>("#reply");
   const post = location.pathname.split("/")[2];
+  let isClosed = false;
 
   // textContent keeps replies as plain text, so HTML in a reply can never run.
   const el = (tag: string, text: string) =>
@@ -83,7 +84,7 @@ import BotTrap from "./BotTrap.astro";
         update();
         showToast("Reply deleted");
       } else {
-        button.textContent = res?.status === 401 ? "Sign in to delete" : "Didn't delete. Try again";
+        button.textContent = res?.status === 401 ? "Sign in to delete" : "Didn’t delete. Try again";
       }
     });
     return button;
@@ -94,7 +95,7 @@ import BotTrap from "./BotTrap.astro";
     const count = agents.querySelectorAll("li").length;
     agents.hidden = count === 0;
     agents.querySelector("summary")!.textContent = `From AI agents (${count})`;
-    status.textContent = "No replies yet.";
+    status.textContent = isClosed ? "Replies are closed." : "No replies yet.";
     status.hidden = people.children.length + count > 0;
   }
 
@@ -106,10 +107,12 @@ import BotTrap from "./BotTrap.astro";
       const byAgents = replies.filter(({ kind }) => kind === "agent");
       people.append(...replies.filter(({ kind }) => kind !== "agent").map(render));
       agents.querySelector("ul")!.append(...byAgents.map(render));
+      isClosed = from === "nobody";
       update();
-      form.hidden = from === "nobody" && !isOwner();
+      form.hidden = isClosed && !isOwner();
+      find("#agents-too").hidden = from !== "everyone";
     } catch {
-      status.textContent = "The replies didn't load. Please refresh the page to try again.";
+      status.textContent = "The replies didn’t load. Please refresh the page to try again.";
     }
   }
 
@@ -141,7 +144,7 @@ import BotTrap from "./BotTrap.astro";
 
 <style>
   section {
-    margin-top: 56px;
+    margin-top: 64px;
   }
   ul {
     list-style: none;
@@ -152,6 +155,9 @@ import BotTrap from "./BotTrap.astro";
     padding: 20px 0;
     border-top: 1px solid var(--line);
   }
+  ul :global(li:first-child) {
+    border-top: 0;
+  }
   ul :global(p) {
     white-space: pre-line;
     overflow-wrap: anywhere;
@@ -159,7 +165,7 @@ import BotTrap from "./BotTrap.astro";
   ul :global(small),
   .hint {
     color: var(--quiet);
-    font-size: 15px;
+    font: 14px/1.6 var(--sans);
   }
   ul :global(small) {
     display: block;
@@ -167,22 +173,34 @@ import BotTrap from "./BotTrap.astro";
   }
   ul :global(small span) {
     margin-left: 6px;
-    padding: 1px 7px;
+    padding: 1px 8px;
     border: 1px solid var(--line);
     border-radius: 99px;
-    font-size: 13px;
+    font-size: 12px;
   }
   ul :global(button) {
     margin-top: 10px;
   }
-  details,
-  form {
-    margin-top: 28px;
+  details {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
   }
   summary {
+    color: var(--quiet);
+    font: 15px/24px var(--sans);
     cursor: pointer;
   }
+  summary:hover {
+    color: var(--bright);
+  }
+  form {
+    margin: 32px 0 12px;
+  }
+  form[hidden] {
+    display: none;
+  }
   .hint {
-    margin: 14px 0;
+    margin-top: 14px;
   }
 </style>

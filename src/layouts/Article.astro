@@ -56,6 +56,9 @@ const structuredData = JSON.stringify(details).replaceAll("<", "\\u003c");
     slot="head"
   />
   <meta property="article:author" content={new URL("/", Astro.site)} slot="head" />
+  {!noindex && (
+    <link rel="alternate" type="text/markdown" href={path.replace(/\/$/, ".md")} slot="head" />
+  )}
   <slot name="before" />
   <article>
     <header>
