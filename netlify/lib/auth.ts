@@ -3,13 +3,13 @@
  *
  * GUESTBOOK_KEY, named for the guestbook because that came first, is both my password
  * and the secret that signs every token. So nothing here needs a user table, and
- * changing it signs everyone out at once. Sign-in has no try counter because a key too
- * short to withstand guessing is refused outright.
+ * changing it signs everyone out at once. A key short enough to guess is refused, and
+ * sign-in limits how often anyone can try.
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Context } from "@netlify/functions";
 
-const MIN_KEY_LENGTH = 20;
+const MIN_KEY_LENGTH = 12;
 const COOKIE = "__Host-studio";
 const SESSION_DAYS = 14;
 

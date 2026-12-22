@@ -1,13 +1,14 @@
 # chrisrusselljr.com
 
-My personal site: a few static pages and a guestbook. Built with [Astro](https://astro.build) and
+My personal site: a few pages, a blog I can write from Claude, and a guestbook. Built with [Astro](https://astro.build) and
 hosted on [Netlify](https://www.netlify.com).
 
 [![The home page: a photo, a short introduction and a work history](docs/home.png)](https://www.chrisrusselljr.com)
 
 ## How it works
 
-- **Pages** are plain HTML and CSS, built ahead of time. Only the forms use JavaScript.
+- **Pages** are plain HTML and CSS. Most are built ahead of time. The ones that list or show new posts
+  are made on request and then cached. Only the forms and the studio use JavaScript.
 - **The guestbook** keeps each note as a JSON entry in
   [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/). A guestbook has a
   handful of small notes and no queries, so it doesn't need a database to run or pay for.
@@ -29,30 +30,64 @@ flowchart LR
   checks -- no --> stop
 ```
 
-| Risk            | What stops it                                                                           |
-| --------------- | --------------------------------------------------------------------------------------- |
-| Spam            | A hidden field that only bots fill in, and no links or email addresses in notes         |
-| Profanity       | A word filter for notes that sees through swaps like `$` for `s` and spaced-out letters |
-| Flooding        | Five tries per visitor every three minutes, 50 notes and 30 messages a day in total     |
-| Agent flooding  | At most 10 of the day's messages can come from agents, so people can always reach me    |
-| Code injection  | Notes are only ever shown as plain text                                                 |
-| Email abuse     | Email only ever goes to me, whatever a visitor sends                                    |
-| Stolen sign-ins | A signed cookie that scripts can't read, and deletes only work from this site's pages   |
+| Risk             | What stops it                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| Spam             | A hidden field that only bots fill in, and no links or email addresses in notes         |
+| Profanity        | A word filter for notes that sees through swaps like `$` for `s` and spaced-out letters |
+| Flooding         | Five tries per visitor every three minutes, 50 notes and 30 messages a day in total     |
+| Agent flooding   | At most 10 of the day's messages can come from agents, so people can always reach me    |
+| Code injection   | Notes are only ever shown as plain text                                                 |
+| Email abuse      | Email only ever goes to me, whatever a visitor sends                                    |
+| Password guesses | Ten tries a minute for each visitor, and short passwords are refused                    |
+| Stolen sign-ins  | A signed cookie that scripts can't read, and deletes only work from this site's pages   |
+
+## The writing studio
+
+I write posts at `/studio/`, or from Claude, and they show up as soon as I publish them. Nothing needs
+to be rebuilt.
+
+```mermaid
+flowchart LR
+  me([Chris]) -- signs in --> studio[Studio]
+  claude([Claude]) -- "/mcp" --> drafts
+  studio --> drafts[(Drafts<br/>private)]
+  drafts -- publish --> published[(Published)]
+  published --> blog[Blog, RSS and sitemap]
+```
+
+- **The editor** is [Tiptap](https://tiptap.dev): rich text on screen, plain Markdown underneath.
+- **Drafts** are kept in Netlify Blobs, not in this repository. Public pages can only read the
+  published copies, so an unfinished post or its pictures can't leak.
+- **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can write
+  drafts, read the guestbook and, if I allow it when connecting, publish posts and delete notes. It
+  can't delete drafts.
+- **Why not a ready-made CMS?** The ones that save to Git would put drafts in this public repository.
+  The hosted ones, and [EmDash](https://github.com/emdash-cms/emdash), need a database or an account
+  that a one-person blog doesn't.
+
+| Risk                    | What stops it                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------ |
+| Another site posing     | Sign-in is a cookie that scripts can't read, and writes must come from this site     |
+| A stranger's app        | Only Claude's own addresses can connect, and a sign-in code works once, for a minute |
+| A lost or leaked token  | Disconnecting Claude works right away, and a new password signs everyone out         |
+| Code hidden in a post   | HTML in posts is dropped, and links that run code are removed                        |
+| Overwriting newer edits | Every save names the version it started from, and is refused if there's a newer one  |
 
 ## Where things are
 
 ```
-netlify/functions/                the API: read and delete notes, take notes and messages, sign in
-netlify/lib/                      the rules behind it: checks, storage, email and sign-in
+netlify/functions/                the API: guestbook, messages, sign-in, the studio, and Claude's connection
+netlify/lib/                      the rules behind it: checks, storage, email, sign-in and posts
 netlify/edge-functions/           gives agents the home page as Markdown when they ask for it
 public/resume.json                my resume, which the agent guide and MCP server also use
 src/agents.ts                     where agents find things
 src/config.ts                     name, description and links
 src/components/                   small pieces shared by pages, such as the pop-up message
-src/layouts/                      page shell and blog post layout
-src/pages/                        one file per page, posts in blog/
-src/styles/global.css             colors, type and form styles
-tests/                            guestbook, message, sign-in and agent tests
+src/layouts/                      page shell, and how a post looks
+src/pages/                        one file per page, with the 2021 posts in blog/
+src/studio/                       the editor, which runs in the browser
+src/styles/                       colors, type, and the text of posts
+tests/                            guestbook, message, sign-in, studio and agent tests
 ```
 
 ## Run it
@@ -67,14 +102,18 @@ npm run check    # formatting and types
 npm run build    # output in dist/
 ```
 
-To run the guestbook locally too, use `npx netlify dev`.
+To run the guestbook and the studio locally too, use `npx netlify dev`. If you've run a build, delete
+`.netlify/v1` first, or the built pages answer in place of the functions.
 
 ## Settings
 
 | Variable         | What it does                                                                     |
 | ---------------- | -------------------------------------------------------------------------------- |
-| `GUESTBOOK_KEY`  | My password, at `/guestbook/manage/`. It needs at least 20 characters.           |
+| `GUESTBOOK_KEY`  | My password, for the studio and the guestbook. At least 12 characters.           |
 | `RESEND_API_KEY` | Lets the site email me. Without it, notes still post but messages can't be sent. |
 
 Set them in Netlify under **Project configuration > Environment variables**. New values take effect on
 the next deploy.
+
+The Resend account must use the address in `src/config.ts`, because its free sender can only write to
+the account's owner. Give the key sending access only.

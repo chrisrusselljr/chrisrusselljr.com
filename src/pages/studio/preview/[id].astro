@@ -1,0 +1,48 @@
+---
+// A draft exactly as it will look on the site. Only I can open it.
+import Article from "../../../layouts/Article.astro";
+import { isSignedIn } from "../../../../netlify/lib/auth.ts";
+import { renderMarkdown } from "../../../../netlify/lib/markdown.ts";
+import { openStudio } from "../../../../netlify/lib/posts.ts";
+
+export const prerender = false;
+
+const { context } = Astro.locals.netlify;
+Astro.response.headers.set("Cache-Control", "no-store");
+if (!isSignedIn(Astro.request, context)) {
+  return Astro.redirect(`/studio/?next=${encodeURIComponent(Astro.url.pathname)}`);
+}
+
+const found = await openStudio(context)
+  .get(Astro.params.id!)
+  .catch(() => null);
+if (!found) return Astro.redirect("/studio/"); // deleted, or a mistyped address
+
+const { post } = found;
+const html = await renderMarkdown(post.body);
+---
+
+<Article
+  title={post.title || "Untitled"}
+  description={post.description}
+  publishedAt={new Date(post.live?.firstAt ?? Date.now())}
+  updatedAt={post.live ? new Date(post.updatedAt) : undefined}
+  noindex
+>
+  <p slot="before" class="note">
+    Private preview. <a href={`/studio/edit/?id=${post.id}`}>Back to editing</a>
+  </p>
+  <Fragment set:html={html} />
+</Article>
+
+<style>
+  .note {
+    margin-bottom: 32px;
+    padding: 10px 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+    color: var(--quiet);
+    font-size: 16px;
+  }
+</style>

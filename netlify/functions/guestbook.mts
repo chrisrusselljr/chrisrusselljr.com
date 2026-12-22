@@ -11,10 +11,7 @@ import { openStore } from "../lib/store.ts";
 
 const NOTES_SHOWN = 100;
 
-export const config: Config = {
-  path: "/api/guestbook",
-  rateLimit: { windowLimit: 30, windowSize: 60, aggregateBy: ["ip", "domain"] },
-};
+export const config: Config = { path: "/api/guestbook" };
 
 export default async function guestbook(request: Request, context: Context): Promise<Response> {
   const store = openStore(context);

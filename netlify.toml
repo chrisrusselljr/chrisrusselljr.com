@@ -39,3 +39,9 @@
   [headers.values]
     Access-Control-Allow-Origin = "*"
     Content-Type = "application/mcp-server-card+json"
+
+# Stops another site from showing the studio in a frame and tricking me into a click.
+[[headers]]
+  for = "/studio/*"
+  [headers.values]
+    Content-Security-Policy = "frame-ancestors 'none'"
