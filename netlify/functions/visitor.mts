@@ -1,0 +1,44 @@
+/**
+ * Lets visitors sign in with Google, if they'd like to. lib/visitors.ts explains it.
+ *
+ *   GET    /api/visitor                who's signed in, if anyone
+ *   DELETE /api/visitor                sign out
+ *   GET    /api/visitor/google         go to Google. ?next= is the page to come back to
+ *   GET    /api/visitor/google/done    where Google sends people back
+ */
+import type { Config, Context } from "@netlify/functions";
+import { isSameOrigin } from "../lib/auth.ts";
+import { fail, reply, withCookies } from "../lib/reply.ts";
+import { forgetVisitor, leaveForGoogle, returnFromGoogle, whichVisitor } from "../lib/visitors.ts";
+
+export const config: Config = {
+  path: ["/api/visitor", "/api/visitor/google", "/api/visitor/google/done"],
+};
+
+export default async function visitor(request: Request, context: Context): Promise<Response> {
+  const { pathname } = new URL(request.url);
+
+  if (pathname === "/api/visitor" && request.method === "DELETE") {
+    if (!isSameOrigin(request)) return fail(403, "Not allowed.");
+    return withCookies(reply({ ok: true }), forgetVisitor());
+  }
+  if (request.method !== "GET") return fail(405, "Not allowed.");
+
+  switch (pathname) {
+    case "/api/visitor/google": {
+      const trip = await leaveForGoogle(request, context);
+      return trip ? goTo(trip.to, trip.cookie) : fail(404, "Signing in with Google is off.");
+    }
+    case "/api/visitor/google/done": {
+      const { to, cookies } = await returnFromGoogle(request, context);
+      return goTo(to, ...cookies);
+    }
+    default:
+      return reply({ visitor: await whichVisitor(request, context) });
+  }
+}
+
+function goTo(address: string, ...cookies: string[]) {
+  const headers = { Location: address, "Cache-Control": "no-store" };
+  return withCookies(new Response(null, { status: 302, headers }), ...cookies);
+}

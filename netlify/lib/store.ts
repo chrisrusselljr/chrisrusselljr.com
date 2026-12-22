@@ -18,6 +18,8 @@ export interface Note {
   createdAt: string;
   /** The company whose AI agent wrote it, when lib/signature.ts could prove that. */
   verifiedAs?: string;
+  /** Whether they signed in with Google, so the name is the one on their account. */
+  signedIn?: boolean;
 }
 
 /** Marks the cached copy of the notes, so that adding or deleting one can clear it. */

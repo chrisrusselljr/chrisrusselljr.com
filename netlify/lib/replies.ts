@@ -22,7 +22,7 @@ import { isLive } from "./auth.ts";
 import { refreshCache } from "./cache.ts";
 import { FILE_POSTS } from "./check.ts";
 import { emailMe } from "./email.ts";
-import { findProblem, tidy } from "./moderation.ts";
+import { findProblem, tidy, tidyLine } from "./moderation.ts";
 import { openBlog } from "./posts.ts";
 import { openLimits } from "./slots.ts";
 import {
@@ -32,9 +32,10 @@ import {
   isBot,
   keepQuietly,
   nameSender,
+  NOT_MY_NAME,
   Rejected,
-  tidyLine,
 } from "./submissions.ts";
+import { isPosingAsMe, type Visitor } from "./visitors.ts";
 
 const MAX_NAME = 60;
 const MAX_MESSAGE = 1500;
@@ -80,6 +81,8 @@ export interface Reply {
   agent?: string;
   /** The company whose AI agent wrote it, when lib/signature.ts could prove that. */
   verifiedAs?: string;
+  /** Whether a person signed in with Google, so the name is the one on their account. */
+  signedIn?: boolean;
 }
 export type StoredReply = Reply & { id: string; post: string };
 
@@ -235,21 +238,22 @@ export async function isPublished(post: unknown, context: Context): Promise<bool
   return Object.hasOwn(FILE_POSTS, post) || (await openBlog(context).get(post)) !== null;
 }
 
-/** Adds a person's reply. */
-export async function replyAsPerson(input: Input, context: Context) {
+/** Adds a person's reply. If they signed in with Google, they go by the name and email it gave. */
+export async function replyAsPerson(input: Input, context: Context, visitor?: Visitor) {
   const createdAt = new Date().toISOString();
   if (isBot(input)) {
     // Looks like it worked, so a bot has no reason to try again.
     return { reply: { name: tidyLine(input.name), message: tidy(input.message), createdAt } };
   }
-  const name = checkName(input.name);
-  const email = checkOptionalEmail(input.email);
+  const name = checkName(visitor?.name ?? input.name, visitor);
+  const email = visitor ? visitor.email : checkOptionalEmail(input.email);
   const { post, message } = await checkReply(input, context);
   const replies = openReplies(context);
   if ((await replies.whoMayReply()) === "nobody") throw new Rejected(403, "Replies are closed.");
 
   const slot = await claim(replies, "people", PEOPLE_PER_DAY, context);
-  const reply = await replies.add(post, { name, message, createdAt, kind: "person" });
+  const signedIn = visitor && true;
+  const reply = await replies.add(post, { name, message, createdAt, kind: "person", signedIn });
   if (email) await keepQuietly(() => replies.keepAddress(reply.id, email));
   if (slot.number <= EMAILS_PER_DAY) await tellMe(name, reply, context, email);
   return { reply };
@@ -414,13 +418,13 @@ function checkMessage(value: unknown) {
   return message;
 }
 
-function checkName(value: unknown) {
+function checkName(value: unknown, visitor?: Visitor) {
   const name = tidyLine(value);
   if (!nameKey(name)) throw new Rejected(400, "Please add a name, using letters or numbers.");
   checkLength(name, MAX_NAME);
   const problem = findProblem(name);
   if (problem) throw new Rejected(422, problem);
-  if (/chris\W*russell/i.test(name)) throw new Rejected(422, "That's my name. Please use yours.");
+  if (isPosingAsMe(visitor ?? { name })) throw new Rejected(422, NOT_MY_NAME);
   return name;
 }
 

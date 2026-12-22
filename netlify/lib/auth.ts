@@ -19,7 +19,7 @@ const SESSION_DAYS = 14;
 const FRESH_MINUTES = 10;
 
 /** What a token is for. A token of one kind is never accepted as another. */
-type Kind = "session" | "ceremony" | "code" | "access" | "refresh";
+type Kind = "session" | "ceremony" | "code" | "access" | "refresh" | "google" | "visitor";
 export type Site = Pick<Context, "deploy">;
 
 /** Someone who's signed in. */

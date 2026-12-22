@@ -9,6 +9,8 @@
  *   POST /api/agents/reply      { post, message }           an agent's reply, sent with its token
  *   POST /api/studio/session    { passkey }                 signs someone in. lib/session.ts has the rest
  *
+ * A note or a reply with { asVisitor } goes by who's signed in with Google (lib/visitors.ts).
+ *
  * Any of them can also come from an AI agent using the page like a person would. If it signs its
  * requests, lib/signature.ts can tell, and what it sends is labeled.
  *
@@ -29,6 +31,7 @@ import { fail, reply } from "../lib/reply.ts";
 import { findSigner } from "../lib/signature.ts";
 import { session } from "../lib/session.ts";
 import { recordAgentAction } from "../lib/stats.ts";
+import { whoIsPosting } from "../lib/visitors.ts";
 import { leaveNote, Rejected, sendAgentMessage, sendMessage } from "../lib/submissions.ts";
 
 /** Far more than any form can hold. */
@@ -83,7 +86,10 @@ async function accept(
         isSameOrigin(request) && (await whoIs(request, context))?.person.role === "owner";
       if (body.asAuthor && !isMe) throw new Rejected(401, "Please sign in again to reply.");
       if (isMe) return replyAsAuthor(body, context);
-      return signer ? replyAsSigner(body, signer, context) : replyAsPerson(body, context);
+      const visitor = await findVisitor(body, request, context);
+      return signer
+        ? replyAsSigner({ ...body, ...visitor }, signer, context)
+        : replyAsPerson(body, context, visitor);
     }
     case "/api/agents/message": {
       const sent = await sendAgentMessage(body, context, signer);
@@ -101,6 +107,14 @@ async function accept(
       return sent;
     }
     default:
-      return leaveNote(body, context, signer);
+      return leaveNote(body, context, signer, await findVisitor(body, request, context));
   }
+}
+
+/** Who a note or reply is from, if they chose to post as the Google account they signed in with. */
+async function findVisitor(body: Record<string, unknown>, request: Request, context: Context) {
+  if (!body.asVisitor) return;
+  const visitor = await whoIsPosting(request, context);
+  if (!visitor) throw new Rejected(401, "Your sign-in ran out. Sign in again, or type your name.");
+  return visitor;
 }

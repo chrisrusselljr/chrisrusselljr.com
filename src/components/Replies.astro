@@ -2,6 +2,7 @@
 // The replies under a post, and the form to add one. They load on their own, so a post's text
 // stays free of anything a stranger wrote.
 import BotTrap from "./BotTrap.astro";
+import GoogleSignIn from "./GoogleSignIn.astro";
 import SendButton from "./SendButton.astro";
 ---
 
@@ -22,6 +23,7 @@ import SendButton from "./SendButton.astro";
   </details>
 
   <form id="reply" hidden>
+    <GoogleSignIn />
     <label id="reply-name">
       Your name <input name="name" maxlength="60" autocomplete="name" required />
     </label>
@@ -52,6 +54,7 @@ import SendButton from "./SendButton.astro";
     createdAt: string;
     kind: "person" | "agent" | "author";
     verifiedAs?: string;
+    signedIn?: boolean;
   };
 
   const find = <T extends HTMLElement>(selector: string) =>
@@ -72,7 +75,8 @@ import SendButton from "./SendButton.astro";
     const date = new Date(reply.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" });
     const about = el("small", `${reply.name}, ${date}`);
     const agent = reply.verifiedAs ? `AI agent, verified as ${reply.verifiedAs}` : "AI agent";
-    const label = { person: "", agent, author: "Author" }[reply.kind];
+    const person = reply.signedIn ? "Signed in with Google" : "";
+    const label = { person, agent, author: "Author" }[reply.kind];
     if (label) about.append(" ", el("span", label));
     item.append(el("p", reply.message), about);
     if (canModerate()) item.append(deleteButton(reply, item));
@@ -130,6 +134,7 @@ import SendButton from "./SendButton.astro";
   form.append(about);
   if (isOwner()) {
     // The server knows my name, and says so if I'm no longer signed in.
+    form.querySelector(".google")?.remove();
     find("#reply-email").remove();
     find("#reply-name").replaceWith(
       Object.assign(document.createElement("input"), {
