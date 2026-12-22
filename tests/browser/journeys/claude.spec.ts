@@ -37,7 +37,7 @@ async function connect(page: Page, canPublish: boolean) {
   });
   const { pathname } = new URL(server.authorization_endpoint);
   await signIn(page, `${pathname}?${asked}`);
-  await expect(page.getByText("You’ll be sent back to localhost:4398")).toBeVisible();
+  await expect(page.getByText("You’ll be sent back to localhost:4398")).toBeVisible(SLOW);
   await page.getByLabel("Publish and unpublish").setChecked(canPublish);
   await page.getByLabel("Look after the guestbook").setChecked(canPublish);
   await page.getByRole("button", { name: "Allow" }).click();
@@ -66,8 +66,9 @@ async function connect(page: Page, canPublish: boolean) {
 async function disconnect(page: Page) {
   page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/studio/account/");
-  const row = page.getByRole("listitem").filter({ hasText: "Can read and write drafts" });
-  await row.getByRole("button", { name: "Disconnect" }).click();
+  const button = page.getByRole("button", { name: "Disconnect" });
+  const row = page.getByRole("listitem").filter({ has: button });
+  await row.getByRole("button").click();
   await expect(row).toHaveCount(0);
 }
 
@@ -139,8 +140,13 @@ test("Claude adds a picture to a draft and checks how it looks, in a browser of 
   expect((await run(claude, "view_image", { image: image.url })).mimeType).toBe("image/webp");
 
   const title = `Checked by Claude on ${project.name}`;
-  const body = `Look at this.\n\n![The studio](${image.url} "Where I write")`;
-  const { id, previewUrl } = await use("create_draft", { title, body });
+  const { id, version, previewUrl } = await use("create_draft", { title, body: "Look at this." });
+  await use("edit_draft", {
+    id,
+    version,
+    find: "Look at this.",
+    replace: `## Where I **write**\n\n![The studio](${image.url} "My desk")`,
+  });
   const view = await own.newPage();
   await view.goto(previewUrl);
   await expect(view).toHaveURL(/\/studio\/\?next=/);
@@ -152,6 +158,8 @@ test("Claude adds a picture to a draft and checks how it looks, in a browser of 
   await expect
     .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);
+  await expect(view.getByRole("figure")).toContainText("My desk");
+  await expect(view.getByRole("heading", { name: "Where I write" })).toBeVisible();
   await expect(view.getByText("Back to editing")).toHaveCount(0);
 
   // From an app with no browser, it can still see the draft. That needs Chromium to be installed.

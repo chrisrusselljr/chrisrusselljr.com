@@ -12,6 +12,10 @@ async function check(page: Page) {
   // Not the toast, which may be fading out.
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
+    // A button that's fading back in after its work is done is too pale to pass.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.playState !== "running"),
+    );
     const { violations } = await new AxeBuilder({ page }).exclude("#toast").analyze();
     expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
   }

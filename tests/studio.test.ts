@@ -3,6 +3,7 @@
  * check what must never happen: strangers writing, and drafts being readable.
  */
 import assert from "node:assert/strict";
+import { getStore } from "@netlify/blobs";
 import { createHash, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import type { Context } from "@netlify/functions";
@@ -16,6 +17,10 @@ import connections from "../netlify/functions/studio-connections.mts";
 import posts from "../netlify/functions/studio-posts.mts";
 import upload from "../netlify/functions/upload.mts";
 import { renderMarkdown } from "../netlify/lib/markdown.ts";
+import { imageMarkdown } from "../netlify/lib/save-image.ts";
+import { openTrash } from "../netlify/lib/trash.ts";
+import { FORMATS } from "../src/studio/formats.ts";
+import { MarkdownManager } from "@tiptap/markdown";
 import { openBlobs, openBlog } from "../netlify/lib/posts.ts";
 import { openReplies } from "../netlify/lib/replies.ts";
 import { session } from "../netlify/lib/session.ts";
@@ -337,6 +342,30 @@ test("Claude can bring back an earlier version, or a draft it deleted", async ()
   assert.equal((await use("restore_deleted", { kind: "draft", id: deleted.id })).failed, true);
 });
 
+test("an edit saved while a draft is being deleted is in the copy that's kept", async () => {
+  const drafts = getStore({ name: "trash-race", consistency: "strong" });
+  await drafts.setJSON("drafts/a", { body: "Before" });
+  const edited = Object.assign(Object.create(drafts), {
+    // The edit lands just as the copy is written.
+    async set(key: string, value: string) {
+      await drafts.set(key, value);
+      if ((await drafts.get("drafts/a"))?.includes("Before")) {
+        await drafts.setJSON("drafts/a", { body: "After" });
+      }
+    },
+    get: drafts.get.bind(drafts),
+    delete: drafts.delete.bind(drafts),
+    list: drafts.list.bind(drafts),
+  });
+  const trash = openTrash(edited, "drafts/");
+  assert.equal(await trash.moveIn("drafts/a"), true);
+  assert.deepEqual(
+    (await trash.list()).map(({ entry }) => entry),
+    [{ body: "After" }],
+  );
+  assert.equal(await drafts.get("drafts/a"), null);
+});
+
 test("a published post can't be deleted, and a deleted one is gone for good after 30 days", async (t) => {
   const use = await claude();
   const { data: live } = await use("create_draft", READY);
@@ -420,8 +449,8 @@ test("a preview link opens one draft's images, until Claude is disconnected", as
   const { status, data } = await send(new Uint8Array(photo));
   assert.equal(status, 201);
   assert.match(data.url, /-2000x1000\.webp$/);
-  assert.equal((await send("<svg onload=alert(1)>")).status, 415);
-  assert.equal((await send("\x89PNG but not really")).status, 415);
+  assert.equal((await send("<svg onload=alert(1)>")).status, 409);
+  assert.equal((await send("\x89PNG but not really")).status, 409);
   const [body] = link.split("pass=")[1].split(".");
   for (const madeUp of ["x", "a.b", `${body}.${body}`]) {
     const url = `${ORIGIN}/mcp/images?pass=${madeUp}`;
@@ -457,6 +486,80 @@ test("a preview link opens one draft's images, until Claude is disconnected", as
   }
   assert.equal(await see(pass), 404);
   assert.equal((await send(new Uint8Array(photo))).status, 401);
+});
+
+test("Claude can add an image with words of its own, and change one place in a post", async () => {
+  const use = await claude(false);
+  const dot = { create: { width: 8, height: 6, channels: 3, background: "red" } } as const;
+  const data = (await sharp(dot).png().toBuffer()).toString("base64");
+  const words = { alt: "A [red]\n dot", caption: 'The "dot" \\' };
+  const { data: image } = await use("add_image", { data, ...words });
+  const html = await renderMarkdown(image.markdown);
+  assert.match(html, /alt="A red dot"/);
+  assert.match(html, /<figcaption>The [“"]dot[”"] \\<\/figcaption>/);
+  assert.match(html, /width="8" height="6"/);
+
+  const url = "https://photos.test/a.png";
+  assert.equal((await use("add_image", { alt: "x" })).failed, true);
+  assert.equal((await use("add_image", { alt: "x", data, url })).failed, true);
+  const svg = Buffer.from("<svg/>").toString("base64");
+  assert.match((await use("add_image", { alt: "x", data: svg })).text, /PNG first/);
+  assert.match((await use("add_image", { alt: "x", url: "http://a.test/" })).text, /https/);
+
+  const body = "First.\n\nSame.\n\nSame.";
+  const { data: made } = await use("create_draft", { title: "Edits", body });
+  const { id, version } = made;
+  const edit = (find: string, replace: string, at = version) =>
+    use("edit_draft", { id, version: at, find, replace });
+  assert.match((await edit("Same.", "x")).text, /more than once/);
+  assert.match((await edit("Missing", "x")).text, /isn't in the post/);
+  // "$&" would mean something to String.replace.
+  const { data: edited } = await edit("First.", `First $&.\n\n${image.markdown}`);
+  assert.equal(edited.body, `First $&.\n\n${image.markdown}\n\nSame.\n\nSame.`);
+  assert.equal((await edit("First", "x")).failed, true, "the version is old");
+
+  const elsewhere = { id, version: edited.version, body: "![a](https://photos.test/a.png)" };
+  const { suggestions } = (await use("update_draft", elsewhere)).data;
+  assert.ok(suggestions.some((tip: string) => tip.includes("another site")));
+});
+
+test("a post with every kind of formatting looks the same after it's saved in the studio", async () => {
+  const image = imageMarkdown("/media/x.webp", "A dot", 'The "dot"');
+  const body = `## A heading
+
+**Bold**, *italic*, ~~struck out~~, \`code\`, [a link](https://example.com) and [one here](/blog/).
+
+### A small heading
+
+- One
+- Two
+  - Nested
+
+1. First
+2. Second
+
+> A quote.
+
+---
+
+| Tool | Does |
+| --- | --- |
+| \`a\` | One |
+
+\`\`\`ts
+const x: number = 1;
+\`\`\`
+
+${image}
+
+The end.`;
+  const html = await renderMarkdown(body);
+  const tags =
+    "h2 h3 strong em del code a ul ol li blockquote hr table th td pre figure figcaption";
+  for (const tag of tags.split(" ")) assert.match(html, new RegExp(`<${tag}[ >]`), tag);
+
+  const studio = new MarkdownManager({ extensions: FORMATS });
+  assert.equal(await renderMarkdown(studio.serialize(studio.parse(body))), html);
 });
 
 test("Claude can read the visitor numbers", async () => {

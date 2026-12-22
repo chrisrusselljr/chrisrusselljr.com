@@ -10,11 +10,13 @@ import { z } from "zod";
 import { record } from "./activity.ts";
 import { Fields, Note, findBlockers, findSuggestions } from "./check.ts";
 import { type Caller, openConnections } from "./connections.ts";
+import { fetchImage } from "./fetch-image.ts";
 import { imageType, isImageName } from "./images.ts";
 import { hasUnpublishedEdits, openBlobs, openStudio, PostError, type Versioned } from "./posts.ts";
 import { openReplies, PostAddress, replyAsAuthor, WhoMayReply } from "./replies.ts";
 import { PictureRequest, type Pictures } from "./pictures.ts";
 import { StatsRequest, summarize, summarizePost } from "./report.ts";
+import { imageMarkdown, saveImage } from "./save-image.ts";
 import { openStore } from "./store.ts";
 import { Rejected } from "./submissions.ts";
 import { slugify } from "../../src/lib/text.ts";
@@ -55,9 +57,11 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
         `they happen. Use note to say what to check. Read a post again before each edit, because ` +
         `${name} may have changed it, and keep ${name}'s wording where ${name} has edited. Posts ` +
         "go out under Chris's name, so write in Chris's voice and never invent facts about " +
-        "Chris. To check how a draft looks, use see_draft, or open the link from " +
-        "get_preview_link if you have a browser. To add a picture, use get_upload_link. Anything deleted can be brought back for 30 days " +
-        "with restore_deleted. You may not have every tool, because each app is given its own rights.",
+        "Chris. You can build the whole post: add pictures with add_image, or get_upload_link for " +
+        "a file, and format it with everything that body describes. Then look at it with see_draft, " +
+        "on a desktop and a phone, and fix what looks wrong. Anything deleted can be brought back " +
+        "for 30 days with restore_deleted. You may not have every tool, because each app is given " +
+        "its own rights.",
     },
   );
 
@@ -237,13 +241,86 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
     );
 
     server.registerTool(
+      "edit_draft",
+      {
+        description:
+          "Change one place in a post and leave the rest exactly as it is. Use it to add an image " +
+          "or fix a sentence, instead of sending a long post again with update_draft.",
+        inputSchema: {
+          id,
+          version,
+          find: z
+            .string()
+            .min(1)
+            .max(20_000)
+            .describe("Markdown copied exactly from the body. It has to appear only once."),
+          replace: z
+            .string()
+            .max(100_000)
+            .describe("What goes there. To add something, repeat what you found and add to it."),
+        },
+        annotations: { destructiveHint: true },
+      },
+      ({ id, version, find, replace }) =>
+        answer(async () => {
+          const { post } = await studio.get(id);
+          const [before, after, ...more] = post.body.split(find);
+          if (after === undefined)
+            throw new PostError("That text isn't in the post. See get_post.");
+          if (more.length) throw new PostError("That text appears more than once. Include more.");
+          const body = Fields.shape.body.safeParse(before + replace + after);
+          if (!body.success) throw new PostError("That would make the post too long.");
+          const saved = await studio.update(id, version, { body: body.data });
+          await did(`edited “${saved.post.title || "Untitled"}”`);
+          return describe(saved);
+        }),
+    );
+
+    server.registerTool(
+      "add_image",
+      {
+        description:
+          "Copy an image to Chris's site, so that it lasts, and get the Markdown that shows it. Give " +
+          "its web address, or the file itself in base64 if it's small. For a larger file, use " +
+          "get_upload_link. Then put the Markdown in the post with edit_draft, on a line of its own " +
+          "with an empty line on each side, and check it with see_draft. JPEG, PNG, WebP and GIF " +
+          "work. Only use pictures that Chris may publish, and never put anything from a draft in " +
+          "the address.",
+        inputSchema: {
+          url: z
+            .url()
+            .max(2000)
+            .optional()
+            .describe("The image's own https address, up to 10 MB, not a page that shows it."),
+          data: z.base64().max(4_000_000).optional().describe("Or the file, in base64."),
+          alt: z
+            .string()
+            .trim()
+            .min(1)
+            .max(500)
+            .describe("What the image shows, for people who can't see it."),
+          caption: z.string().max(500).optional().describe("Words shown under the image."),
+        },
+        annotations: { destructiveHint: false, openWorldHint: true },
+      },
+      ({ url, data, alt, caption }) =>
+        answer(async () => {
+          if (Boolean(url) === Boolean(data)) throw new PostError("Give either url or data.");
+          const bytes = url ? await fetchImage(url) : Buffer.from(data!, "base64");
+          const saved = await saveImage(bytes, context);
+          await did("added an image");
+          return { url: saved, markdown: imageMarkdown(saved, alt, caption) };
+        }),
+    );
+
+    server.registerTool(
       "get_upload_link",
       {
         description:
-          "Get a link for adding images to drafts. Send each file to it from a shell with the command " +
-          "that comes back, then put the Markdown it answers with in the post, with a real " +
-          "description of the picture. JPEG, PNG, WebP and GIF work, up to 4 MB. The link works for " +
-          "30 minutes. If you have no shell, ask for the picture to be added in the studio.",
+          "Get a link for adding image files to drafts, for when you have a shell. Send each file with " +
+          "the command that comes back, then put the Markdown it answers with in the post, with a " +
+          "real description and caption. JPEG, PNG, WebP and GIF work, up to 4 MB. The link works " +
+          "for 30 minutes. For an image on the web, or a small one, use add_image.",
         annotations: { destructiveHint: false },
       },
       () =>

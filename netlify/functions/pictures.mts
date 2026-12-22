@@ -26,21 +26,6 @@ export const config: Config = { path: "/mcp/pictures", method: "GET" };
 export default async function pictures(request: Request, context: Context): Promise<Response> {
   const { origin, searchParams } = new URL(request.url);
   const given = searchParams.get("pass");
-  // TEMPORARY, on previews only: does the browser start on Netlify?
-  if (searchParams.has("check") && context.deploy.context === "deploy-preview") {
-    const started = Date.now();
-    try {
-      const browser = await openBrowser(context);
-      const page = await browser.newPage();
-      await page.goto(`${origin}/blog/empowerment/`);
-      const { length } = await page.screenshot({ type: "jpeg", fullPage: true });
-      const version = browser.version();
-      await browser.close();
-      return reply({ version, length, ms: Date.now() - started });
-    } catch (error) {
-      return reply({ problem: String(error).slice(0, 1500), ms: Date.now() - started });
-    }
-  }
   const pass = await openConnections(context).checkPass("preview", given);
   if (!pass?.post) return fail(401, "This link has run out.");
   const asked = PictureRequest.safeParse(Object.fromEntries(searchParams));
@@ -94,8 +79,12 @@ async function openBrowser(context: Context): Promise<Browser> {
   process.env.AWS_LAMBDA_JS_RUNTIME ??= "nodejs24.x";
   const { default: bundled } = await import("@sparticuz/chromium");
   bundled.setGraphicsMode = false;
+  const executablePath = await bundled.executablePath(); // also says where its libraries are
+  // The browser has no need for the site's keys, so it only gets what it can't start without.
+  const { PATH, HOME, TMPDIR, LD_LIBRARY_PATH, FONTCONFIG_PATH } = process.env;
   return chromium.launch({
-    executablePath: await bundled.executablePath(),
+    executablePath,
+    env: { PATH, HOME, TMPDIR, LD_LIBRARY_PATH, FONTCONFIG_PATH },
     args: bundled.args.filter((arg) => !/web-security|insecure/.test(arg)),
   });
 }

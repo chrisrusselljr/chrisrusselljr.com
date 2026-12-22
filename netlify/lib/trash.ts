@@ -31,9 +31,13 @@ export function openTrash(store: Store, folder: string) {
   return {
     /** Moves an entry out of sight. Says whether there was one. */
     async moveIn(key: string) {
-      const entry = await store.get(key, { type: "json" });
+      const entry = await store.get(key);
       if (entry === null) return false;
-      await store.setJSON(`${PREFIX}${new Date().toISOString()}/${key}`, entry);
+      const copy = `${PREFIX}${new Date().toISOString()}/${key}`;
+      await store.set(copy, entry);
+      // An edit may have been saved while that was being written.
+      const latest = await store.get(key);
+      if (latest !== null && latest !== entry) await store.set(copy, latest);
       await store.delete(key);
       return true;
     },
