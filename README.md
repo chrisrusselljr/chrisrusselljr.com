@@ -45,7 +45,7 @@ src/components/                   small pieces shared by pages, such as the pop-
 src/layouts/                      page shell and blog post layout
 src/pages/                        one file per page, posts in blog/
 src/styles/global.css             colors, type and form styles
-tests/                            guestbook, message and sign-in tests
+tests/                            API tests, and browser tests in browser/
 ```
 
 ## Run it
@@ -54,13 +54,15 @@ Needs Node 22.23 or later.
 
 ```sh
 npm install
-npm run dev      # pages only
-npm test         # guestbook tests, against a local copy of Netlify Blobs
-npm run check    # formatting and types
-npm run build    # output in dist/
+npm run dev            # the whole site, with a local guestbook
+npm run check          # formatting and types
+npm test               # the API, against a local copy of Netlify Blobs
+npm run test:browser   # the main flows in headless Chrome, on desktop and phone
+npm run build          # output in dist/
 ```
 
-To run the guestbook locally too, use `npx netlify dev`.
+The browser tests need a one-time `npx playwright install chromium`. No test touches the live site or
+sends a real email. GitHub runs all of these on every pull request.
 
 ## Settings
 
