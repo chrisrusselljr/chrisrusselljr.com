@@ -3,7 +3,6 @@
 import Article from "../../layouts/Article.astro";
 import NotFound from "../../layouts/NotFound.astro";
 import { cachePage } from "../../lib/posts";
-import { imagesIn } from "../../../netlify/lib/images.ts";
 import { renderMarkdown } from "../../../netlify/lib/markdown.ts";
 import { openBlog } from "../../../netlify/lib/posts.ts";
 
@@ -11,7 +10,6 @@ export const prerender = false;
 
 const post = await openBlog(Astro.locals.netlify.context).get(Astro.params.slug!);
 const html = post && (await renderMarkdown(post.body));
-const image = post && imagesIn(post.body)[0];
 
 if (post) cachePage(Astro.response.headers);
 else Astro.response.status = 404;
@@ -21,9 +19,10 @@ else Astro.response.status = 404;
   <Article
     title={post.title}
     description={post.description}
+    body={post.body}
+    path={`/blog/${post.slug}/`}
     publishedAt={new Date(post.publishedAt)}
     updatedAt={new Date(post.updatedAt)}
-    image={image ? `/media/${image}` : undefined}
   >
     <a href={`/studio/edit/?id=${post.id}`} data-owner hidden slot="before">
       Edit this post

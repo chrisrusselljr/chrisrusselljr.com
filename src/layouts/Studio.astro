@@ -2,6 +2,9 @@
 // The shell around my private pages. Visitors never see these, so they get their own
 // top bar and more room than the public site.
 import ExternalLink from "@lucide/astro/icons/external-link";
+import Icons from "../components/Icons.astro";
+import Theme from "../components/Theme.astro";
+import ThemeSwitch from "../components/ThemeSwitch.astro";
 import Toast from "../components/Toast.astro";
 import "../styles/global.css";
 import "../styles/prose.css";
@@ -25,10 +28,10 @@ const links = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#171717" />
+    <Theme />
     <meta name="robots" content="noindex" />
     <title>{title} | Studio</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <Icons />
   </head>
   <body class:list={["studio", { fills }]}>
     <header class="bar">
@@ -46,6 +49,7 @@ const links = [
           Sign out
         </button>
       </slot>
+      <ThemeSwitch />
     </header>
     <main>
       <slot />

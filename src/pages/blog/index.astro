@@ -3,6 +3,7 @@
 import Base from "../../layouts/Base.astro";
 import { NAME } from "../../config";
 import { cachePage, listPosts } from "../../lib/posts";
+import { curlQuotes } from "../../lib/text";
 
 export const prerender = false;
 
@@ -15,6 +16,7 @@ const monthAndYear = (date: Date) =>
 
 <Base
   title="Writing"
+  image="/cards/writing.png"
   description={`Notes on work, teams and building software, by ${NAME}, a senior software engineer at SpaceX.`}
 >
   <header>
@@ -27,12 +29,12 @@ const monthAndYear = (date: Date) =>
     {posts.map((post) => (
       <li>
         <h2>
-          <a href={post.url}>{post.title}</a>
+          <a href={post.url}>{curlQuotes(post.title)}</a>
         </h2>
         <time datetime={post.publishedAt.toISOString().slice(0, 10)}>
           {monthAndYear(post.publishedAt)}
         </time>
-        <p>{post.description}</p>
+        <p>{curlQuotes(post.description)}</p>
       </li>
     ))}
   </ul>
@@ -57,14 +59,17 @@ const monthAndYear = (date: Date) =>
     border-top: 1px solid var(--line);
   }
   h2 {
-    font-size: 20px;
-    line-height: 1.35;
+    font-size: 24px;
   }
   time {
     color: var(--quiet);
-    font-size: 15px;
+    font-size: 14px;
+  }
+  h2 a {
+    color: inherit;
   }
   li p {
+    color: var(--quiet);
     grid-column: 1 / -1;
     max-width: 58ch;
   }

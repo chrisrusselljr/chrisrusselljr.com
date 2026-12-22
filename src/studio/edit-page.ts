@@ -1,6 +1,7 @@
 /** Runs the edit page: loads a post, saves it as I type, and publishes it. */
 import type { Editor } from "@tiptap/core";
 import { showToast } from "../scripts/toast";
+import { countWords, readingTime } from "../lib/text";
 import { askClaude, call, type Draft, find, make, type PostState, timeAgo } from "./api";
 import { createEditor } from "./editor";
 import { uploadImage } from "./images";
@@ -171,9 +172,8 @@ function showSearchResult() {
   find("#result-title").textContent = title.value || "Untitled";
   find("#result-address").textContent = `chrisrusselljr.com › blog › ${slug.value || "…"}`;
   find("#result-description").textContent = description.value || "Add a description below.";
-  const words = editor.getText().split(/\s+/).filter(Boolean).length;
-  find("#words").textContent =
-    `${words.toLocaleString()} words, ${Math.max(1, Math.round(words / 230))} min read`;
+  const body = editor.getMarkdown();
+  find("#words").textContent = `${countWords(body).toLocaleString()} words, ${readingTime(body)}`;
 }
 
 /** Shows Claude's changes as they arrive, unless I'm in the middle of something. */
@@ -345,7 +345,7 @@ async function start() {
     onFiles: addImages,
     chooseImage: () => find("#image-file").click(),
   });
-  preview = createPreview(id, editor, () => title.value.trim());
+  preview = createPreview(id, editor, onScreen);
   load(first);
   connectButtons();
   find("#panes").hidden = false;

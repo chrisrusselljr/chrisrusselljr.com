@@ -62,8 +62,8 @@ function askToSignIn() {
 }
 
 /** Finds an element that the page is known to have. */
-export const find = <T extends HTMLElement>(selector: string) =>
-  document.querySelector<T>(selector)!;
+export const find = <T extends HTMLElement>(selector: string, within: ParentNode = document) =>
+  within.querySelector<T>(selector)!;
 
 /** Makes an element. Text is always set as text, never as HTML. */
 export function make<K extends keyof HTMLElementTagNameMap>(

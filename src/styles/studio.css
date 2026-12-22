@@ -2,7 +2,10 @@
 body.studio {
   max-width: none;
   padding: 0;
-  font-size: 17px;
+  font: 400 16px/1.6 var(--sans);
+}
+.studio h1 {
+  font-size: 40px;
 }
 .studio main {
   max-width: 860px;

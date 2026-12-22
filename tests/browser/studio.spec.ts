@@ -35,8 +35,12 @@ test("I write a draft, watch the preview, and publish it", async ({ page, browse
   const dialog = page.getByRole("dialog", { name: "Publish" });
   await expect(dialog.getByRole("button", { name: "Publish" })).toBeDisabled();
   await dialog.getByLabel("Description").fill("A short test.");
-  const { violations } = await new AxeBuilder({ page }).exclude("#frame").analyze();
-  expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
+  await expect(preview.getByText("A short test.")).toBeAttached();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const { violations } = await new AxeBuilder({ page }).exclude("#frame").analyze();
+    expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
+  }
   await dialog.getByRole("button", { name: "Publish" }).click();
   await expect(page.locator("#toast")).toContainText("It's on your site.");
 

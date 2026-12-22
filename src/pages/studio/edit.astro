@@ -264,7 +264,7 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     overflow-y: auto;
   }
   .column {
-    max-width: 728px;
+    max-width: 696px;
     margin: 0 auto;
     padding: 32px 28px 40vh;
   }
@@ -276,7 +276,7 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     min-width: 0;
     padding: 12px 20px 20px;
     border-left: 1px solid var(--line);
-    background: #101010;
+    background: var(--panel);
   }
   .devices {
     align-self: center;
@@ -313,7 +313,7 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
   }
   #clash {
     display: block;
-    border-color: #f0c078;
+    border-color: var(--warning);
   }
   #note-text {
     white-space: pre-line;
@@ -326,10 +326,8 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     border-radius: 0;
     outline: none;
     background: none;
-    font-size: 40px;
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
+    font: 400 50px/1.1 var(--serif);
+    letter-spacing: -0.022em;
     resize: none;
   }
   .tools {
@@ -361,9 +359,6 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     border-radius: 8px;
     font-size: 15px;
   }
-  #body {
-    font-size: 18px;
-  }
   #body :global(.prose) {
     min-height: 40vh;
     outline: none;
@@ -371,7 +366,7 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
   #body :global(.is-editor-empty:first-child::before) {
     float: left;
     height: 0;
-    color: #8f8f8f;
+    color: var(--quiet);
     content: attr(data-placeholder);
     pointer-events: none;
   }
@@ -392,8 +387,8 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     padding: 6px;
     border: 1px solid var(--line);
     border-radius: 12px;
-    background: #262626;
-    box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+    background: var(--raised);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
     font-size: 15px;
   }
   :global(.slash-menu > div) {
@@ -443,7 +438,7 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     display: none;
   }
   #problem {
-    color: #f0c078;
+    color: var(--warning);
   }
   #slug:read-only {
     opacity: 0.6;
@@ -484,7 +479,7 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
       padding: 24px 20px 40vh;
     }
     #title {
-      font-size: 34px;
+      font-size: 37px;
     }
     #showing {
       padding: 12px;

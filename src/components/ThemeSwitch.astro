@@ -1,0 +1,53 @@
+---
+// Switches between light and dark. Going back to what the device uses forgets the choice,
+// so the site follows the device again.
+import Moon from "@lucide/astro/icons/moon";
+import Sun from "@lucide/astro/icons/sun";
+---
+
+<button type="button" id="theme" aria-label="Switch between light and dark">
+  <Moon size={17} aria-hidden="true" />
+  <Sun size={17} aria-hidden="true" />
+</button>
+
+<script>
+  document.querySelector("#theme")!.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    const device = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    try {
+      if (next === device) localStorage.removeItem("theme");
+      else localStorage.setItem("theme", next);
+    } catch {
+      return; // Without storage, the page keeps following the device.
+    }
+    dispatchEvent(new Event("themechange"));
+  });
+</script>
+
+<style>
+  #theme {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    min-height: 44px;
+    margin-right: -13px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--quiet);
+  }
+  #theme:hover {
+    color: var(--bright);
+  }
+  /* Shows what a click will switch to. */
+  :global([data-theme="dark"]) #theme :global(.lucide-moon),
+  :global(:root:not([data-theme="dark"])) #theme :global(.lucide-sun) {
+    display: none;
+  }
+  @media (scripting: none) {
+    #theme {
+      display: none;
+    }
+  }
+</style>

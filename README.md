@@ -9,7 +9,7 @@ hosted on [Netlify](https://www.netlify.com).
 
 - **Pages** are plain HTML and CSS. Most are built ahead of time. The ones that list or show new posts
   are made on request and then cached. They use very little JavaScript: the forms, the studio, the
-  email link and the visit counter.
+  email link, the light and dark switch, the share links and the visit counter.
 - **The guestbook** keeps each note as a JSON entry in
   [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/). A guestbook has a
   handful of small notes and no queries, so it doesn't need a database to run or pay for.
@@ -41,6 +41,16 @@ flowchart LR
 | Email abuse      | Email only ever goes to me, whatever a visitor sends                                    |
 | Password guesses | Ten tries a minute for each visitor, and short passwords are refused                    |
 | Stolen sign-ins  | A signed cookie that scripts can't read, and deletes only work from this site's pages   |
+
+## How it looks
+
+- **Type:** [Newsreader](https://github.com/productiontype/Newsreader) for reading and
+  [Inter](https://rsms.me/inter/) for everything around it. Both are open source (SIL Open Font License)
+  and served from this site.
+- **Light and dark** follow the reader's device until they use the switch. Each color in
+  `src/styles/global.css` is one `light-dark()` pair, so both versions are always side by side.
+- **Sharing** is plain links, with no scripts from other companies. Each post gets its own preview
+  picture, drawn from its title by `src/lib/card.ts`.
 
 ## The writing studio
 
@@ -116,8 +126,10 @@ netlify/edge-functions/           counts visits by AI agents, and gives them the
 public/resume.json                my resume, which the agent guide and MCP server also use
 src/public-mcp.ts                 where agents find things
 src/config.ts                     name, description and links
-src/components/                   small pieces shared by pages, such as the pop-up message
+src/components/                   small pieces shared by pages, such as the share links
+src/fonts/                        the fonts for link preview pictures, which need a different format
 src/layouts/                      page shell, and how a post looks
+src/lib/                          reading time, tidy quotes and link preview pictures
 src/pages/                        one file per page, with the 2021 posts in blog/
 src/studio/                       the editor and its preview, which run in the browser
 src/styles/                       colors, type, and the text of posts

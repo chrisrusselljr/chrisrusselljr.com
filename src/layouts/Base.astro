@@ -3,6 +3,9 @@
 import "../styles/global.css";
 import "../styles/prose.css";
 import CopyEmail from "../components/CopyEmail.astro";
+import Icons from "../components/Icons.astro";
+import Theme from "../components/Theme.astro";
+import ThemeSwitch from "../components/ThemeSwitch.astro";
 import Toast from "../components/Toast.astro";
 import { NAME, TAGLINE, DESCRIPTION, LINKEDIN, GITHUB } from "../config";
 
@@ -27,14 +30,12 @@ const isHome = Astro.url.pathname === "/";
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#171717" />
+    <Theme />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="robots" content={noindex ? "noindex" : "max-image-preview:large"} />
     <link rel="canonical" href={url} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon_32.png" sizes="32x32" />
-    <link rel="apple-touch-icon" href="/favicon_apple_180.png" />
+    <Icons />
     <link rel="alternate" type="application/rss+xml" title={NAME} href="/rss.xml" />
     {isHome && (
       <>
@@ -42,41 +43,48 @@ const isHome = Astro.url.pathname === "/";
         <link rel="alternate" type="application/json" title="Resume" href="/resume.json" />
       </>
     )}
-    <link rel="preload" href="/fonts/Inter-Regular.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/Inter-Bold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content={type} />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content={NAME} />
     <meta property="og:url" content={url} />
-    <meta property="og:title" content={pageTitle} />
+    <meta property="og:title" content={type === "article" ? title : pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={shareImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title ?? pageTitle} />
     <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />
   </head>
   <body>
     <nav aria-label="Main">
-      <a href="/" aria-current={isHome ? "page" : undefined}>
-        Home
-      </a>
-      <a href="/blog/" aria-current={Astro.url.pathname.startsWith("/blog") ? "page" : undefined}>
-        Writing
-      </a>
-      <a
-        href="/guestbook/"
-        aria-current={Astro.url.pathname.startsWith("/guestbook") ? "page" : undefined}
-      >
-        Guestbook
-      </a>
-      <a href={LINKEDIN} rel="me" target="_blank">
-        LinkedIn
-      </a>
-      <a href={GITHUB} rel="me" target="_blank">
-        GitHub
-      </a>
-      <CopyEmail />
-      <a href="/studio/" data-owner hidden>
-        Studio
-      </a>
+      <div>
+        <a href="/" aria-current={isHome ? "page" : undefined}>
+          Home
+        </a>
+        <a href="/blog/" aria-current={Astro.url.pathname.startsWith("/blog") ? "page" : undefined}>
+          Writing
+        </a>
+        <a
+          href="/guestbook/"
+          aria-current={Astro.url.pathname.startsWith("/guestbook") ? "page" : undefined}
+        >
+          Guestbook
+        </a>
+        <a href={LINKEDIN} rel="me" target="_blank">
+          LinkedIn
+        </a>
+        <a href={GITHUB} rel="me" target="_blank">
+          GitHub
+        </a>
+        <CopyEmail />
+        <a href="/studio/" data-owner hidden>
+          Studio
+        </a>
+      </div>
+      <ThemeSwitch />
     </nav>
     <main>
       <slot />
