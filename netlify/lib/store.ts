@@ -1,8 +1,14 @@
-/** Where notes are kept: one JSON entry per note in Netlify Blobs. */
+/**
+ * Where notes are kept: one JSON entry per note in Netlify Blobs.
+ *
+ *   notes/<time>_<id>    a note
+ *   daily/<day>/...      what has been used of each daily limit. lib/slots.ts explains it
+ */
 import { randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import { refreshCache } from "./cache.ts";
+import { openLimits } from "./slots.ts";
 
 export interface Note {
   name: string;
@@ -14,8 +20,6 @@ export interface Note {
 export const GUESTBOOK_TAG = "guestbook";
 
 const PREFIX = "notes/";
-const SENT = "messages-sent/";
-const AGENT_SLOTS = "agent-messages/";
 
 /** Previews get their own store, so testing never touches the live notes. */
 export function openStore(context: Context) {
@@ -44,15 +48,11 @@ export function openStore(context: Context) {
       return notes.filter((note) => note !== null);
     },
 
-    /** How many notes were left on a day, given as YYYY-MM-DD. */
-    async countOn(day: string) {
-      const { blobs } = await store.list({ prefix: PREFIX + day });
-      return blobs.length;
-    },
-
     async add(note: Note) {
-      await store.setJSON(`${PREFIX}${note.createdAt}_${randomUUID()}`, note);
+      const id = `${note.createdAt}_${randomUUID()}`;
+      await store.setJSON(PREFIX + id, note);
       await refreshCache(GUESTBOOK_TAG);
+      return { id, ...note };
     },
 
     async remove(id: string) {
@@ -60,27 +60,6 @@ export function openStore(context: Context) {
       await refreshCache(GUESTBOOK_TAG);
     },
 
-    /** Private messages are only counted here. What they say goes to my inbox and nowhere else. */
-    async countMessage(sentAt: string) {
-      await store.set(`${SENT}${sentAt}_${randomUUID()}`, "");
-    },
-
-    async countMessagesOn(day: string) {
-      const { blobs } = await store.list({ prefix: SENT + day });
-      return blobs.length;
-    },
-
-    /**
-     * Takes one of the day's slots for messages from AI agents, or returns null if they're
-     * all taken. Two agents can't take the same slot, even at the same moment.
-     */
-    async takeAgentSlot(day: string, slots: number) {
-      for (let slot = 1; slot <= slots; slot++) {
-        const key = `${AGENT_SLOTS}${day}/${slot}`;
-        const { modified } = await store.set(key, "", { onlyIfNew: true });
-        if (modified) return { giveBack: () => store.delete(key) };
-      }
-      return null;
-    },
+    ...openLimits(store),
   };
 }

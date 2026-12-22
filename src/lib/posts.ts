@@ -48,5 +48,14 @@ export async function listPosts(context: Context): Promise<PostSummary[]> {
   return [...published, ...older].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
 }
 
+/** One post with its text in Markdown, or null if there's no such post. */
+export async function readPost(context: Context, slug: string) {
+  const post = (await listPosts(context)).find(({ url }) => url === `/blog/${slug}/`);
+  if (!post) return null;
+  const file = files[`../pages/blog/${slug}.md`];
+  const body = file ? file.rawContent() : (await openBlog(context).get(slug))?.body;
+  return body === undefined ? null : { ...post, body: body.trim() };
+}
+
 /** Readers rarely wait for a function to run, and publishing clears the cache. */
 export const cachePage = (headers: Headers) => cacheAs(CACHE_TAG, headers);

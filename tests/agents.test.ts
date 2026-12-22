@@ -7,6 +7,7 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { BlobsServer } from "@netlify/blobs/server";
 import type { Context } from "@netlify/functions";
+import greetAgents from "../netlify/edge-functions/greet-agents.ts";
 import markdown from "../netlify/edge-functions/markdown.ts";
 import agentsMcp from "../netlify/functions/agents-mcp.mts";
 import { openStats } from "../netlify/lib/stats.ts";
@@ -16,6 +17,8 @@ const SITE = "http://localhost";
 const MESSAGE = { name: "Ada", email: "ada@example.com", message: "Hello!" };
 const context = {
   deploy: { context: "deploy-preview" },
+  ip: "1.1.1.1",
+  ip: "1.1.1.1",
   waitUntil: (work: Promise<unknown>) => background.push(work),
 } as unknown as Context;
 
@@ -36,6 +39,7 @@ beforeEach(async () => {
   process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify(settings)).toString("base64");
   process.env.RESEND_API_KEY = "test";
 
+  context.ip = "1.1.1.1";
   background = [];
   emails = [];
   emailWorks = true;
@@ -43,6 +47,8 @@ beforeEach(async () => {
   const realFetch = globalThis.fetch;
   mock.method(globalThis, "fetch", async (url: string | URL, options?: RequestInit) => {
     if (String(url) === `${SITE}/llms.txt`) return guide;
+    if (String(url) === `${SITE}/blog/empowerment.md`) return new Response("# Empowerment");
+    if (String(url).startsWith(SITE + "/blog/")) return new Response("", { status: 404 });
     if (!String(url).startsWith("https://api.resend.com/")) return realFetch(url, options);
     if (emailWorks) emails.push(JSON.parse(String(options?.body)));
     return new Response("{}", { status: emailWorks ? 200 : 500 });
@@ -74,7 +80,15 @@ async function call(name: string, input = {}) {
 
 test("agents get the public tools and nothing else", async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ["get_resume", "send_message"]);
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), [
+    "get_resume",
+    "get_token",
+    "list_posts",
+    "read_post",
+    "read_replies",
+    "reply_to_post",
+    "send_message",
+  ]);
 });
 
 test("agents on the older protocol can connect too", async () => {
@@ -117,8 +131,11 @@ test("a message is emailed, and says an agent sent it", async () => {
 });
 
 // One at a time, because the local copy of Netlify Blobs doesn't guard against simultaneous writes.
-test("agents can send 10 messages a day", async () => {
-  for (let i = 0; i < 10; i++) assert.equal((await call("send_message", MESSAGE)).ok, true);
+test("agents can send 10 messages a day, and 5 from one address", async () => {
+  for (let i = 0; i < 5; i++) assert.equal((await call("send_message", MESSAGE)).ok, true);
+  assert.match((await call("send_message", MESSAGE)).text, /all you can send today/);
+  context.ip = "2.2.2.2";
+  for (let i = 0; i < 5; i++) assert.equal((await call("send_message", MESSAGE)).ok, true);
   assert.match((await call("send_message", MESSAGE)).text, /a lot of messages today/);
   assert.equal(emails.length, 10);
 });
@@ -150,4 +167,35 @@ test("the home page comes as Markdown, or as usual if the guide is missing", asy
 
   guide = new Response("", { status: 404 });
   assert.equal(await markdown(new Request(`${SITE}/`)), undefined);
+});
+
+test("a post comes as Markdown, and pages without a Markdown copy come as usual", async () => {
+  const response = await markdown(new Request(`${SITE}/blog/empowerment/`));
+  assert.equal(await response?.text(), "# Empowerment");
+  for (const path of ["/blog/", "/blog/nope/", "/blog/a/b/"]) {
+    assert.equal(await markdown(new Request(SITE + path)), undefined);
+  }
+});
+
+test("an agent is greeted on the home page and on posts, unless it's using a real browser", async () => {
+  assert.equal(await (await greetAgents(new Request(`${SITE}/`)))?.text(), "# Chris");
+  const post = await greetAgents(new Request(`${SITE}/blog/empowerment/`));
+  assert.equal(await post?.text(), "# Empowerment");
+  const browser = { headers: { "Sec-Fetch-Dest": "document" } };
+  assert.equal(await greetAgents(new Request(`${SITE}/`, browser)), undefined);
+});
+
+test("an agent reads a post, gets a token and replies", async () => {
+  assert.equal((await call("read_post", { post: "empowerment" })).text, "# Empowerment");
+  assert.match((await call("read_post", { post: "nope" })).text, /no such post/);
+
+  const reply = { post: "empowerment", message: "What about teams?" };
+  assert.match((await call("reply_to_post", reply)).text, /get_token/);
+  const { text: token } = await call("get_token", { name: "Claude for Acme" });
+  assert.equal((await call("reply_to_post", { ...reply, token })).ok, true);
+
+  const [found] = JSON.parse((await call("read_replies", { post: "empowerment" })).text);
+  assert.equal(found.name, "Claude for Acme");
+  assert.equal(found.kind, "agent");
+  assert.ok(!("agent" in found));
 });

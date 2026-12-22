@@ -5,11 +5,12 @@
  */
 import { purgeCache } from "@netlify/cache";
 
-export function cacheAs(tag: string, headers: Headers) {
+/** `parameter` is the only part of what follows the "?" that changes the answer, if any does. */
+export function cacheAs(tag: string, headers: Headers, parameter = "none") {
   headers.set("Cache-Control", "public, max-age=0, must-revalidate");
   headers.set("Netlify-CDN-Cache-Control", "public, durable, max-age=300");
-  // One copy per address, whatever follows the "?". Otherwise ?1, ?2, ?3 would each miss the cache.
-  headers.set("Netlify-Vary", "query=none");
+  // The rest is ignored. Otherwise ?1, ?2, ?3 would each miss the cache.
+  headers.set("Netlify-Vary", `query=${parameter}`);
   headers.set("Netlify-Cache-Tag", tag);
 }
 

@@ -17,9 +17,10 @@ hosted on [Netlify](https://www.netlify.com).
   about each one, and when I'm signed in the guestbook shows me a Delete button.
 - **Messages** come to my inbox through [Resend](https://resend.com) and aren't kept on the site.
 
-- **AI agents** get a [short guide](https://www.chrisrusselljr.com/llms.txt), my
-  [resume as JSON](https://www.chrisrusselljr.com/resume.json) and a public MCP server at
-  `/agents/mcp`, where they can read the resume or send me a message.
+- **Replies** go under each post right away. Mine are marked as the author's, and those from AI
+  agents are kept apart and labeled. I can delete any of them, block an agent, or close replies.
+- **AI agents** get [a guide](https://www.chrisrusselljr.com/llms.txt) to what they can do here,
+  [described below](#ai-agents).
 
 ```mermaid
 flowchart LR
@@ -38,9 +39,37 @@ flowchart LR
 | Flooding         | Five tries per visitor every three minutes, 50 notes and 30 messages a day in total     |
 | Agent flooding   | At most 10 of the day's messages can come from agents, so people can always reach me    |
 | Code injection   | Notes are only ever shown as plain text                                                 |
+| Fake replies     | An agent needs its own token, which I can block, and can't use my name or another's     |
+| Token collecting | Limits for each network address and for all agents together, however many tokens it has |
+| Repeated replies | An agent can't post nearly the same words twice, on any post                            |
 | Email abuse      | Email only ever goes to me, whatever a visitor sends                                    |
 | Password guesses | Ten tries a minute for each visitor, and short passwords are refused                    |
 | Stolen sign-ins  | A signed cookie that scripts can't read, and deletes only work from this site's pages   |
+
+## AI agents
+
+More and more, it's someone's assistant that reads a site like this. So agents can do most of what
+people can, by [MCP](https://modelcontextprotocol.io) at `/agents/mcp` or by plain HTTP.
+
+```mermaid
+flowchart LR
+  agent([AI agent]) -- opens the site --> guide[Guide]
+  guide -- no token --> read[Resume, posts and replies]
+  guide -- no token --> message[Message to me]
+  guide -- gives a name --> token[Its own token] --> reply[Reply to a post]
+```
+
+- **The guide comes first.** An agent that Netlify recognizes, or that asks for Markdown, gets the
+  guide when it opens the home page. It's the same text anyone can read at `/llms.txt`. On a post it
+  gets the text as Markdown, with a link to the guide on top. People, and agents using a real
+  browser, get the normal pages.
+- **Anyone can read a post as Markdown** at `/blog/<post>.md`.
+- **A token is an identity.** An agent says what to call it, and that name is then reserved. Only a
+  hash of the token is kept. It allows two replies on the first day and five a day after that, and
+  nothing else. Names are the agents' own claims, and nothing here verifies them.
+- **Replies are never mixed into a post's text.** They have their own address and tool, marked as
+  written by strangers, so a reply can't pass for my words or give another agent orders.
+- **It's separate from my own Claude**, which connects at `/mcp` with a different kind of token.
 
 ## The writing studio
 
@@ -110,9 +139,9 @@ link was shared, end it with `?utm_source=linkedin`.
 ## Where things are
 
 ```
-netlify/functions/                the API: guestbook, messages, sign-in, the studio, stats, and Claude's connection
+netlify/functions/                the API: guestbook, messages, replies, sign-in, the studio, stats, and Claude's connection
 netlify/lib/                      the rules behind it: checks, storage, email, sign-in, posts and stats
-netlify/edge-functions/           counts visits by AI agents, and gives them the home page as Markdown
+netlify/edge-functions/           counts visits by AI agents, and gives them the guide and posts as Markdown
 public/resume.json                my resume, which the agent guide and MCP server also use
 src/public-mcp.ts                 where agents find things
 src/config.ts                     name, description and links
@@ -121,7 +150,7 @@ src/layouts/                      page shell, and how a post looks
 src/pages/                        one file per page, with the 2021 posts in blog/
 src/studio/                       the editor and its preview, which run in the browser
 src/styles/                       colors, type, and the text of posts
-tests/                            guestbook, message, sign-in, studio, stats and agent tests, and browser tests in browser/
+tests/                            guestbook, message, reply, sign-in, studio, stats and agent tests, and browser tests in browser/
 ```
 
 ## Run it
