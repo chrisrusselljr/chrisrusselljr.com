@@ -84,6 +84,7 @@ test("once I've used a passkey I can turn my password off", async ({ page }) => 
   page.on("dialog", (dialog) => dialog.accept());
   await signIn(page);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible(SLOW);
   await signIn(page, "/studio/account/"); // now with the passkey
   await expect(page.getByText("Add a second one, such as a YubiKey")).toBeVisible();
   await check(page);
