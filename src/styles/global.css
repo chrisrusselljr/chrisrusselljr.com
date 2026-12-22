@@ -98,6 +98,23 @@ footer {
   font-size: 15px;
 }
 
+form {
+  display: grid;
+  gap: 16px;
+  margin: 32px 0 44px;
+}
+.intro,
+form [role="status"] {
+  color: var(--quiet);
+}
+.intro {
+  margin-top: 14px;
+}
+form [role="status"] {
+  min-height: 1.65em;
+  font-size: 16px;
+}
+
 label {
   display: grid;
   gap: 6px;
@@ -134,6 +151,14 @@ button {
 }
 button:hover {
   background: #d6d6d6;
+}
+button.plain {
+  border-color: #757575;
+  background: none;
+  color: var(--text);
+}
+button.plain:hover {
+  background: var(--line);
 }
 button:disabled {
   opacity: 0.6;
