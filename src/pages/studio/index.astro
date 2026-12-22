@@ -33,9 +33,6 @@ import Studio from "../../layouts/Studio.astro";
   <div id="studio" hidden>
     <header>
       <h1>Posts</h1>
-      <a id="with-claude" target="_blank">
-        Start with Claude
-      </a>
       <button type="button" id="new">
         <Plus size={17} aria-hidden="true" />
         New post
@@ -45,6 +42,9 @@ import Studio from "../../layouts/Studio.astro";
     <p id="no-passkey" class="hint" hidden>
       <a href="/studio/account/">Add a passkey</a> to sign in with your fingerprint, phone or
       security key next time.
+    </p>
+    <p id="no-apps" class="hint" hidden>
+      <a href="/studio/account/#apps">Connect Claude</a> to draft posts here from any of your chats.
     </p>
 
     <h2>Drafts</h2>
@@ -64,7 +64,8 @@ import Studio from "../../layouts/Studio.astro";
 <script>
   import { setRole } from "../../lib/owner";
   import { curlQuotes } from "../../lib/text";
-  import { askClaude, call, type Draft, find, make, SignedOut, timeAgo } from "../../studio/api";
+  import { call, type Draft, find, make, SignedOut, timeAgo } from "../../studio/api";
+  import type { Connection } from "../../studio/connections";
   import { type Account, passkeysHere, signIn, type SignedIn } from "../../studio/passkeys";
   import { attempt, removeButton } from "../../studio/rows";
 
@@ -111,9 +112,10 @@ import Studio from "../../layouts/Studio.astro";
   }
 
   async function load() {
-    const [{ posts }, account] = await Promise.all([
+    const [{ posts }, account, { connections }] = await Promise.all([
       call<{ posts: Summary[] }>("GET", "posts"),
       call<Account>("GET", "account"),
+      call<{ connections: Connection[] }>("GET", "connections"),
     ]);
     me = account.me;
     setRole(me.role);
@@ -121,6 +123,7 @@ import Studio from "../../layouts/Studio.astro";
     if (next) return location.replace(next);
 
     find("#no-passkey").hidden = passkeysHere(account).length > 0;
+    find("#no-apps").hidden = connections.some(({ expires }) => !expires);
     showPosts(posts);
     status.textContent = "";
     find("#sign-in").hidden = true;
@@ -157,10 +160,6 @@ import Studio from "../../layouts/Studio.astro";
       const { post } = await call<{ post: Draft }>("POST", "posts");
       location.assign(`/studio/edit/?id=${post.id}`);
     }),
-  );
-
-  find<HTMLAnchorElement>("#with-claude").href = askClaude(
-    "Let's write a post for chrisrusselljr.com. Ask me what it's about, then save a first draft to my site with create_draft and give me the link to edit it.",
   );
 
   attempt(async () => {

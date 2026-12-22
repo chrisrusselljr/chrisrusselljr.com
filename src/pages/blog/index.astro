@@ -30,7 +30,9 @@ const monthAndYear = (date: Date) =>
     {posts.map((post) => (
       <li>
         <h2>
-          <a href={post.url}>{curlQuotes(post.title)}</a>
+          <a class="title-link" href={post.url}>
+            {curlQuotes(post.title)}
+          </a>
         </h2>
         <time datetime={post.publishedAt.toISOString().slice(0, 10)}>
           {monthAndYear(post.publishedAt)}
@@ -68,6 +70,8 @@ const monthAndYear = (date: Date) =>
     font-size: 14px;
   }
   h2 a {
+    display: block;
+    width: fit-content;
     color: inherit;
   }
   li p {

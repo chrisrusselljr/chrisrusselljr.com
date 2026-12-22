@@ -11,7 +11,7 @@ export default async function mcp(request: Request, context: Context): Promise<R
   const { origin } = new URL(request.url);
   const caller = await openConnections(context).find(request);
   if (!caller) {
-    const response = fail(401, "Connect first.");
+    const response = fail(401, "Connect first, or send an access token.");
     const metadata = `${origin}/.well-known/oauth-protected-resource`;
     response.headers.set("WWW-Authenticate", `Bearer resource_metadata="${metadata}"`);
     return response;

@@ -1,0 +1,141 @@
+/* The small touches. They share one idea: the green dot that marks today on the home page's timeline.
+   It sits under the current page in the menu, ends a post, and marks what was just sent or published.
+   Nothing here moves for people who ask their device for less motion. */
+:root {
+  --quick: 0.15s ease-out;
+  --settle: 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::selection {
+  background: light-dark(#cfe5dd, #35564c);
+}
+input,
+textarea,
+[contenteditable] {
+  caret-color: var(--link);
+}
+
+nav a {
+  position: relative;
+}
+nav a[aria-current]::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: calc(50% - 2.5px);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--link);
+  view-transition-name: here;
+}
+
+/* The end of a post, like the mark that closes a magazine article. */
+[data-reading] > p:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 10px;
+  border-radius: 50%;
+  background: var(--link);
+}
+
+/* Titles in a list. The underline is a background, because a real one can't be drawn from left to right. */
+.title-link {
+  background: linear-gradient(currentColor, currentColor) 0 94% / 0 1px no-repeat;
+}
+.title-link:hover {
+  background-size: 100% 1px;
+  text-decoration: none;
+}
+
+/* A note or reply that this visitor has just left. */
+.just-posted small::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--link);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* One page fades into the next, while the dot and a post's title travel to their new places. */
+  @view-transition {
+    navigation: auto;
+  }
+
+  a,
+  button,
+  .button {
+    transition:
+      background-size var(--settle),
+      text-decoration-thickness var(--quick),
+      scale var(--quick);
+  }
+  /* Colors only ease while pointing at something. Otherwise links would trail behind the rest of
+     the page when it goes from light to dark. */
+  :is(a, button, .button):hover {
+    transition:
+      color var(--quick),
+      background-color var(--quick),
+      background-size var(--settle),
+      text-decoration-thickness var(--quick),
+      scale var(--quick);
+  }
+  p a:hover,
+  footer a:hover {
+    text-decoration-thickness: 2px;
+  }
+  button:not([aria-disabled="true"]):active,
+  .button:active {
+    scale: 0.97;
+  }
+
+  .just-posted {
+    animation: arrive 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .just-posted small::before {
+    animation: pop 0.4s 0.35s cubic-bezier(0.3, 1.5, 0.6, 1) backwards;
+  }
+}
+
+/* The old page is gone before the new one shows, so their words never overlap. The menu stays put. */
+nav {
+  view-transition-name: menu;
+}
+::view-transition {
+  background: var(--bg);
+  pointer-events: none; /* so that a quick second click isn't lost */
+}
+::view-transition-group(*) {
+  animation-duration: 0.35s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::view-transition-old(root),
+::view-transition-old(title) {
+  animation-duration: 0.08s;
+}
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+  animation-delay: 0.07s;
+}
+/* Switching between light and dark is one even fade. ThemeSwitch.astro sets this class. */
+.recoloring::view-transition-old(*),
+.recoloring::view-transition-new(*) {
+  animation-duration: 0.3s;
+  animation-delay: 0s;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+}
+@keyframes pop {
+  from {
+    scale: 0;
+  }
+}

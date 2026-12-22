@@ -122,6 +122,25 @@ body.studio {
 .studio dialog::backdrop {
   background: rgb(0 0 0 / 60%);
 }
+/* The dialog slides in but never fades, so its words can be read from the start. */
+@media (prefers-reduced-motion: no-preference) {
+  .studio dialog[open] {
+    animation: rise 0.2s ease-out;
+  }
+  .studio dialog[open]::backdrop {
+    animation: dim 0.2s ease-out;
+  }
+}
+@keyframes rise {
+  from {
+    translate: 0 8px;
+  }
+}
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
+}
 
 /* Lists of what visitors sent, each with a button to remove it. */
 .rows {
@@ -157,6 +176,7 @@ body.studio {
 /* The account and people pages: lists of who and what can get in, and forms to add more. */
 .lists h2 {
   margin-top: 40px;
+  scroll-margin-top: 80px; /* clear of the top bar */
   color: var(--quiet);
   font: 500 15px/1.6 var(--sans);
   letter-spacing: 0;
@@ -218,6 +238,18 @@ body.studio {
 }
 .lists .made input {
   flex: 1 1 240px;
+}
+.lists .made ol {
+  flex-basis: 100%;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 22px;
+}
+.lists .made ol li {
+  display: list-item;
+  padding: 0;
+  border: 0;
 }
 .lists form fieldset {
   flex-basis: 100%;
