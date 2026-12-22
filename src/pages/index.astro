@@ -15,42 +15,84 @@ import Base from "../layouts/Base.astro";
     />
     <div>
       <h1>Hi, I'm Chris</h1>
-      <p>Senior software engineer at <a href="https://www.spacex.com/">SpaceX</a></p>
+      <p>
+        Senior software engineer at <a href="https://www.spacex.com/">SpaceX</a>
+      </p>
     </div>
   </header>
 
   <p>
-    I build the software that purchasing teams use. I've been a buyer and a mechanical engineer too, so I design for the
-    person on the other side of the screen.
+    I'm a generalist, and most of my work has been in supply chain. I've been a mechanical engineer
+    and a buyer, and now I build the software that purchasing teams use.
   </p>
   <p>
-    What interests me most right now is agent-first software, where AI agents do the work and people make the decisions that
-    matter. I think that's where business software is heading.
+    What interests me most right now is agent-first software, where AI agents do the work and people
+    make the decisions that matter. I think that's where business software is heading.
   </p>
 
   <dl>
     <div>
       <dt>2020 to now</dt>
-      <dd><strong>SpaceX</strong> Analyst, then software engineer</dd>
+      <dd>
+        <strong>SpaceX</strong> Analyst, then software engineer
+      </dd>
     </div>
     <div>
       <dt>Before that</dt>
-      <dd><strong>Volvo and Textron</strong> Started out as a mechanical engineer</dd>
+      <dd>
+        <strong>Volvo and Textron</strong> Started out as a mechanical engineer
+      </dd>
     </div>
   </dl>
 
-  <p>Passing through? <a href="/guestbook/">Sign the guestbook</a>.</p>
+  <p>
+    Passing through? <a href="/guestbook/">Sign the guestbook</a>.
+  </p>
 </Base>
 
 <style>
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; margin-bottom: 32px; }
-  header p { margin-top: 8px; color: var(--quiet); }
-  img { display: block; border-radius: 50%; }
-  p + p { margin-top: 22px; }
-  dl { margin: 40px 0; border-bottom: 1px solid var(--line); }
-  dl div { display: grid; grid-template-columns: 132px 1fr; gap: 0 28px; padding: 16px 0; border-top: 1px solid var(--line); }
-  dt { color: var(--quiet); }
-  dd { margin: 0; }
-  strong { display: block; color: var(--bright); }
-  @media (max-width: 480px) { dl div { grid-template-columns: 1fr; } }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px 28px;
+    margin-bottom: 32px;
+  }
+  header p {
+    margin-top: 8px;
+    color: var(--quiet);
+  }
+  img {
+    display: block;
+    border-radius: 50%;
+  }
+  p + p {
+    margin-top: 22px;
+  }
+  dl {
+    margin: 40px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  dl div {
+    display: grid;
+    grid-template-columns: 132px 1fr;
+    gap: 0 28px;
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+  }
+  dt {
+    color: var(--quiet);
+  }
+  dd {
+    margin: 0;
+  }
+  strong {
+    display: block;
+    color: var(--bright);
+  }
+  @media (max-width: 480px) {
+    dl div {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>

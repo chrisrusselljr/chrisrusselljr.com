@@ -1,4 +1,5 @@
 ---
+// Page shell: metadata, navigation and footer.
 import "../styles/global.css";
 import { NAME, DESCRIPTION, LINKEDIN, GITHUB, EMAIL } from "../config";
 
@@ -43,13 +44,28 @@ const isHome = Astro.url.pathname === "/";
   </head>
   <body>
     <nav aria-label="Main">
-      <a href="/" aria-current={isHome ? "page" : undefined}>Home</a>
-      <a href="/guestbook/" aria-current={Astro.url.pathname.startsWith("/guestbook") ? "page" : undefined}>Guestbook</a>
-      <a href={LINKEDIN} rel="me">LinkedIn</a>
-      <a href={GITHUB} rel="me">GitHub</a>
+      <a href="/" aria-current={isHome ? "page" : undefined}>
+        Home
+      </a>
+      <a
+        href="/guestbook/"
+        aria-current={Astro.url.pathname.startsWith("/guestbook") ? "page" : undefined}
+      >
+        Guestbook
+      </a>
+      <a href={LINKEDIN} rel="me">
+        LinkedIn
+      </a>
+      <a href={GITHUB} rel="me">
+        GitHub
+      </a>
       <a href={`mailto:${EMAIL}`}>Email</a>
     </nav>
-    <main><slot /></main>
-    <footer>&copy; {new Date().getFullYear()} {NAME}</footer>
+    <main>
+      <slot />
+    </main>
+    <footer>
+      &copy; {new Date().getFullYear()} {NAME}
+    </footer>
   </body>
 </html>

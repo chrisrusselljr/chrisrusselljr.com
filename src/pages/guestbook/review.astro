@@ -1,11 +1,15 @@
 ---
+// Where I approve or delete notes. The password is checked by the API on every request
+// and is never stored in the browser.
 import Base from "../../layouts/Base.astro";
 ---
 
 <Base title="Review notes" description="For Chris." noindex>
   <h1>Review notes</h1>
   <form id="unlock">
-    <label>Password <input id="key" type="password" autocomplete="current-password" required /></label>
+    <label>
+      Password <input id="key" type="password" autocomplete="current-password" required />
+    </label>
     <button>Show notes</button>
   </form>
   <p id="status" role="status"></p>
@@ -36,7 +40,10 @@ import Base from "../../layouts/Base.astro";
   }
 
   function action(label: string, method: string, id: string) {
-    const button = Object.assign(document.createElement("button"), { type: "button", textContent: label });
+    const button = Object.assign(document.createElement("button"), {
+      type: "button",
+      textContent: label,
+    });
     button.addEventListener("click", async () => {
       button.disabled = true;
       try {
@@ -67,7 +74,8 @@ import Base from "../../layouts/Base.astro";
         item.append(text, from, actions);
         list.append(item);
       }
-      if (!data[group].length) list.append(Object.assign(document.createElement("li"), { textContent: "Nothing here." }));
+      if (!data[group].length)
+        list.append(Object.assign(document.createElement("li"), { textContent: "Nothing here." }));
     }
     status.textContent = "";
     lists.hidden = false;
@@ -85,13 +93,42 @@ import Base from "../../layouts/Base.astro";
 </script>
 
 <style>
-  form { display: grid; gap: 16px; margin-top: 28px; max-width: 360px; }
-  form[hidden] { display: none; }
-  #status { margin-top: 16px; color: var(--quiet); }
-  h2 { margin-top: 32px; }
-  ul { list-style: none; margin: 12px 0 0; padding: 0; }
-  ul :global(li) { padding: 18px 0; border-top: 1px solid var(--line); }
-  ul :global(p) { white-space: pre-line; }
-  ul :global(small) { display: block; color: var(--quiet); font-size: 15px; }
-  ul :global(div) { display: flex; gap: 10px; margin-top: 10px; }
+  form {
+    display: grid;
+    gap: 16px;
+    margin-top: 28px;
+    max-width: 360px;
+  }
+  form[hidden] {
+    display: none;
+  }
+  #status {
+    margin-top: 16px;
+    color: var(--quiet);
+  }
+  h2 {
+    margin-top: 32px;
+  }
+  ul {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+  }
+  ul :global(li) {
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+  }
+  ul :global(p) {
+    white-space: pre-line;
+  }
+  ul :global(small) {
+    display: block;
+    color: var(--quiet);
+    font-size: 15px;
+  }
+  ul :global(div) {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+  }
 </style>

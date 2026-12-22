@@ -1,5 +1,9 @@
 ---
+// Layout for the Markdown posts in src/pages/blog.
+import type { MarkdownLayoutProps } from "astro";
 import Base from "./Base.astro";
+
+type Props = MarkdownLayoutProps<{ title: string; description: string; pubDate: string }>;
 
 const { title, description, pubDate } = Astro.props.frontmatter;
 const date = new Date(pubDate);
@@ -10,7 +14,12 @@ const date = new Date(pubDate);
     <header>
       <h1>{title}</h1>
       <time datetime={date.toISOString().slice(0, 10)}>
-        {date.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })}
+        {date.toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+          timeZone: "UTC",
+        })}
       </time>
     </header>
     <slot />
@@ -18,8 +27,18 @@ const date = new Date(pubDate);
 </Base>
 
 <style>
-  header { margin-bottom: 32px; }
-  time { display: block; margin-top: 10px; color: var(--quiet); }
-  article > :global(p) { margin-top: 18px; }
-  article > :global(h2) { margin-top: 40px; }
+  header {
+    margin-bottom: 32px;
+  }
+  time {
+    display: block;
+    margin-top: 10px;
+    color: var(--quiet);
+  }
+  article > :global(p) {
+    margin-top: 18px;
+  }
+  article > :global(h2) {
+    margin-top: 40px;
+  }
 </style>

@@ -1,0 +1,5 @@
+dist/
+.astro/
+.netlify/
+package-lock.json
+src/pages/blog/*.md

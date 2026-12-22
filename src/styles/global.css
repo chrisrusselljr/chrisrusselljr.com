@@ -22,7 +22,9 @@
   --link: #7db0ff;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0 auto;
@@ -30,34 +32,119 @@ body {
   padding: 28px 24px 56px;
   background: var(--bg);
   color: var(--text);
-  font: 400 18px/1.65 "Inter", system-ui, sans-serif;
+  font:
+    400 18px/1.65 "Inter",
+    system-ui,
+    sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-wrap: break-word;
 }
 
-h1, h2, h3 { margin: 0; color: var(--bright); font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
-h1 { font-size: 40px; line-height: 1.1; }
-h2 { font-size: 24px; }
-p { margin: 0; text-wrap: pretty; }
+h1,
+h2,
+h3 {
+  margin: 0;
+  color: var(--bright);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+h1 {
+  font-size: 40px;
+  line-height: 1.1;
+}
+h2 {
+  font-size: 24px;
+}
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
 
-a { color: var(--link); text-decoration: none; text-underline-offset: 4px; }
-a:hover, a[aria-current] { text-decoration: underline; }
-:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; border-radius: 2px; }
+a {
+  color: var(--link);
+  text-decoration: none;
+  text-underline-offset: 4px;
+}
+a:hover,
+a[aria-current] {
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
 
-nav { display: flex; flex-wrap: wrap; gap: 0 20px; margin-bottom: 40px; }
-nav a { padding: 8px 0; }
-nav a[aria-current] { font-weight: 700; }
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-bottom: 40px;
+}
+nav a {
+  padding: 8px 0;
+}
+nav a[aria-current] {
+  font-weight: 700;
+}
 
-footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--quiet); font-size: 15px; }
+footer {
+  margin-top: 56px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 15px;
+}
 
-label { display: grid; gap: 6px; color: var(--quiet); font-size: 16px; }
-input, textarea { width: 100%; min-height: 46px; padding: 10px 14px; border: 1px solid #757575; border-radius: 10px; background: var(--panel); color: var(--bright); font: inherit; font-size: 17px; }
-textarea { resize: vertical; }
-button { justify-self: start; min-height: 46px; padding: 0 20px; border: 1px solid var(--bright); border-radius: 10px; background: var(--bright); color: var(--bg); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
-button:hover { background: #d6d6d6; }
-button:disabled { opacity: 0.6; cursor: default; }
+label {
+  display: grid;
+  gap: 6px;
+  color: var(--quiet);
+  font-size: 16px;
+}
+input,
+textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px solid #757575;
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--bright);
+  font: inherit;
+  font-size: 17px;
+}
+textarea {
+  resize: vertical;
+}
+button {
+  justify-self: start;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid var(--bright);
+  border-radius: 10px;
+  background: var(--bright);
+  color: var(--bg);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+button:hover {
+  background: #d6d6d6;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 
 @media (max-width: 480px) {
-  nav { gap: 0 12px; }
-  nav a { font-size: 16px; }
+  nav {
+    gap: 0 12px;
+  }
+  nav a {
+    font-size: 16px;
+  }
 }
