@@ -20,7 +20,9 @@ const posts = await readNext(Astro.props.path, Astro.locals.netlify?.context);
   <ul>
     {posts.map(({ title, description, url }) => (
       <li>
-        <a href={url}>{curlQuotes(title)}</a>
+        <a class="title-link" href={url}>
+          {curlQuotes(title)}
+        </a>
         <p>{curlQuotes(description)}</p>
       </li>
     ))}
@@ -49,6 +51,8 @@ const posts = await readNext(Astro.props.path, Astro.locals.netlify?.context);
     margin-top: 16px;
   }
   li a {
+    display: block;
+    width: fit-content;
     color: var(--bright);
     font-weight: 500;
   }

@@ -122,6 +122,25 @@ body.studio {
 .studio dialog::backdrop {
   background: rgb(0 0 0 / 60%);
 }
+/* The dialog slides in but never fades, so its words can be read from the start. */
+@media (prefers-reduced-motion: no-preference) {
+  .studio dialog[open] {
+    animation: rise 0.2s ease-out;
+  }
+  .studio dialog[open]::backdrop {
+    animation: dim 0.2s ease-out;
+  }
+}
+@keyframes rise {
+  from {
+    translate: 0 8px;
+  }
+}
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
+}
 
 /* Lists of what visitors sent, each with a button to remove it. */
 .rows {

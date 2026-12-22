@@ -7,7 +7,7 @@
  * Every answer can also be given up front, such as `npm run setup -- --name "Ada Lovelace"`.
  */
 import { execFileSync } from "node:child_process";
-import { globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
@@ -187,6 +187,8 @@ replacePosts(answers);
 copyStarter("home.ts", "src/home.ts", answers);
 copyStarter("resume.json", "public/resume.json", answers);
 copyStarter("README.md", "README.md", answers);
+// The drawings keep their names, because the pages ask for them by name.
+cpSync(join(STARTER, "craft"), "src/craft", { recursive: true });
 rmSync("public/images", { recursive: true });
 mkdirSync("public/images");
 drawPictures(answers.name, `${answers.job} at ${answers.company}`);

@@ -44,7 +44,7 @@ import { NAME } from "../../config";
 
 <script>
   import { canModerate, setRole } from "../../lib/owner";
-  import { onSubmit, sendForm } from "../../scripts/send";
+  import { onSubmit, sendForm, toName } from "../../scripts/send";
   import { showToast } from "../../scripts/toast";
 
   type Note = { id: string; name: string; message: string; createdAt: string; verifiedAs?: string };
@@ -107,9 +107,11 @@ import { NAME } from "../../config";
   onSubmit(form, async () => {
     const { note } = await sendForm(form, "/api/guestbook/sign");
     form.reset();
-    showToast("Your note is up. Thanks for stopping by.");
+    showToast(`Your note is up. Thanks for stopping by${toName(note.name)}`);
     // Shown from the reply, because the list can come from a cache that's a moment behind.
-    list.prepend(render(note));
+    const item = render(note);
+    item.className = "just-posted";
+    list.prepend(item);
     empty.hidden = true;
   });
 

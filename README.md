@@ -84,6 +84,7 @@ src/config.ts             who the site belongs to
 src/home.ts               the home page's words
 src/pages/                one file per page, with the older posts in blog/
 src/components/, layouts/ what pages share
+src/craft/                the paper plane and the others that fly, which aren't free to reuse
 src/studio/               the editor and its preview, which run in the browser
 src/styles/               colors, type, and the text of posts
 netlify/functions/        the API: one file per address

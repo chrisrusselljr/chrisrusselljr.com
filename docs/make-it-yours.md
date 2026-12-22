@@ -8,6 +8,7 @@ It asks for your name, your site's address, email, job, employer, LinkedIn and G
 
 - fills those in everywhere the site uses them
 - replaces my words, resume and posts with short starters
+- swaps the five drawings beside my career for simple ones
 - draws icons, a stand-in photo and a link preview from your initials and name
 - writes a README for your site
 - deletes itself, these docs, and everything else that only makes sense here

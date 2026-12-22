@@ -7,7 +7,8 @@ it. Copyright © Chris Russell Jr., all rights reserved:
   `src/config.ts` says about me
 - **My resume:** `public/resume.json`
 - **My name and photos,** and every picture they're in: `public/images/` and `docs/*.png`
-- **My icons:** `public/favicon.*`, `public/apple-touch-icon.png` and `public/icon-*.png`
+- **My drawings:** the paper plane, balloon, airliner, rocket and saucer in `src/craft/`
+- **My icons,** which are made from them: `public/favicon.*`, `public/apple-touch-icon.png` and `public/icon-*.png`
 
 Please don't publish these as your own. `npm run setup` replaces all of them with starters, so a copy
 that has been set up has nothing left to take out.

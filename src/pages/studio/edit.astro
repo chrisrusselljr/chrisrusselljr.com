@@ -248,6 +248,47 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* The same dot as the timeline on the home page: hollow until the post is out, then filled in. */
+  #status:is([data-dot="busy"], [data-dot="waiting"], [data-dot="live"])::before {
+    content: "";
+    display: inline-block;
+    box-sizing: border-box;
+    width: 9px;
+    height: 9px;
+    margin: 0 8px 0 6px;
+    border: 2px solid var(--edge);
+    border-radius: 50%;
+  }
+  #status[data-dot="live"]::before {
+    border-color: var(--link);
+    background: var(--link);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #status::before {
+      transition:
+        border-color var(--settle),
+        background-color var(--settle);
+    }
+    #status[data-dot="busy"]::before {
+      animation: breathe 1.2s ease-in-out infinite alternate;
+    }
+    .just-published[data-dot="live"]::before {
+      animation: ripple 0.9s 0.2s ease-out;
+    }
+  }
+  @keyframes breathe {
+    to {
+      opacity: 0.35;
+    }
+  }
+  @keyframes ripple {
+    from {
+      box-shadow: 0 0 0 0 var(--link);
+    }
+    to {
+      box-shadow: 0 0 0 7px transparent;
+    }
+  }
   .group {
     display: flex;
     gap: 2px;

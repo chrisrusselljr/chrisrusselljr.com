@@ -1,4 +1,5 @@
 /** The words and the photo on the home page. */
+import type { Name as Craft } from "./components/Craft.astro";
 
 /** A square photo, 336 pixels wide and shown at half that. */
 export const PHOTO = {
@@ -15,11 +16,15 @@ export const STORY = [
   "What do you care about in your work, and what does that look like day to day?",
 ];
 
-/** One step per role, newest first. The resume page has the details. */
-export const PATH = [
+/**
+ * One step per role, newest first. The resume page has the details. Each has a drawing from
+ * src/components/Craft.astro: PaperPlane, Balloon, Airliner, Rocket or Saucer.
+ */
+export const PATH: { years: string; role: string; craft: Craft; about: string }[] = [
   {
     years: "{{year}} to now",
     role: "{{job}}",
+    craft: "PaperPlane",
     about: "{{company}}. What you do there, in one line.",
   },
 ];

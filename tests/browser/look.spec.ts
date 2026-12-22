@@ -18,13 +18,13 @@ test("light or dark follows the device until someone chooses", async ({ page }) 
   await expect.poll(() => background(page)).toBe(DARK);
 
   await themeSwitch.click();
-  expect(await background(page)).toBe(LIGHT);
+  await expect.poll(() => background(page)).toBe(LIGHT);
   await page.goto(POST);
   expect(await background(page)).toBe(LIGHT);
 
   // Switching back to what the device uses goes back to following it.
   await themeSwitch.click();
-  expect(await background(page)).toBe(DARK);
+  await expect.poll(() => background(page)).toBe(DARK);
   await page.emulateMedia({ colorScheme: "light" });
   await expect.poll(() => background(page)).toBe(LIGHT);
 });
