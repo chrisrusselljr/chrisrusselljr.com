@@ -318,6 +318,7 @@ function connectButtons() {
     event.preventDefault();
     save();
   });
+  addEventListener("online", save); // what I typed while the connection was down
   addEventListener("beforeunload", (event) => {
     if (hasChanges()) event.preventDefault();
   });

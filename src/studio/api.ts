@@ -31,11 +31,17 @@ export async function call<T>(method: string, path: string, body?: object | Blob
     method,
     headers: body && !isFile ? { "Content-Type": "application/json" } : {},
     body: isFile ? body : body && JSON.stringify(body),
+  }).catch(() => {
+    throw new Error("Couldn’t reach the site. Check your connection and try again.");
   });
   if (res.status === 401 && path !== "session") askToSignIn();
   // Going stale when a session ends is fine: the marker only decides which links show.
   if (res.ok && (path !== "session" || method === "POST")) setOwner(true);
-  const data = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
+  const error =
+    res.status === 429
+      ? "That was a lot of tries. Wait a few minutes and try again."
+      : "Something went wrong. Please try again.";
+  const data = await res.json().catch(() => ({ error }));
   if (!res.ok) throw new Error(data.error);
   return data;
 }

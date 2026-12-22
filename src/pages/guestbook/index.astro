@@ -3,6 +3,7 @@
 // When I'm signed in, each note also has a Delete button.
 import Base from "../../layouts/Base.astro";
 import BotTrap from "../../components/BotTrap.astro";
+import SendButton from "../../components/SendButton.astro";
 ---
 
 <Base title="Guestbook" image="/cards/guestbook.png" description="Stop by and say hi.">
@@ -17,8 +18,7 @@ import BotTrap from "../../components/BotTrap.astro";
       Your note <textarea name="message" rows="3" maxlength="500" required></textarea>
     </label>
     <BotTrap />
-    <button>Sign the guestbook</button>
-    <p role="status"></p>
+    <SendButton>Sign the guestbook</SendButton>
   </form>
 
   <section aria-label="Notes">

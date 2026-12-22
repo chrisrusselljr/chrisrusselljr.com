@@ -101,6 +101,20 @@ a:hover {
   border-radius: 2px;
 }
 
+/* For keyboards and screen readers. It shows once it's tabbed to. */
+.skip {
+  position: absolute;
+  top: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  font: 15px/20px var(--sans);
+}
+.skip:not(:focus) {
+  left: -9999px;
+}
+
 nav,
 footer,
 form,
@@ -209,7 +223,8 @@ button.plain {
 button.plain:hover {
   background: var(--line);
 }
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;
 }

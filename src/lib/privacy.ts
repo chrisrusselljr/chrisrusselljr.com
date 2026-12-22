@@ -22,13 +22,5 @@ export const browserSaysNo = () =>
   (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl === true ||
   navigator.doNotTrack === "1";
 
-export const isCountingOff = () => hasOptedOut() || browserSaysNo() || isMine();
-
 /** My own visits would drown out everyone else's. */
-function isMine() {
-  try {
-    return isOwner();
-  } catch {
-    return false;
-  }
-}
+export const isCountingOff = () => hasOptedOut() || browserSaysNo() || isOwner();

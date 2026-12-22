@@ -3,6 +3,7 @@
 import Base from "../layouts/Base.astro";
 import BotTrap from "../components/BotTrap.astro";
 import CopyEmail from "../components/CopyEmail.astro";
+import SendButton from "../components/SendButton.astro";
 ---
 
 <Base title="Send me a message" image="/cards/message.png" description="Write to Chris Russell Jr.">
@@ -23,8 +24,7 @@ import CopyEmail from "../components/CopyEmail.astro";
       Your message <textarea name="message" rows="6" maxlength="3000" required></textarea>
     </label>
     <BotTrap />
-    <button>Send</button>
-    <p role="status"></p>
+    <SendButton>Send</SendButton>
   </form>
 </Base>
 

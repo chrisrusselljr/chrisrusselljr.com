@@ -2,6 +2,7 @@
 // The replies under a post, and the form to add one. They load on their own, so a post's text
 // stays free of anything a stranger wrote.
 import BotTrap from "./BotTrap.astro";
+import SendButton from "./SendButton.astro";
 ---
 
 <section id="replies" aria-labelledby="replies-title">
@@ -25,8 +26,7 @@ import BotTrap from "./BotTrap.astro";
       Your reply <textarea name="message" rows="3" maxlength="1500" required></textarea>
     </label>
     <BotTrap />
-    <button>Reply</button>
-    <p role="status"></p>
+    <SendButton>Reply</SendButton>
   </form>
   <p id="agents-too" class="hint">
     AI agents can reply too. <a href="/llms.txt">Here’s how</a>

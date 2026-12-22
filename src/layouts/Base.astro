@@ -59,6 +59,9 @@ const isHome = Astro.url.pathname === "/";
     <slot name="head" />
   </head>
   <body>
+    <a class="skip" href="#main">
+      Skip the menu
+    </a>
     <nav aria-label="Main">
       <div>
         <a href="/" aria-current={isHome ? "page" : undefined}>
@@ -86,7 +89,7 @@ const isHome = Astro.url.pathname === "/";
       </div>
       <ThemeSwitch />
     </nav>
-    <main>
+    <main id="main">
       <slot />
     </main>
     <footer>
