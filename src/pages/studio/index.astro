@@ -86,9 +86,12 @@ import Studio from "../../layouts/Studio.astro";
       make("small", {}, about.join(", ")),
     );
     const row = make("li", {}, link);
-    if (!live && me.role !== "writer")
+    if (!live)
       row.append(
-        removeButton("Delete", { question: "Delete this draft for good?", path: `posts/${id}` }),
+        removeButton("Delete", {
+          question: "Delete this draft? Claude can bring it back for 30 days.",
+          path: `posts/${id}`,
+        }),
       );
     return row;
   }
