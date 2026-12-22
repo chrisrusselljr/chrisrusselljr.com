@@ -9,10 +9,19 @@ import type { Context } from "@netlify/functions";
 import { z } from "zod";
 import { record } from "./activity.ts";
 import { Fields, Note, findBlockers, findSuggestions } from "./check.ts";
+import { compare } from "./compare.ts";
 import { type Caller, openConnections } from "./connections.ts";
-import { fetchImage } from "./fetch-image.ts";
 import { imageType, isImageName } from "./images.ts";
-import { hasUnpublishedEdits, openBlobs, openStudio, PostError, type Versioned } from "./posts.ts";
+import { checkLinks } from "./links.ts";
+import {
+  hasUnpublishedEdits,
+  openBlobs,
+  openBlog,
+  openStudio,
+  PostError,
+  type Versioned,
+} from "./posts.ts";
+import { fetchImage } from "./public-web.ts";
 import { openReplies, PostAddress, replyAsAuthor, WhoMayReply } from "./replies.ts";
 import { PictureRequest, type Pictures } from "./pictures.ts";
 import { StatsRequest, summarize, summarizePost } from "./report.ts";
@@ -25,6 +34,11 @@ const id = z.string().describe("The post's id, from list_posts.");
 const version = z
   .string()
   .describe("The version from the last time you read or saved this post. It stops overwrites.");
+
+/** How much of the text on each side of an edit to show. */
+const AROUND = 80;
+const shorten = (text: string) =>
+  text.length > 1000 ? `${text.slice(0, 500)}\n[…]\n${text.slice(-500)}` : text;
 
 const DELETED = {
   draft: "drafts",
@@ -59,7 +73,8 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
         "go out under Chris's name, so write in Chris's voice and never invent facts about " +
         "Chris. You can build the whole post: add pictures with add_image, or get_upload_link for " +
         "a file, and format it with everything that body describes. Then look at it with see_draft, " +
-        "on a desktop and a phone, and fix what looks wrong. Anything deleted can be brought back " +
+        "on a desktop and a phone, and fix what looks wrong. Before asking for a yes to publish, use " +
+        "check_links and see_share_card. Drafts, notes and replies you delete can be brought back " +
         "for 30 days with restore_deleted. You may not have every tool, because each app is given " +
         "its own rights.",
     },
@@ -73,6 +88,43 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
     editUrl: `${origin}/studio/edit/?id=${post.id}`,
     previewUrl: `${origin}/studio/preview/${post.id}/`,
     publicUrl: post.live && `${origin}/blog/${post.live.slug}/`,
+    mustFixBeforePublishing: findBlockers(post),
+    suggestions: findSuggestions(post),
+  });
+
+  /** Pictures of one of a draft's private pages, after a few words about them. */
+  async function seePictures(
+    id: string,
+    asked: Partial<PictureRequest> & { view?: string },
+    describe: (first: number, last: number, parts: number) => object,
+  ) {
+    const found = await studio.get(id).catch(() => null);
+    if (!found) return problem("That post doesn't exist. See list_posts.");
+    const pass = await connections.makePass("preview", { connection, post: id });
+    const query = new URLSearchParams({ pass });
+    for (const [name, value] of Object.entries(asked)) query.set(name, String(value));
+    const response = await fetch(`${origin}/mcp/pictures?${query}`).catch(() => null);
+    if (response?.status === 404) return problem((await response.json()).error);
+    if (!response?.ok) {
+      return problem("The pictures couldn't be taken. Try again, or use get_preview_link.");
+    }
+    const { parts, pictures }: Pictures = await response.json();
+    if (!pictures.length) return problem(`This post only has ${parts} parts.`);
+    const first = asked.from ?? 1;
+    const about = describe(first, first + pictures.length - 1, parts);
+    return {
+      content: [
+        { type: "text" as const, text: JSON.stringify(about) },
+        ...pictures.map((data) => ({ type: "image" as const, data, mimeType: "image/jpeg" })),
+      ],
+    };
+  }
+
+  /** The answer to a change. The app wrote the rest, so it doesn't need all of it back. */
+  const describeChange = ({ post, version }: Versioned, changed: object | string) => ({
+    id: post.id,
+    version,
+    changed,
     mustFixBeforePublishing: findBlockers(post),
     suggestions: findSuggestions(post),
   });
@@ -120,29 +172,87 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
       inputSchema: { id, ...PictureRequest.shape },
       annotations: { readOnlyHint: true },
     },
-    async ({ id, ...asked }) => {
-      const found = await studio.get(id).catch(() => null);
-      if (!found) return problem("That post doesn't exist. See list_posts.");
-      const pass = await connections.makePass("preview", { connection, post: id });
-      const query = new URLSearchParams({ pass, ...asked, from: String(asked.from) });
-      const response = await fetch(`${origin}/mcp/pictures?${query}`).catch(() => null);
-      if (!response?.ok) {
-        return problem("The pictures couldn't be taken. Try again, or use get_preview_link.");
-      }
-      const { parts, pictures }: Pictures = await response.json();
-      if (!pictures.length) return problem(`This post only has ${parts} parts.`);
-      const last = asked.from + pictures.length - 1;
-      const about = {
-        showing: `parts ${asked.from} to ${last} of ${parts}, from the top down`,
+    ({ id, ...asked }) =>
+      seePictures(id, asked, (first, last, parts) => ({
+        showing:
+          `parts ${first} to ${last} of ${parts}, ` +
+          (asked.heading ? `down from “${asked.heading}”` : "from the top down"),
         previewUrl: `${origin}/studio/preview/${id}/`,
-      };
-      return {
-        content: [
-          { type: "text" as const, text: JSON.stringify(about) },
-          ...pictures.map((data) => ({ type: "image" as const, data, mimeType: "image/jpeg" })),
-        ],
-      };
+      })),
+  );
+
+  server.registerTool(
+    "see_share_card",
+    {
+      description:
+        "See roughly how a post's link will look when it's shared on X and LinkedIn, as a picture. " +
+        "Use it to check that the title fits and still makes sense by itself. Both sites change " +
+        "their designs without saying so, so it's a close copy and not a promise. The card is drawn " +
+        "from the title.",
+      inputSchema: { id, theme: PictureRequest.shape.theme },
+      annotations: { readOnlyHint: true },
     },
+    ({ id, theme }) =>
+      seePictures(id, { theme, view: "share" }, () => ({
+        shareUrl: `${origin}/studio/preview/${id}/share/`,
+      })),
+  );
+
+  server.registerTool(
+    "compare_draft",
+    {
+      description:
+        "See what changed in a post, without reading it twice. It compares the draft with the " +
+        "published post, or with the latest earlier copy if it isn't published. Give times from " +
+        "list_versions to compare other copies. In the text, lines that start with - went and " +
+        "lines that start with + are new.",
+      inputSchema: {
+        id,
+        from: z
+          .string()
+          .optional()
+          .describe('The older side: "published", or the time of an earlier copy.'),
+        to: z
+          .string()
+          .optional()
+          .describe("The newer side: the time of a copy. Otherwise the draft."),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    ({ id, from, to }) =>
+      answer(async () => {
+        const { post } = await studio.get(id);
+        const older = from ?? (post.live ? "published" : (await studio.history(id))[0]?.at);
+        if (!older) throw new PostError("This draft has no earlier copy to compare with yet.");
+        const readPublished = async () => {
+          const published = post.live && (await openBlog(context).get(post.live.slug));
+          if (!published) throw new PostError("That post isn't published.");
+          return published;
+        };
+        const [before, after] = await Promise.all([
+          older === "published" ? readPublished() : studio.readCopy(id, older),
+          to ? studio.readCopy(id, to) : post,
+        ]);
+        return { from: older, to: to ?? "draft", ...compare(before, after) };
+      }),
+  );
+
+  server.registerTool(
+    "check_links",
+    {
+      description:
+        "Open every link and picture address in a draft, and list the broken ones. Use it before " +
+        'asking for a yes to publish. "unsure" links are often fine, because many sites turn away ' +
+        "anything that isn't a person's browser, so say that they're worth opening by hand. It " +
+        "covers the first 50 links.",
+      inputSchema: { id },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    ({ id }) =>
+      answer(async () => {
+        const { post } = await studio.get(id);
+        return checkLinks(post.body, origin, openBlobs(context));
+      }),
   );
 
   // Tools an app wasn't given the right to use are left out entirely.
@@ -170,7 +280,8 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
         description:
           "Change parts of a post. Only the fields you send are replaced, and body replaces the " +
           "whole text. Earlier copies are kept, and restore_version brings one back. If the " +
-          "post is published, the site keeps the old copy until it's published again.",
+          "post is published, the site keeps the old copy until it's published again. The answer has " +
+          "the new version and what to fix, not the whole post.",
         inputSchema: { id, version, ...Fields.partial().shape, note: Note.optional() },
         annotations: { destructiveHint: true, idempotentHint: true },
       },
@@ -178,7 +289,9 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
         answer(async () => {
           const saved = await studio.update(id, version, changes);
           await did(`edited “${saved.post.title || "Untitled"}”`);
-          return describe(saved);
+          const { body, ...others } = changes;
+          const length = body !== undefined && { body: `Now ${body.length} characters.` };
+          return describeChange(saved, { ...others, ...length });
         }),
     );
 
@@ -245,7 +358,8 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
       {
         description:
           "Change one place in a post and leave the rest exactly as it is. Use it to add an image " +
-          "or fix a sentence, instead of sending a long post again with update_draft.",
+          "or fix a sentence, instead of sending a long post again with update_draft. The answer " +
+          "shows the new text with a little of what's around it.",
         inputSchema: {
           id,
           version,
@@ -272,7 +386,8 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
           if (!body.success) throw new PostError("That would make the post too long.");
           const saved = await studio.update(id, version, { body: body.data });
           await did(`edited “${saved.post.title || "Untitled"}”`);
-          return describe(saved);
+          const around = `${before.slice(-AROUND)}${shorten(replace)}${after.slice(0, AROUND)}`;
+          return describeChange(saved, around);
         }),
     );
 
@@ -330,6 +445,42 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
           // Without an image type, Netlify reads the file as text, which ruins it.
           const command = `curl -H "Content-Type: image/jpeg" --data-binary @picture.jpg "${url}"`;
           return { url, minutes: 30, command };
+        }),
+    );
+
+    server.registerTool(
+      "list_unused_images",
+      {
+        description:
+          "List the images on the site that no post uses. An image in an earlier copy, a deleted " +
+          "draft or a published post still counts as used, so a deleted draft's images only show " +
+          "up here once it's gone for good, after 30 days.",
+        annotations: { readOnlyHint: true },
+      },
+      () =>
+        answer(async () => ({
+          images: (await studio.unusedImages()).map((image) => `/media/${image}`),
+        })),
+    );
+
+    server.registerTool(
+      "delete_image",
+      {
+        description:
+          `Delete an image that nothing uses, when ${name} asks you to. Look at it first with ` +
+          "view_image. Unlike a draft, it can't be brought back. An image that's still used is kept.",
+        inputSchema: {
+          image: z.string().max(300).describe("Its address, from list_unused_images."),
+        },
+        annotations: { destructiveHint: true },
+      },
+      ({ image }) =>
+        answer(async () => {
+          const file = image.split("/").pop()!;
+          if (!isImageName(file)) throw new PostError("There's no image at that address.");
+          await studio.deleteImage(file);
+          await did("deleted an unused image");
+          return { deleted: `/media/${file}` };
         }),
     );
   }

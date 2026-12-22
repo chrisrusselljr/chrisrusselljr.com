@@ -62,6 +62,10 @@ export function openBlobs(context: Pick<Context, "deploy">) {
 
 type Blobs = ReturnType<typeof openBlobs>;
 
+/** Notes when a picture was added, because it may not be in a saved post yet. */
+export const storeImage = (blobs: Blobs, name: string, bytes: ArrayBuffer) =>
+  blobs.set(`images/${name}`, bytes, { metadata: { addedAt: Date.now() } });
+
 /** The public half: published posts only. */
 export function openBlog(context: Pick<Context, "deploy">) {
   const blobs = openBlobs(context);
@@ -80,6 +84,9 @@ export function openBlog(context: Pick<Context, "deploy">) {
 /** Long enough that a stretch of typing becomes one earlier copy, not hundreds. */
 const HISTORY_GAP = 10 * 60 * 1000;
 const HISTORY_KEPT = 30;
+
+/** How long a new picture may wait for the post it's for to be saved. */
+const NEW_IMAGE = 10 * 60 * 1000;
 
 /** The private half. Callers must check who's asking first. */
 export function openStudio(context: Pick<Context, "deploy">, author: Author) {
@@ -163,8 +170,39 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     await refreshCache(CACHE_TAG);
   }
 
+  /**
+   * Pictures that no post uses. Earlier copies, deleted drafts and published posts count too,
+   * because each of those can come back or is on the site now.
+   */
+  async function unusedImages() {
+    const { blobs: entries } = await blobs.list({ prefix: "images/" });
+    const names = entries.map(({ key }) => key.slice("images/".length));
+    const prefixes = ["drafts/", "history/", "deleted/", "published/"];
+    const posts = await Promise.all(prefixes.map((prefix) => readAll<Post>(blobs, prefix)));
+    const used = new Set(posts.flat().flatMap((post) => imagesIn(JSON.stringify(post))));
+    return names.filter((name) => !used.has(name));
+  }
+
   return {
     get,
+    unusedImages,
+
+    /** Deletes a picture for good, if nothing uses it. */
+    async deleteImage(name: string) {
+      const found = await blobs.getMetadata(`images/${name}`);
+      if (!found) throw new PostError("There's no image at that address.");
+      if (Date.now() - Number(found.metadata.addedAt ?? 0) < NEW_IMAGE) {
+        throw new PostError(
+          "That image was added in the last 10 minutes, so it may be for a post that isn't saved yet.",
+        );
+      }
+      if (!(await unusedImages()).includes(name)) {
+        throw new PostError(
+          "A post, an earlier copy or a deleted draft still uses that image, so it's kept.",
+        );
+      }
+      await blobs.delete(`images/${name}`);
+    },
 
     /** Most recently edited first. */
     async list() {

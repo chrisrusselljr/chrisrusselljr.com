@@ -17,6 +17,7 @@ import oauth from "../netlify/functions/oauth.mts";
 import connections from "../netlify/functions/studio-connections.mts";
 import posts from "../netlify/functions/studio-posts.mts";
 import upload from "../netlify/functions/upload.mts";
+import { findHeading } from "../netlify/lib/pictures.ts";
 import { renderMarkdown } from "../netlify/lib/markdown.ts";
 import { imageMarkdown } from "../netlify/lib/save-image.ts";
 import { openTrash } from "../netlify/lib/trash.ts";
@@ -515,7 +516,9 @@ test("Claude can add an image with words of its own, and change one place in a p
   assert.match((await edit("Missing", "x")).text, /isn't in the post/);
   // "$&" would mean something to String.replace.
   const { data: edited } = await edit("First.", `First $&.\n\n${image.markdown}`);
-  assert.equal(edited.body, `First $&.\n\n${image.markdown}\n\nSame.\n\nSame.`);
+  assert.equal("body" in edited, false, "the whole post isn't sent back");
+  assert.equal(edited.changed, `First $&.\n\n${image.markdown}\n\nSame.\n\nSame.`);
+  assert.equal((await use("get_post", { id })).data.body, edited.changed);
   assert.equal((await edit("First", "x")).failed, true, "the version is old");
 
   const elsewhere = { id, version: edited.version, body: "![a](https://photos.test/a.png)" };
@@ -560,6 +563,74 @@ The end.`;
 
   const studio = new MarkdownManager({ extensions: FORMATS });
   assert.equal(await renderMarkdown(studio.serialize(studio.parse(body))), html);
+});
+
+test("Claude sees what changed since the published post, or between two copies", async () => {
+  const use = await claude(true);
+  const body = "One.\n\nTwo.\n\nThree.\n\nFour.\n\nFive.";
+  const { data: made } = await use("create_draft", { ...READY, body });
+  const { id } = made;
+  assert.match((await use("compare_draft", { id })).text, /no earlier copy/);
+  const { data: live } = await use("publish_post", { id, version: made.version });
+  assert.equal((await use("compare_draft", { id })).data.same, true);
+
+  const title = "A better title";
+  const { data: edited } = await use("update_draft", { id, version: live.version, title });
+  assert.deepEqual(edited.changed, { title });
+  await use("edit_draft", { id, version: edited.version, find: "Two.", replace: "2." });
+  const { data } = await use("compare_draft", { id });
+  assert.deepEqual([data.from, data.to, data.same], ["published", "draft", false]);
+  assert.deepEqual(data.title, { from: READY.title, to: title });
+  assert.equal(data.body.length, 1);
+  assert.match(data.body[0], /^-Two\.$/m);
+  assert.match(data.body[0], /^\+2\.$/m);
+  assert.doesNotMatch(data.body[0], /Five/);
+
+  const draft = (await use("get_post", { id })).data;
+  await use("update_draft", { id, version: draft.version, body: "Gone." });
+  assert.match((await use("compare_draft", { id, from: "2020" })).text, /gone/);
+  assert.match((await use("compare_draft", { id: "nope" })).text, /doesn't exist/);
+});
+
+test("only an image that nothing could still need can be deleted", async (t) => {
+  const use = await claude(true);
+  const dot = { create: { width: 8, height: 6, channels: 3, background: "red" } } as const;
+  const data = (await sharp(dot).png().toBuffer()).toString("base64");
+  const add = async () => (await use("add_image", { data, alt: "Dot" })).data;
+  const [spare, drafted, earlier, live, binned] = await Promise.all(Array.from({ length: 5 }, add));
+
+  await use("create_draft", { title: "Drafted", body: drafted.markdown });
+  const { data: first } = await use("create_draft", { title: "Earlier", body: earlier.markdown });
+  const cookie = await signIn();
+  await call(posts, "PUT", "/", {
+    cookie,
+    params: { id: first.id },
+    body: { version: first.version, changes: { body: "Without it." } },
+  });
+  assert.equal((await use("get_post", { id: first.id })).data.body, "Without it.");
+  const { data: shown } = await use("create_draft", { ...READY, body: live.markdown });
+  const { data: out } = await use("publish_post", { id: shown.id, version: shown.version });
+  await use("update_draft", { id: shown.id, version: out.version, body: "Without it." });
+  const { data: gone } = await use("create_draft", { title: "Binned", body: binned.markdown });
+  await use("delete_draft", { id: gone.id });
+
+  assert.deepEqual((await use("list_unused_images", {})).data.images, [spare.url]);
+  assert.match((await use("delete_image", { image: spare.url })).text, /last 10 minutes/);
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 11 * 60 * 1000 });
+  for (const { url } of [drafted, earlier, live, binned]) {
+    assert.match((await use("delete_image", { image: url })).text, /still uses/);
+  }
+  assert.equal((await use("delete_image", { image: spare.url })).failed, false);
+  assert.equal((await use("view_image", { image: spare.url })).failed, true);
+  assert.equal((await use("delete_image", { image: "/media/../drafts/x" })).failed, true);
+});
+
+test("a heading is found however it's quoted", () => {
+  const headings = ["Don’t wait", "What I do", "What"].map((text) => ({ text }));
+  assert.equal(findHeading(headings, "## don't wait")?.text, "Don’t wait");
+  assert.equal(findHeading(headings, "what")?.text, "What");
+  assert.equal(findHeading(headings, "I do")?.text, "What I do");
+  assert.equal(findHeading(headings, "Other"), undefined);
 });
 
 test("Claude can read the visitor numbers", async () => {

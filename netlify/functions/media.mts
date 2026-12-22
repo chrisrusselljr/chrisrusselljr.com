@@ -17,7 +17,7 @@ import {
   MAX_BYTES,
   newImageName,
 } from "../lib/images.ts";
-import { CACHE_TAG, openBlobs, openStudio } from "../lib/posts.ts";
+import { CACHE_TAG, openBlobs, openStudio, storeImage } from "../lib/posts.ts";
 import { fail, reply } from "../lib/reply.ts";
 import { signedInOnly } from "../lib/studio.ts";
 
@@ -80,6 +80,6 @@ const upload = signedInOnly(async (request, context) => {
   if (!extension) return fail(415, "Use a JPEG, PNG, WebP or GIF image.");
 
   const name = newImageName(width, height, extension);
-  await openBlobs(context).set(`images/${name}`, bytes);
+  await storeImage(openBlobs(context), name, bytes);
   return reply({ url: `/media/${name}` }, 201);
 });
