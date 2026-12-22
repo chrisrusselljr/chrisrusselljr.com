@@ -62,6 +62,15 @@ async function connect(page: Page, canPublish: boolean) {
   return claude;
 }
 
+/** Removes Claude in the studio. Each test ends with this, because the next one shares the studio. */
+async function disconnect(page: Page) {
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto("/studio/");
+  const row = page.getByRole("listitem").filter({ hasText: "Can write drafts" });
+  await row.getByRole("button", { name: "Disconnect" }).click();
+  await expect(row).toHaveCount(0);
+}
+
 /** Uses a tool, and fails the test if it didn't work. */
 async function run(claude: Client, name: string, input: object) {
   const { content, isError } = await claude.callTool({ name, arguments: { ...input } });
@@ -99,11 +108,7 @@ test("Claude drafts a post, I see it change as I watch, and only I can publish i
   expect(tools.map(({ name }) => name)).not.toContain("publish_post");
 
   // Then I change my mind about the whole thing.
-  page.on("dialog", (dialog) => dialog.accept());
-  await page.goto("/studio/");
-  const row = page.getByRole("listitem").filter({ hasText: "Can write drafts" });
-  await row.getByRole("button", { name: "Disconnect" }).first().click();
-  await expect(row).toHaveCount(0);
+  await disconnect(page);
   await expect(claude.listTools()).rejects.toThrow();
 });
 
@@ -146,7 +151,8 @@ test("Claude adds a picture to a draft and checks how it looks, in a browser of 
     .toBeGreaterThan(0);
   await expect(view.getByText("Back to editing")).toHaveCount(0);
 
-  await use("delete_draft", { id });
+  // The link was only as good as the connection it came from.
+  await disconnect(page);
   await view.reload();
   await expect(view.getByLabel("Password")).toBeVisible();
   await own.close();
