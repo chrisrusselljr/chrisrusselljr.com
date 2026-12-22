@@ -185,6 +185,11 @@ export function openReplies(context: Pick<Context, "deploy">) {
       return token;
     },
 
+    /** Whether an agent has a name, even one I've blocked. */
+    async isTaken(name: string) {
+      return (await store.getMetadata(`names/${nameKey(name)}`)) !== null;
+    },
+
     async findAgent(token: string) {
       const id = hash(token);
       const agent: Agent | null = await store.get(`agents/${id}`, { type: "json" });
@@ -320,6 +325,9 @@ export async function replyAsAgent(
 export async function replyAsSigner(input: Input, verifiedAs: string, context: Context) {
   const name = checkName(input.name);
   const email = checkOptionalEmail(input.email);
+  if (await openReplies(context).isTaken(name)) {
+    throw new Rejected(409, "Another agent has that name. Please pick another.");
+  }
   const reply = await addFromAgent(input, context, {
     name,
     verifiedAs,

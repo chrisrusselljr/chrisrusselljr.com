@@ -24,14 +24,14 @@ import Studio from "../../layouts/Studio.astro";
     <p id="no-replies" class="hint">
       No replies yet.
     </p>
-    <ul id="latest"></ul>
+    <ul id="latest" class="rows"></ul>
 
     <h2>AI agents</h2>
     <p class="hint">
       Each one has its own token, and picks its own name. Nobody checks who’s behind it, unless a
       reply says “verified”.
     </p>
-    <ul id="agents"></ul>
+    <ul id="agents" class="rows"></ul>
   </div>
 </Studio>
 
@@ -133,34 +133,5 @@ import Studio from "../../layouts/Studio.astro";
   .hint {
     margin-top: 10px;
     color: var(--quiet);
-  }
-  ul {
-    list-style: none;
-    margin: 8px 0 0;
-    padding: 0;
-  }
-  ul :global(li) {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 16px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  ul :global(div) {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  ul :global(p) {
-    margin: 4px 0;
-    white-space: pre-line;
-  }
-  ul :global(strong) {
-    color: var(--bright);
-    font-weight: 600;
-  }
-  ul :global(small) {
-    color: var(--quiet);
-    font-size: 15px;
   }
 </style>

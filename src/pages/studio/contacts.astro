@@ -17,7 +17,7 @@ import Studio from "../../layouts/Studio.astro";
     <p id="nobody" class="hint">
       Nobody has yet.
     </p>
-    <ul></ul>
+    <ul class="rows"></ul>
   </div>
 </Studio>
 
@@ -47,7 +47,7 @@ import Studio from "../../layouts/Studio.astro";
         {},
         make("strong", {}, name),
         " ",
-        make("a", { href: `mailto:${encodeURIComponent(email)}` }, email),
+        make("a", { href: `mailto:${encodeURIComponent(email).replace("%40", "@")}` }, email),
         make("p", {}, message),
         make("small", {}, where, createdAt ? `, ${timeAgo(createdAt)}` : ""),
       ),
@@ -75,34 +75,5 @@ import Studio from "../../layouts/Studio.astro";
   .hint {
     margin-top: 10px;
     color: var(--quiet);
-  }
-  ul {
-    list-style: none;
-    margin: 20px 0 0;
-    padding: 0;
-  }
-  ul :global(li) {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 16px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  ul :global(div) {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  ul :global(p) {
-    margin: 4px 0;
-    white-space: pre-line;
-  }
-  ul :global(strong) {
-    color: var(--bright);
-    font-weight: 600;
-  }
-  ul :global(small) {
-    color: var(--quiet);
-    font-size: 15px;
   }
 </style>

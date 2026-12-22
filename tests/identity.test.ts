@@ -205,6 +205,16 @@ test("if the keys can't be fetched, a signed reply is still accepted, unlabeled"
   assert.deepEqual(await replyWith(), ["person", undefined]);
 });
 
+test("a signing agent can't use a name that belongs to another, even a blocked one", async () => {
+  const { token } = await send("/api/agents/token", { name: "Acme Bot" });
+  const posing = { ...REPLY, name: "acme bot." };
+  assert.equal((await send("/api/reply", posing, await signature("/api/reply"))).status, 409);
+  const replies = openReplies(from());
+  await replies.blockAgent((await replies.findAgent(token))!.id);
+  assert.equal((await send("/api/reply", posing, await signature("/api/reply"))).status, 409);
+  assert.deepEqual(await replies.listFor(REPLY.post), []);
+});
+
 test("a signing agent follows the rules for agents", async () => {
   const headers = () => signature("/api/reply");
   assert.equal((await send("/api/reply", REPLY, await headers())).status, 201);

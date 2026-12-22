@@ -25,6 +25,8 @@ test("someone leaves an address with a note, and only I can see it", async ({ pa
   await signIn(page, "/studio/contacts/");
   const contact = page.getByRole("listitem").filter({ hasText: email });
   await expect(contact).toContainText(text);
+  const link = contact.getByRole("link", { name: email });
+  await expect(link).toHaveAttribute("href", `mailto:${email}`);
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
   const size = page.viewportSize()!;
