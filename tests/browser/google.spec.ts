@@ -118,6 +118,11 @@ test("a sign-in that ran out keeps the note, and says what to do", async ({ page
   await expect(page.getByLabel("Your name")).toBeVisible();
 });
 
+test("nothing from Google is left in the address", async ({ page }) => {
+  await page.goto("/guestbook/?error=access_denied&state=made-up"); // how Netlify sends people back
+  await expect(page).toHaveURL("/guestbook/");
+});
+
 test("a failed sign-in says so", async ({ page }) => {
   await page.goto("/api/visitor/google/done?code=made-up&state=made-up");
   await expect(page).toHaveURL("/guestbook/");
