@@ -1,0 +1,27 @@
+---
+import Base from "../../layouts/Base.astro";
+
+const posts = Object.values(import.meta.glob("./*.md", { eager: true }) as Record<string, any>).sort(
+  (a, b) => Date.parse(b.frontmatter.pubDate) - Date.parse(a.frontmatter.pubDate),
+);
+---
+
+<Base title="Writing" description="Posts by Chris Russell Jr.">
+  <h1>Writing</h1>
+  <ul>
+    {
+      posts.map((post) => (
+        <li>
+          <a href={post.url}>{post.frontmatter.title}</a>
+          <span>{new Date(post.frontmatter.pubDate).getUTCFullYear()}</span>
+        </li>
+      ))
+    }
+  </ul>
+</Base>
+
+<style>
+  ul { list-style: none; margin: 28px 0 0; padding: 0; }
+  li { display: flex; justify-content: space-between; gap: 24px; padding: 14px 0; border-top: 1px solid var(--line); }
+  span { color: var(--quiet); }
+</style>

@@ -1,5 +1,5 @@
 ---
-layout: "../../layouts/BlogPost.astro"
+layout: "../../layouts/Post.astro"
 title: "Don't Ask for Feedback"
 description: "You're already awesome."
 pubDate: "May 23, 2021"

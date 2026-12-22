@@ -1,87 +1,50 @@
 ---
-import BaseHead from "../components/BaseHead.astro";
-import Header from "../components/Header.astro";
-import Footer from "../components/Footer.astro";
-import { SITE_TITLE, SITE_DESCRIPTION, TWITTER, GITHUB, LINKEDIN } from "../config";
-// import Project from "../components/Project.astro";
-
-// type PinnedRepo = {
-//   owner: string;
-//   repo: string;
-//   description: string;
-//   language: string;
-//   languageColor: string;
-//   stars: number;
-//   forks: string;
-// };
-
-// const pinnedRepos = await fetch("https://gh-pinned-repos.egoist.dev/?username=chrisrusselljr").then(
-//   async (response) => {
-//     return (await response.json()) as PinnedRepo[];
-//   }
-// );
+import Base from "../layouts/Base.astro";
+import Purchase from "../components/Purchase.astro";
 ---
 
-<!DOCTYPE html>
-<html lang="en">
-    <BaseHead title={`${SITE_TITLE} home`} description={SITE_DESCRIPTION} />
-  <body>
-    <Header title={SITE_TITLE} />
-    <main class="text-lg text-neutral-200">
-      <div class="flex justify-evenly">
-        <picture data-animate style="--stagger:1">
-          <source srcset="/images/hero.avif" type="image/avif" class="rounded-full m-3 w-3/4 mx-auto" />
-          <source srcset="/images/hero.webp" type="image/webp" class="rounded-full m-3 w-3/4 mx-auto" />
-          <img src="/images/hero.jpeg" class="rounded-full m-3 w-3/4 mx-auto" alt="hero-image" />
-        </picture>
-      </div>
+<Base>
+  <header>
+    <img
+      src="/images/chris-264.webp"
+      srcset="/images/chris-264.webp 264w, /images/chris-528.webp 528w"
+      sizes="132px"
+      width="132"
+      height="132"
+      alt="Chris laughing and looking up, outdoors by a marsh"
+      fetchpriority="high"
+    />
+    <div>
+      <h1>Hi, I'm Chris</h1>
+      <p>Senior software engineer at <a href="https://www.spacex.com/">SpaceX</a></p>
+    </div>
+  </header>
 
-      <h1 data-animate style="--stagger:2" class="text-4xl pb-2 mt-4">Hi, I'm Chris</h1>
-      <br />
+  <p class="belief">I think AI agents should run most of a supply chain.</p>
+  <p>
+    I don't say that from the outside. I've been the buyer, and now I build the software buyers use. I've worked at
+    SpaceX since 2020.
+  </p>
+  <p>
+    The everyday work goes first. Then the hard parts, like advanced sourcing, where I suspect an agent will end up better
+    than a person. Here's a small version of what I mean:
+  </p>
 
-      <p data-animate style="--stagger:2">
-        I'm a <b>Software Enginer</b>, <b>Mechanical Engineer</b>, and <b>Supply Chain Expert</b> with a decade of experience.
-        I'm currently working at <a
-          href="https://www.spacex.com/"
-          target="_blank">SpaceX</a
-        >, enhancing our supply chain systems.
-      </p>
+  <div class="demo"><Purchase /></div>
 
-      <br />
-      <p data-animate style="--stagger:2">
-        In my free time, you can find me learing web development, catching splat points at Orangetheory, or producing <a
-          href="https://soundcloud.com/crussell"
-          target="_blank">house music</a
-        >. I also enjoy <a href="/blog">writing</a>, reading, and photography.
-      </p>
+  <p>I started out as a mechanical engineer, and worked at Volvo and Textron before SpaceX.</p>
+  <p class="quiet">
+    Outside work I'm at Orangetheory, making <a href="https://soundcloud.com/crussell">house music</a>, reading, or out with
+    a camera.
+  </p>
+</Base>
 
-      <br />
-      Feel free to stop by and sign my <a href="/guestbook">guestbook</a>!
-      <!-- <br />
-      <br /> -->
-      <!-- <h2 data-animate style="--stagger:3" class="text-3xl pb-4">Things I've Built</h2>
-
-      <section
-        data-animate
-        style="--stagger:3"
-        id="projects"
-        class="grid grid-cols-1 gap-4 auto-cols-max sm:grid-cols-2 sm:gap-3"
-      >
-        {
-          pinnedRepos.map((repo) => {
-            return (
-              <Project
-                name={repo.repo}
-                owner={repo.owner}
-                description={repo.description}
-                stars={repo.stars}
-                language={repo.language}
-              />
-            );
-          })
-        }
-      </section> -->
-    </main>
-    <Footer twitter={TWITTER} github={GITHUB} linkedin={LINKEDIN} animate={4} />
-  </body>
-</html>
+<style>
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; margin-bottom: 32px; }
+  header p { margin-top: 8px; color: var(--quiet); }
+  img { display: block; border-radius: 50%; }
+  p + p { margin-top: 22px; }
+  .belief { color: var(--bright); font-size: 27px; line-height: 1.35; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+  .demo { margin: 28px 0 36px; }
+  .quiet { color: var(--quiet); }
+</style>

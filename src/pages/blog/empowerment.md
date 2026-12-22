@@ -1,5 +1,5 @@
 ---
-layout: "../../layouts/BlogPost.astro"
+layout: "../../layouts/Post.astro"
 title: "Empowerment"
 description: "Make a plan for yourself."
 pubDate: December 16, 2021
@@ -15,7 +15,7 @@ Then execute, every day, without apology.
 
 Empowerment means *you* are in control of your path.
 
-<br />
+
 
 ## Success isn't always polite. 
 
