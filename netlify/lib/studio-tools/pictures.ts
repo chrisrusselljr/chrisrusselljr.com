@@ -238,8 +238,8 @@ export function addImageTools(server: McpServer, desk: Desk) {
         "Get a link for adding image files to drafts, for when you have a shell. Send each file with " +
         "the command that comes back, then put the Markdown it answers with in the post, with a " +
         "real description and caption. JPEG, PNG, WebP and GIF work, up to 4 MB, and one that's " +
-        "animated keeps moving. The link works " +
-        "for 30 minutes. For an image on the web, or a small one, use add_image.",
+        "animated keeps moving. The link works for 30 minutes. For an image on the web, or a small " +
+        "one, use add_image.",
       annotations: { destructiveHint: false },
     },
     () =>

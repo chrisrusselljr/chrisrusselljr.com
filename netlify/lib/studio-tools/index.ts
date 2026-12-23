@@ -1,8 +1,9 @@
 /**
  * What Claude or another app can do on the site for someone: write posts, look after the guestbook
  * and replies, and read the visitor numbers. With every right, it can do all that I can in the studio
- * except decide who gets in: no tool changes accounts, so an app can't give itself or anyone else
- * more access. Anything Netlify's own connector already does is left out too.
+ * except two things. No tool changes accounts, so an app can't give itself or anyone else more access.
+ * And no tool approves a post, so an app can't publish what I haven't seen. Anything that Netlify's own
+ * connector already does is left out too.
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Context } from "@netlify/functions";

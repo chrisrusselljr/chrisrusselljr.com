@@ -56,8 +56,8 @@ open them, so keep three there if you want to run the tests. New posts are easie
 
 ## On your own computer
 
-Uploading an image always fails on a local copy, with "Use a JPEG, PNG, WebP or GIF image". Netlify's
-local tools read every upload as text, which breaks the file. It works on the site.
+Uploading an image or a video always fails on a local copy, such as with "Use a JPEG, PNG, WebP or GIF
+image". Netlify's local tools read every upload as text, which breaks the file. It works on the site.
 
 ## What's optional
 

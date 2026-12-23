@@ -210,7 +210,8 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
 
   /**
    * Pictures that no post uses. Earlier copies, deleted drafts and published posts count too,
-   * because each of those can come back or is on the site now. A video stands for its poster too.
+   * because each of those can come back or is on the site now. A video stands for its poster too, and
+   * a post that only shows the poster still needs both.
    */
   async function unusedImages() {
     const { blobs: entries } = await blobs.list({ prefix: "images/" });
@@ -220,7 +221,9 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     const used = new Set(posts.flat().flatMap((post) => imagesIn(JSON.stringify(post))));
     const videos = names.filter(isVideoName);
     const posters = new Set(videos.map(posterOf));
-    return names.filter((name) => !used.has(name) && !posters.has(name));
+    return names.filter(
+      (name) => !used.has(name) && !used.has(posterOf(name)) && !posters.has(name),
+    );
   }
 
   return {
@@ -285,12 +288,15 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
       return write({ ...post, approvedAt: new Date().toISOString() }, version);
     },
 
-    /** Brings an earlier copy back. What it replaces is kept too. */
+    /**
+     * Brings an earlier copy back. What it replaces is kept too. A published post stays where it is,
+     * because an old copy can have an old address.
+     */
     async restore(id: string, version: string, at: string) {
       const { title, slug, description, body } = await readCopy(id, at);
       const current = (await get(id)).post;
-      const address = current.live ? {} : { slug };
-      return update(id, version, { title, description, body, ...address }, true);
+      const address = current.live?.slug ?? slug;
+      return update(id, version, { title, description, body, slug: address }, true);
     },
 
     /**
@@ -346,8 +352,11 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
       if (!post.live) throw new PostError("That post isn't published.");
       const addresses = await addressesOf(post);
       const saved = await write({ ...post, live: null, approvedAt: null, addresses }, version);
-      await blobs.delete(`published/${post.live.slug}`);
-      await Promise.all(addresses.map((address) => blobs.delete(`moved/${address}`)));
+      // All of them, in case an earlier move stopped halfway and left a copy behind.
+      for (const address of addresses) {
+        await blobs.delete(`published/${address}`);
+        await blobs.delete(`moved/${address}`);
+      }
       await refreshSite();
       return saved;
     },

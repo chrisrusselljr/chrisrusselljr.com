@@ -85,12 +85,13 @@ function checkBoxes(bytes: Buffer) {
     const media = inside(parts, "mdia");
     const handler = media.find(({ type }) => type === "hdlr");
     const kind = handler && bytes.toString("latin1", handler.start + 8, handler.start + 12);
-    if (kind === "meta") {
+    // A drone can write its position as subtitles, for one.
+    if (kind !== "vide" && kind !== "soun") {
       throw new PostError(
-        `That video has a hidden track, which can say where it was filmed. Take it out with: ${CONVERT}`,
+        `That video holds more than picture and sound, which can say where it was filmed. Take the rest out with: ${CONVERT}`,
       );
     }
-    if (kind !== "vide" || size) continue;
+    if (kind === "soun" || size) continue;
 
     const table = inside(inside(media, "minf"), "stbl").find(({ type }) => type === "stsd");
     const codec = table && bytes.toString("latin1", table.start + 12, table.start + 16);

@@ -60,7 +60,7 @@ export function detectExtension(bytes: Uint8Array) {
 export function isAnimated(bytes: Uint8Array) {
   switch (detectExtension(bytes)) {
     case "webp":
-      return textAt(bytes, 12, 4) === "VP8X" && (bytes[20] & 2) !== 0;
+      return isAnimatedWebp(bytes);
     case "png":
       return isAnimatedPng(bytes);
     case "gif":
@@ -68,6 +68,18 @@ export function isAnimated(bytes: Uint8Array) {
     default:
       return false;
   }
+}
+
+/** Counts frames, because a file can say that it's animated and hold only one. */
+function isAnimatedWebp(bytes: Uint8Array) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let frames = 0;
+  for (let at = 12; at + 8 <= bytes.length && frames < 2;) {
+    if (textAt(bytes, at, 4) === "ANMF") frames++;
+    const length = view.getUint32(at + 4, true);
+    at += 8 + length + (length % 2); // each part is padded to an even length
+  }
+  return frames > 1;
 }
 
 /** The parts of a PNG, each with its length, type, content and checksum. */

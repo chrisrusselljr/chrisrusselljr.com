@@ -903,6 +903,15 @@ test("an animated picture keeps moving, and the answer says so", async () => {
   assert.equal((await add(await sharp(still).gif().toBuffer())).animated, false);
   assert.equal((await add(await sharp(still).webp().toBuffer())).animated, false);
 
+  // This one says it's animated, but its other frames are gone.
+  const webp = await moving("webp");
+  const second = webp.indexOf("ANMF", webp.indexOf("ANMF") + 4);
+  const single = Buffer.from(webp.subarray(0, second));
+  single.writeUInt32LE(single.length - 8, 4);
+  const { url: stillUrl, animated: moves } = await add(single);
+  assert.equal(moves, false);
+  assert.match(stillUrl, /-60x30\.webp$/);
+
   // Two frames, says the chunk that makes a PNG an animated one.
   const frames = Buffer.from("0000000200000000", "hex");
   const secret = addChunk(still, "tEXt", Buffer.from("Comment\0Filmed at home"));
@@ -1153,6 +1162,7 @@ test("a short video is uploaded in parts, checked, and plays from any point", as
   await refuse(CLIP.subarray(0, 2000), /damaged/);
   await refuse(swap("avc1", "hvc1"), /H\.264/);
   await refuse(swap("ftypisom", "ftypqt  "), /QuickTime/);
+  for (const kind of ["text", "meta"]) await refuse(swap("vide", kind), /where it was filmed/);
 });
 
 test("an unused video is listed once, and deleted with its poster and parts", async (t) => {
@@ -1173,6 +1183,13 @@ test("an unused video is listed once, and deleted with its poster and parts", as
   const { data: made } = await use("create_draft", { ...READY, body: `![Colors](${url})` });
   assert.deepEqual((await use("list_unused_images")).data.images, []);
   assert.deepEqual((await use("check_links", { id: made.id })).data.broken, []);
+  const { data: still } = await use("update_draft", {
+    id: made.id,
+    version: made.version,
+    body: `![Still](${url.replace(".mp4", ".webp")})`,
+  });
+  assert.equal(still.id, made.id);
+  assert.deepEqual((await use("list_unused_images")).data.images, [], "its poster is in use");
 
   const other = { cookie, body: new Uint8Array(CLIP) };
   await call(media, "POST", `/api/studio/videos?upload=${crypto.randomUUID()}&part=0`, other);
@@ -1234,11 +1251,27 @@ test("a published post can move, and keeps its replies, its old address and its 
   assert.equal((await blog.get("hey"))?.publishedAt, live?.publishedAt);
 
   // Going back mustn't send readers in circles.
-  const { data: back } = await act(cookie, await save(id, { slug: "hi" }), "publish");
+  await act(cookie, await save(id, { slug: "hi" }), "publish");
   assert.deepEqual([await blog.movedTo("hi"), await blog.movedTo("hey")], [null, "hi"]);
   assert.equal((await blog.list()).length, 1);
 
-  await act(cookie, back, "unpublish");
+  // Bringing back an earlier copy undoes a change of address that isn't out yet.
+  const use = await claude();
+  const { version: now } = (await use("get_post", { id })).data;
+  const { data: pending } = await use("update_draft", { id, version: now, slug: "not-yet" });
+  const history = { cookie, params: { id, action: "history" } };
+  const [{ at }] = (await call(posts, "GET", "/", history)).data.copies;
+  const { data: restored } = await call(posts, "POST", "/", {
+    cookie,
+    params: { id, action: "restore" },
+    body: { version: pending.version, at },
+  });
+  assert.equal(restored.post.slug, "hi");
+
+  // A move that stopped halfway leaves the post at its old address too.
+  await blobs.setJSON("published/hey", await blog.get("hi"));
+  await act(cookie, restored, "unpublish");
+  assert.deepEqual(await blog.list(), []);
   assert.equal(await blog.movedTo("hey"), null);
   await act(cookie, await save(id, { slug: "again" }), "publish");
   assert.equal((await blog.get("again"))?.firstSlug, "hi");
