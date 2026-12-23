@@ -122,6 +122,23 @@ async function owner() {
   return { me, key };
 }
 
+test("my account says how this browser signed in, and with which passkey", async () => {
+  const me = browser();
+  const [first, second] = [makeKey(ORIGIN), makeKey(ORIGIN)];
+  const how = async (who: Browser) => (await who.call(account, "GET", ACCOUNT)).data.signedInWith;
+  assert.equal(await usePassword(me), 200);
+  assert.deepEqual(await how(me), { by: "password" });
+  assert.equal(await addPasskey(me, first), 200);
+  assert.equal(await addPasskey(me, second), 200);
+  assert.equal(await signIn(me, second), 200);
+  assert.deepEqual(await how(me), { by: "passkey", passkey: second.id });
+
+  const sam = browser();
+  const key = makeKey(ORIGIN);
+  assert.equal(await accept(sam, key, await invite(me, "Sam", "writer")), 200);
+  assert.deepEqual(await how(sam), { by: "passkey", passkey: key.id });
+});
+
 test("my password works until I've signed in with a passkey and turned it off", async () => {
   const me = browser();
   const key = makeKey(ORIGIN);

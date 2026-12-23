@@ -20,7 +20,7 @@ interface Removal {
 
 /** A button that asks first, and then removes something. */
 export function removeButton(label: string, { question, path, body, then }: Removal) {
-  const button = make("button", { type: "button", className: "plain" }, label);
+  const button = make("button", { type: "button", className: "quiet" }, label);
   button.addEventListener("click", () =>
     attempt(async () => {
       if (!confirm(question)) return;
