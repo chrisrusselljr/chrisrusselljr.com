@@ -417,6 +417,37 @@ test("LinkedIn's followers and impressions come by themselves", async () => {
   assert.match((await source("linkedin")).problem!, /^Connect LinkedIn/, "typing doesn't fix it");
 });
 
+test("a LinkedIn connection that could post is pointed out, and a new one's count is used", async () => {
+  process.env.ZERNIO_API_KEY = "a-key";
+  let more: object = {};
+  answerFor({
+    [`${ZERNIO}/accounts`]: () => ({ accounts: [{ ...accounts.accounts[0], ...more }] }),
+    [`${ZERNIO}/accounts/follower-stats`]: () => ({ stats: {} }),
+    [`${ZERNIO}/accounts/me/linkedin-aggregate-analytics`]: () => ({ analytics: {} }),
+  });
+  const problemWith = async (scopeAreas?: string[] | null) => {
+    more = { scopeAreas, followersCount: 88, followersLastUpdated: `${ago(1)}T05:00:00Z` };
+    await collect(context);
+    return (await source("linkedin")).problem;
+  };
+  for (const areas of [null, ["analytics"], ["posting", "comments_read"]]) {
+    assert.match((await problemWith(areas))!, /can also post/, String(areas));
+  }
+  for (const areas of [undefined, ["read"], ["analytics", "comments_read", "messaging_read"]]) {
+    assert.equal(await problemWith(areas), null, String(areas));
+  }
+  const followers = async () => {
+    const [{ now, asOf }] = (await describe()).audience;
+    return [now, asOf];
+  };
+  assert.deepEqual(await followers(), [88, ago(1)]);
+
+  // Zernio hasn't counted yet, so its 0 isn't a number of followers.
+  more = { scopeAreas: ["read"], followersCount: 0 };
+  await collect(context);
+  assert.deepEqual(await followers(), [88, ago(1)]);
+});
+
 test("LinkedIn is connected only to read, never to post", async () => {
   assert.equal((await studio("POST", { connect: "linkedin" })).status, 400);
   process.env.ZERNIO_API_KEY = "a-key";
