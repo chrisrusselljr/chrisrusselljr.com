@@ -23,6 +23,7 @@ interface Props {
 const { title, fills = false, under } = Astro.props;
 const links: { href: string; label: string; isMine?: true }[] = [
   { href: "/studio/", label: "Posts" },
+  { href: "/studio/launches/", label: "Launches", isMine: true },
   { href: "/studio/replies/", label: "Replies" },
   { href: "/studio/contacts/", label: "Contacts", isMine: true },
   { href: "/studio/stats/", label: "Readers" },

@@ -1,0 +1,299 @@
+---
+// My launches: a link for each place to post one, and how it did. netlify/lib/launches/ works it out.
+import Studio from "../../layouts/Studio.astro";
+import { PLACES } from "../../lib/places";
+---
+
+<Studio title="Launches">
+  <h1>Launches</h1>
+  <p id="status" class="status" role="status">
+    Loading…
+  </p>
+
+  <div id="none" hidden>
+    <p class="hint">
+      Plan a launch, and you get a link for each place you post it. Then you can see which places
+      people came from, and how many went on to try it.
+    </p>
+    <p class="actions">
+      <button type="button" class="plan">
+        Plan a launch
+      </button>
+    </p>
+  </div>
+
+  <div id="launch" hidden>
+    <div class="filters">
+      <label>
+        <span>Show</span>
+        <select id="which" aria-label="Show this launch"></select>
+      </label>
+      <label>
+        <span>for</span>
+        <select id="span" aria-label="for this long">
+          <option value="1">its first day</option>
+          <option value="7" selected>
+            its first 7 days
+          </option>
+          <option value="30">its first 30 days</option>
+        </select>
+      </label>
+      <button type="button" class="plan">
+        Plan a launch
+      </button>
+    </div>
+    <p id="when" class="hint"></p>
+
+    <dl id="totals"></dl>
+
+    <div class="halves">
+      <section>
+        <h2>Where to post it</h2>
+        <p class="hint">Use each place’s own link, so its visits are counted as its own.</p>
+        <ul id="posting" class="rows"></ul>
+        <p class="actions">
+          <button type="button" id="change" class="plain">
+            Change this launch
+          </button>
+          <button type="button" id="remove" class="quiet">
+            Remove it
+          </button>
+        </p>
+      </section>
+      <section>
+        <h2>Which places worked</h2>
+        <table id="places"></table>
+        <h2>Against your other launches</h2>
+        <table id="others"></table>
+        <p class="hint">
+          Each one over the same number of days, so an older launch doesn’t win by being older.
+        </p>
+      </section>
+    </div>
+  </div>
+
+  <dialog id="planning" aria-labelledby="planning-title">
+    <div class="heading">
+      <h2 id="planning-title">Plan a launch</h2>
+      <button type="button" id="close" class="quiet">
+        Close
+      </button>
+    </div>
+    <form>
+      <label>
+        What you’re launching <select name="project"></select>
+      </label>
+      <label>
+        Day <input name="day" type="date" required />
+      </label>
+      <fieldset>
+        <legend>Where you’ll post it</legend>
+        {PLACES.map(({ id, name }) => (
+          <label class="tick">
+            <input type="checkbox" name="places" value={id} />
+            {name}
+          </label>
+        ))}
+      </fieldset>
+      <p id="problem" class="hint" role="alert"></p>
+      <button>Save</button>
+    </form>
+  </dialog>
+</Studio>
+
+<script>
+  import "../../studio/launches/page";
+</script>
+
+<style>
+  :global(.studio) {
+    --column: 1000px;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    margin-top: 22px;
+  }
+  .filters label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    font-size: 16px;
+  }
+  .filters select {
+    min-width: 0;
+    max-width: 280px;
+  }
+  .filters button {
+    margin-left: auto;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 18px;
+  }
+  .heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  #totals {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin: 28px 0 0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--raised);
+  }
+  #totals :global(div) {
+    display: grid;
+    align-content: start;
+    padding: 18px 20px;
+  }
+  #totals :global(div + div) {
+    border-left: 1px solid var(--line);
+  }
+  #totals :global(dt),
+  #totals :global(small) {
+    color: var(--quiet);
+    font-size: 15px;
+  }
+  #totals :global(dd) {
+    display: grid;
+    margin: 0;
+  }
+  #totals :global(strong) {
+    color: var(--bright);
+    font: 400 38px/1.25 var(--serif);
+  }
+
+  .halves {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 56px;
+  }
+  h2 {
+    margin-top: 44px;
+  }
+  #posting :global(li) {
+    flex-wrap: wrap;
+  }
+  #posting :global(li > div:first-child) {
+    flex: 1 1 200px;
+  }
+  #posting :global(small) {
+    display: block;
+    margin-top: 2px;
+  }
+  #posting :global(.go) {
+    display: flex;
+    gap: 8px;
+  }
+  #posting :global(.go .button) {
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 8px;
+    font-size: 15px;
+  }
+
+  table {
+    width: 100%;
+    margin-top: 12px;
+    border-collapse: collapse;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  table :global(:is(th, td)) {
+    padding: 10px 0 10px 14px;
+    border-top: 1px solid var(--line);
+    font-weight: 400;
+    text-align: right;
+    vertical-align: baseline;
+  }
+  table :global(:is(th, td):first-child) {
+    padding-left: 0;
+    text-align: left;
+  }
+  table :global(thead :is(th, td)) {
+    border-top: 0;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  table :global(tr:has(strong)) {
+    color: var(--bright);
+  }
+  table :global(small) {
+    display: block;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+
+  dialog h2 {
+    margin: 0;
+  }
+  dialog form {
+    margin-top: 22px;
+  }
+  dialog select {
+    width: 100%;
+  }
+  fieldset {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 4px 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    margin-bottom: 6px;
+    padding: 0;
+    color: var(--quiet);
+    font-size: 15px;
+  }
+  .tick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    color: var(--text);
+    font-size: 16px;
+  }
+  .tick input {
+    width: 18px;
+    min-height: 18px;
+    height: 18px;
+    margin: 0;
+  }
+  #problem {
+    margin: 0;
+    color: var(--warning);
+  }
+  #problem:empty {
+    display: none;
+  }
+
+  @media (width < 860px) {
+    .halves {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (width < 560px) {
+    .filters button {
+      margin-left: 0;
+    }
+    #totals {
+      grid-template-columns: 1fr;
+    }
+    #totals :global(div + div) {
+      border-top: 1px solid var(--line);
+      border-left: 0;
+    }
+  }
+</style>
