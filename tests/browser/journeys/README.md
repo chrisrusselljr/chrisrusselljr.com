@@ -31,6 +31,7 @@ If you add something to the site, add its journey here.
 |                                   | Writes, previews and publishes, and loses nothing when offline or when Claude saves first  | [studio](../studio.spec.ts), [owner](owner.spec.ts)              |
 |                                   | Approves a version for Claude to publish, and moves a post to a new address                | [moving](../moving.spec.ts)                                      |
 |                                   | Deletes notes and replies, blocks an agent, and closes replies                             | [site](../site.spec.ts), [replies](../replies.spec.ts)           |
+|                                   | Sees who's waiting for an answer, fixes a suggested reply, and sends it                    | [replies](../replies.spec.ts)                                    |
 |                                   | Sees who's reading                                                                         | [stats](../stats.spec.ts)                                        |
 |                                   | Sees how the audience grows, and adds numbers from elsewhere                               | [growth](../growth.spec.ts)                                      |
 |                                   | Plans a launch, copies its links and posts, and sees who came from each place and tried it | [launches](../launches.spec.ts)                                  |

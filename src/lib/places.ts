@@ -14,6 +14,8 @@ export interface Place {
   text: Field;
   /** It doesn't allow AI-written posts, so Claude only gives me facts for one. */
   isByHand?: true;
+  /** The same for replies to comments. */
+  answersByHand?: true;
 }
 interface Field {
   name: string;
@@ -33,6 +35,7 @@ export const PLACES: Place[] = [
     title: { name: "Title", max: 80 },
     text: { name: "Text", max: 4000 },
     isByHand: true,
+    answersByHand: true,
   },
   {
     id: "product-hunt",
@@ -42,6 +45,7 @@ export const PLACES: Place[] = [
     hosts: ["producthunt.com"],
     title: { name: "Tagline", max: 60 },
     text: { name: "Description", max: 260 },
+    answersByHand: true,
   },
   {
     id: "r-claudeai",
@@ -83,6 +87,7 @@ export const PLACES: Place[] = [
     hosts: [],
     ...ON_REDDIT,
     isByHand: true,
+    answersByHand: true,
   },
   {
     id: "reddit",
@@ -137,3 +142,14 @@ export const placeOf = (source: string) =>
 /** How long a place says some text is. X counts every link as 23 characters. */
 export const lengthAt = ({ id }: Place, text: string) =>
   [...(id === "x" ? text.replace(/https?:\/\/\S+/g, "x".repeat(23)) : text)].length;
+
+/** The place that an address is at. A subreddit with its own entry comes before Reddit as a whole. */
+export function placeAt(address: string) {
+  const { hostname, pathname } = new URL(address);
+  const subreddit = pathname.match(/^\/r\/\w+/)?.[0].toLowerCase();
+  const place = placeOf(hostname.replace(/^www\./, ""));
+  if (place?.id !== "reddit" || !subreddit) return place;
+  const isThere = ({ post }: Place) =>
+    new URL(post).pathname.toLowerCase().startsWith(`${subreddit}/`);
+  return PLACES.find(isThere) ?? place;
+}

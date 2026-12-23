@@ -12,7 +12,7 @@ import { isLive } from "./accounts/auth.ts";
 import { emailMe } from "./email.ts";
 
 /** Every scheduled function, by its file's name. Each runs at least once a day. */
-export const JOBS = ["close-stats", "collect-growth", "back-up"] as const;
+export const JOBS = ["close-stats", "collect-growth", "collect-comments", "back-up"] as const;
 export type Job = (typeof JOBS)[number];
 
 /** A day, and time for a slow start. */

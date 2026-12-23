@@ -22,6 +22,7 @@ run.
 | [Reader stats](docs/stats.md)                         | Which posts get read, where people stop, and who comes back, if they said yes to that.       |
 | [Growth](docs/growth.md)                              | Followers, stars, posts elsewhere, people and AI agents, day by day.                         |
 | [Launches](docs/launches.md)                          | A link for each place I post a project, and which ones made people try it.                   |
+| [Comments](docs/comments.md)                          | Who waits for an answer, here and elsewhere, with a suggested reply.                         |
 | [Backups](docs/backups.md)                            | A locked copy every night with another company, and an email when a scheduled job fails.     |
 
 ```mermaid

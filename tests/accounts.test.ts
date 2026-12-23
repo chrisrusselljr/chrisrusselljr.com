@@ -640,11 +640,11 @@ test("only my own apps can answer replies as me", async () => {
   assert.equal(allowed.includes(REPLY_AS_OWNER), false);
 });
 
-test("only my own apps see how my audience grows, or add to it", async () => {
+test("only my own apps see how my audience grows, my launches and what people say about them", async () => {
   const { me } = await owner();
   const growth = async (who: Browser, can?: string[]) =>
     (await tools((await connect(who, can)).token)).filter((name) =>
-      /_(growth|launch(es|_post)?)$/.test(name),
+      /_(growth|launch(es|_post)?|comments|comment_done)$|^suggest_/.test(name),
     );
   assert.deepEqual(await growth(me), [
     "get_growth",
@@ -654,8 +654,13 @@ test("only my own apps see how my audience grows, or add to it", async () => {
     "plan_launch",
     "remove_launch",
     "prepare_launch_post",
+    "get_comments",
+    "check_comments",
+    "add_comments",
+    "suggest_reply",
+    "set_comment_done",
   ]);
-  assert.deepEqual(await growth(me, []), ["get_growth", "get_launches"]);
+  assert.deepEqual(await growth(me, []), ["get_growth", "get_launches", "get_comments"]);
   const sam = browser();
   await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "admin"));
   assert.deepEqual(await growth(sam), []);
