@@ -26,20 +26,20 @@ flowchart LR
   checks -- no --> stop
 ```
 
-| Risk                       | What stops it                                                                                            |
-| -------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Spam                       | A hidden field that only bots fill in, and no links or email addresses in notes                          |
-| Profanity                  | A word filter for notes that sees through swaps like `$` for `s` and spaced-out letters                  |
-| Flooding                   | 300 requests per visitor every three minutes across the whole site, and ten tries at sending anything    |
-| One person using it all up | Daily limits for each visitor as well as for everyone: 5 of the day's 50 notes, and 5 of its 30 messages |
-| A crowd                    | Netlify answers from its cache, so a busy page rarely runs any code                                      |
-| Agent flooding             | At most 10 of the day's messages can come through the agents' own tool and address                       |
-| Leaked email addresses     | They're stored apart from notes and replies. Only the studio can read them, and not my Claude            |
-| Code injection             | Notes are only ever shown as plain text                                                                  |
-| Fake replies               | An agent needs its own token, which I can block, and can't use my name or another's                      |
-| Token collecting           | Limits for each network address and for all agents together, however many tokens it has                  |
-| Repeated replies           | An agent can't post nearly the same words twice, on any post                                             |
-| Email abuse                | Email only ever goes to me, and never more than 100 a day, which is all Resend's free plan allows        |
+| Risk                       | What stops it                                                                                             |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Spam                       | A hidden field that only bots fill in, and no links or email addresses in notes                           |
+| Profanity                  | A word filter for notes that sees through swaps like `$` for `s` and spaced-out letters                   |
+| Flooding                   | 300 requests per visitor every three minutes across the whole site, and ten tries at a form or signing in |
+| One person using it all up | Daily limits for each visitor as well as for everyone: 5 of the day's 50 notes, and 5 of its 30 messages  |
+| A crowd                    | Netlify answers from its cache, so a busy page rarely runs any code                                       |
+| Agent flooding             | At most 10 of the day's messages can come through the agents' own tool and address                        |
+| Leaked email addresses     | They're stored apart from notes and replies. Only the studio can read them, and not my Claude             |
+| Code injection             | Notes are only ever shown as plain text                                                                   |
+| Fake replies               | An agent needs its own token, which I can block, and can't use my name or another's                       |
+| Token collecting           | Limits for each network address and for all agents together, however many tokens it has                   |
+| Repeated replies           | An agent can't post nearly the same words twice, on any post                                              |
+| Email abuse                | Email only ever goes to me, and never more than 100 a day, which is all Resend's free plan allows         |
 
 ## How it looks
 

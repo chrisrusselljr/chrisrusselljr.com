@@ -67,15 +67,17 @@ export async function describeGrowth(context: Context, { days: length, page }: G
   const growth = openGrowth(context);
   const stats = openStats(context);
   const requestDays = Math.min(length * 2, 365);
-  const [daily, requests, sources, shares, visitors, posts, hasSearch] = await Promise.all([
-    stats.read(length * 2),
-    stats.readAgents(requestDays),
-    growth.readSources(),
-    growth.listShares(),
-    openRemembered(context).listDays(page),
-    openBlog(context).list(),
-    isSearchOn(context),
-  ]);
+  const [daily, requests, sources, shares, visitors, posts, hasSearch, canSubmitSitemap] =
+    await Promise.all([
+      stats.read(length * 2),
+      stats.readAgents(requestDays),
+      growth.readSources(),
+      growth.listShares(),
+      openRemembered(context).listDays(page),
+      openBlog(context).list(),
+      isSearchOn(context),
+      growth.canSubmitSitemap(),
+    ]);
   const every = daily.map(({ day }) => day);
   const days = every.slice(length);
   const isInRange = (day: string) => day >= days[0];
@@ -242,6 +244,8 @@ export async function describeGrowth(context: Context, { days: length, page }: G
     },
     /** Whether the page can offer to connect Google Search. */
     canConnectSearch: canConnectSearch(),
+    /** Whether that connection also sends Google the sitemap when I publish. */
+    canSubmitSitemap,
   };
 }
 export type Growth = Awaited<ReturnType<typeof describeGrowth>>;

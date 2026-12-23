@@ -7,6 +7,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
+import agentsSend from "../netlify/functions/agents-send.mts";
 import repliesApi from "../netlify/functions/replies.mts";
 import studioReplies from "../netlify/functions/studio-replies.mts";
 import submit from "../netlify/functions/submit.mts";
@@ -64,7 +65,8 @@ async function send(path: string, body: unknown, ip = "1.1.1.1", headers = {}) {
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
-  const response = await submit(request, from(ip));
+  const handler = path.startsWith("/api/agents/") ? agentsSend : submit;
+  const response = await handler(request, from(ip));
   return { status: response.status, ...(await response.json()) };
 }
 

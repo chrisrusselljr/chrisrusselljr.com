@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { config as everything } from "../netlify/edge-functions/limit.ts";
+import { config as agents } from "../netlify/functions/agents-send.mts";
 import { config as submissions } from "../netlify/functions/submit.mts";
 
 test("every address on the site has a limit for each visitor", () => {
@@ -14,19 +15,23 @@ test("every address on the site has a limit for each visitor", () => {
   assert.ok(everything.rateLimit!.windowLimit! <= 300);
 });
 
-test("forms, sign-in and agents share a stricter limit", () => {
+test("forms and sign-in share a stricter limit", () => {
   for (const path of [
     "/api/guestbook/sign",
     "/api/message",
     "/api/reply",
-    "/api/agents/message",
-    "/api/agents/token",
-    "/api/agents/reply",
     "/api/studio/session",
   ] as const) {
     assert.ok(submissions.path!.includes(path), path);
   }
   assert.ok(submissions.rateLimit!.windowLimit! <= 10);
+});
+
+test("what agents send isn't in it, because it would count what's turned away", () => {
+  const paths = agents.path as string[];
+  assert.ok(paths.includes("/api/agents/message"));
+  assert.ok(!paths.some((path) => (submissions.path as string[]).includes(path)));
+  assert.equal(agents.rateLimit, undefined);
 });
 
 test("there are only two limits, because Netlify's free plan allows no more", async () => {

@@ -36,6 +36,8 @@ flowchart LR
 - **Only I approve.** Claude can publish a post only after I choose "Approve for Claude to publish later"
   in the editor's menu, and any edit takes that away. So does undoing a publish. No tool can approve,
   and neither can anyone else I let in.
+- **Search engines hear about it** when a post goes up. [IndexNow](https://www.indexnow.org) tells Bing and
+  others, and Google gets the sitemap again once [it's connected](growth.md). Previews tell nobody.
 - **Pictures that move** stay that way: GIF, and animated WebP and PNG.
 - **Short videos** are MP4s of up to 20 MB, each with a poster, a description and maybe a caption. They
   play without sound and with controls, and wait to be started for anyone who asks for less motion.

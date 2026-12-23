@@ -20,6 +20,11 @@ const TYPES: Record<string, string> = {
 
 export const isImageName = (name: string) => IMAGE.test(name);
 export const isVideoName = (name: string) => VIDEO.test(name);
+/** Whether an address in a post is one of this site's videos. */
+export function isVideoAddress(address: string) {
+  const [, folder, name, ...rest] = address.split("/");
+  return folder === "media" && !rest.length && isVideoName(name);
+}
 export const imageType = (name: string) => TYPES[name.split(".").pop()!];
 
 /** The poster of a video on this site, by name or by address. */

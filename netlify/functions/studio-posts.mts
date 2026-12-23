@@ -19,6 +19,7 @@ import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
 import { record } from "../lib/accounts/activity.ts";
 import type { Me } from "../lib/accounts/auth.ts";
+import { announce } from "../lib/posts/announce.ts";
 import { Fields, Note, findBlockers, findSuggestions } from "../lib/posts/check.ts";
 import { openStudio, type Post, PostError, type Versioned } from "../lib/posts/posts.ts";
 import { rightsOf } from "../lib/accounts/accounts.ts";
@@ -108,6 +109,7 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
     case "POST :id publish": {
       mustHave(me, "publish");
       const saved = await studio.publish(id, Version.parse(await request.json()).version);
+      announce(context, saved.post);
       await record(context, { who: name, did: `published “${saved.post.title}”` });
       return describe(saved);
     }
@@ -115,6 +117,7 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
       mustHave(me, "publish");
       const saved = await studio.undoPublish(id, Version.parse(await request.json()).version);
       await record(context, { who: name, did: `undid publishing “${saved.post.title}”` });
+      announce(context, saved.post); // the earlier version, if there was one
       return describe(saved);
     }
     case "POST :id unpublish": {

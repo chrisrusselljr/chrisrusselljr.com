@@ -10,7 +10,7 @@ import remarkRehype from "remark-rehype";
 import remarkSmartypants from "remark-smartypants";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
-import { imageSize, isVideoName, posterOf } from "./images.ts";
+import { imageSize, isVideoAddress, posterOf } from "./images.ts";
 
 // Raw HTML is dropped by remark-rehype. Sanitizing also removes links like javascript:,
 // and has to run before the steps below, which only add markup of our own.
@@ -57,8 +57,7 @@ function videos() {
   return (tree: Root) => {
     visit(tree, { tagName: "img" }, (node: Element) => {
       const src = String(node.properties.src);
-      const [, folder, name, ...rest] = src.split("/");
-      if (folder !== "media" || rest.length || !isVideoName(name)) return;
+      if (!isVideoAddress(src)) return;
       const { title, alt } = node.properties;
       node.tagName = "video";
       node.properties = {
