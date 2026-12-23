@@ -49,6 +49,12 @@
   box-sizing: border-box;
 }
 
+/* Keeps iPhones from enlarging some of the text when they're turned on their side. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0 auto;
   max-width: 688px;
@@ -284,8 +290,16 @@ button[aria-disabled="true"] {
   .phone-only a {
     color: var(--bright);
   }
+  /* Both rows start and end where the line above them does. */
+  footer .phone-only,
+  footer div:not(.phone-only) {
+    justify-content: space-between;
+  }
   footer div {
     gap: 0 18px;
+  }
+  footer div > span {
+    margin-right: 0;
   }
 }
 

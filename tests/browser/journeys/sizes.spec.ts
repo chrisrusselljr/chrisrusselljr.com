@@ -1,8 +1,8 @@
 /** The public pages on every size of screen, from a small phone to a large monitor. */
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { X } from "../../src/config.ts";
-import { PROJECTS } from "../../src/projects.ts";
-import { FIRST_POST } from "../posts.ts";
+import { X } from "../../../src/config.ts";
+import { PROJECTS } from "../../../src/projects.ts";
+import { FIRST_POST } from "../../posts.ts";
 
 const POST = `/blog/${FIRST_POST}/`;
 const PROJECT = `/projects/${PROJECTS[0].slug}/`;
@@ -10,6 +10,7 @@ const PAGES = ["/", "/blog/", POST, "/projects/", PROJECT, "/guestbook/", "/mess
 const SIZES = [
   { width: 320, height: 568 },
   { width: 375, height: 812 },
+  { width: 402, height: 874 },
   { width: 430, height: 932 },
   { width: 679, height: 900 },
   { width: 680, height: 900 },
@@ -28,6 +29,22 @@ async function lines(row: Locator) {
   );
   return new Set(tops).size;
 }
+
+/** How far each row's text is, at its worse end, from where the line above the footer ends. */
+const footerEdges = (footer: Locator) =>
+  footer.evaluate((element) => {
+    const line = element.getBoundingClientRect();
+    return [...element.querySelectorAll("div")]
+      .filter((row) => row.checkVisibility())
+      .map((row) => {
+        const text = document.createRange();
+        text.selectNodeContents(row.firstElementChild!);
+        const { left } = text.getBoundingClientRect();
+        text.selectNodeContents(row.lastElementChild!);
+        const { right } = text.getBoundingClientRect();
+        return Math.round(Math.max(Math.abs(left - line.left), Math.abs(line.right - right)));
+      });
+  });
 
 const signInHere = (page: Page) => page.addInitScript(() => localStorage.setItem("role", "owner"));
 
@@ -53,6 +70,9 @@ for (const isSignedIn of [false, true]) {
       await setSignedIn(false);
       for (const row of await footer.locator("div:visible").all()) {
         expect(await lines(row), width).toBe(1);
+      }
+      for (const gap of await footerEdges(footer)) {
+        expect(gap, `the footer's edges ${width}`).toBe(0);
       }
       // Each of these is in the menu or the footer, and never in both.
       for (const name of ["Guestbook", "LinkedIn", ...(X ? ["X"] : []), "GitHub", "Email"]) {
