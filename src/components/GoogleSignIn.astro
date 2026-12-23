@@ -57,7 +57,9 @@ import RememberAccount from "./RememberAccount.astro";
     const find = <T extends HTMLElement>(selector: string) => google.querySelector<T>(selector)!;
     const text = form.querySelector("textarea")!;
     const outcome = location.hash;
-    if (/^#sign/.test(outcome)) history.replaceState(null, "", location.pathname);
+    // Netlify adds what Google sent to the address. It's been used, so take that off too.
+    const isBack = new URLSearchParams(location.search).has("state");
+    if (isBack || outcome.startsWith("#sign")) history.replaceState(null, "", location.pathname);
 
     // Says that the note is from the account. What's in it, the server reads from a cookie.
     const asVisitor = Object.assign(document.createElement("input"), {
@@ -68,7 +70,8 @@ import RememberAccount from "./RememberAccount.astro";
     });
     form.append(asVisitor);
 
-    function show(visitor: Visitor | null) {
+    function show(visitor: Visitor | null, wrote: string[] = []) {
+      form.dispatchEvent(new CustomEvent("visitor", { detail: wrote })); // for scripts/delete.ts
       find(".offer").hidden = visitor !== null;
       find(".who").hidden = visitor === null;
       find(".who strong").textContent = visitor?.name ?? "";
@@ -87,9 +90,9 @@ import RememberAccount from "./RememberAccount.astro";
     async function check() {
       const res = await fetch("/api/visitor").catch(() => null);
       if (!res?.ok) return;
-      const { visitor }: { visitor: Visitor | null } = await res.json();
+      const { visitor, wrote }: { visitor: Visitor | null; wrote: string[] } = await res.json();
       if (!visitor) forgetSignIn();
-      show(visitor);
+      show(visitor, wrote);
     }
 
     const link = find<HTMLAnchorElement>("a");

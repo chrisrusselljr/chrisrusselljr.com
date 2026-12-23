@@ -1,14 +1,16 @@
 /**
  * Lets visitors sign in with Google, if they'd like to. lib/visitors.ts explains it.
  *
- *   GET    /api/visitor                who's signed in, if anyone
+ *   GET    /api/visitor                who's signed in, if anyone, and the ids of what they wrote
  *   DELETE /api/visitor                sign out
  *   GET    /api/visitor/google         go to Google. ?next= is the page to come back to
  *   GET    /api/visitor/google/done    where Google sends people back
  */
 import type { Config, Context } from "@netlify/functions";
 import { isSameOrigin } from "../lib/auth.ts";
+import { openReplies } from "../lib/replies.ts";
 import { fail, reply, withCookies } from "../lib/reply.ts";
+import { openStore } from "../lib/store.ts";
 import { forgetVisitor, leaveForGoogle, returnFromGoogle, whichVisitor } from "../lib/visitors.ts";
 
 export const config: Config = {
@@ -35,8 +37,11 @@ export default async function visitor(request: Request, context: Context): Promi
     }
     default: {
       const visitor = await whichVisitor(request, context);
-      const { name, email, picture } = visitor ?? {};
-      return reply({ visitor: visitor && { name, email, picture } });
+      if (!visitor) return reply({ visitor: null, wrote: [] });
+      const { account, name, email, picture } = visitor;
+      const stores = [openStore(context), openReplies(context)];
+      const wrote = await Promise.all(stores.map((store) => store.listOwned(account)));
+      return reply({ visitor: { name, email, picture }, wrote: wrote.flat() });
     }
   }
 }

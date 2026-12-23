@@ -1,0 +1,151 @@
+---
+// Roughly how a draft's link will look when it's shared on X and LinkedIn. They change their
+// designs without saying so, so this is a close copy and not a promise.
+import { DOMAIN } from "../../../../config";
+import { openPreview } from "../../../../lib/preview.ts";
+import { curlQuotes } from "../../../../lib/text";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "no-store");
+const preview = await openPreview(Astro);
+if (!preview.post) return Astro.redirect(preview.goTo);
+const { post, pass } = preview;
+
+const title = curlQuotes(post.title || "Untitled");
+const card = `/studio/preview/${post.id}/card.png${pass ? `?pass=${pass}` : ""}`;
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex" />
+    <title>How “{title}” looks when shared</title>
+  </head>
+  <body>
+    <h1>X</h1>
+    <div class="x">
+      <div class="picture">
+        <img src={card} alt="" />
+        <span>{title}</span>
+      </div>
+      <p>From {DOMAIN}</p>
+    </div>
+
+    <h1>LinkedIn, in an ordinary post</h1>
+    <div class="linkedin small">
+      <img src={card} alt="" />
+      <div>
+        <h2>{title}</h2>
+        <p>{DOMAIN}</p>
+      </div>
+    </div>
+
+    <h1>LinkedIn, in a promoted post</h1>
+    <div class="linkedin">
+      <img src={card} alt="" />
+      <div>
+        <h2>{title}</h2>
+        <p>{DOMAIN}</p>
+      </div>
+    </div>
+  </body>
+</html>
+
+<style>
+  @font-face {
+    font-family: Inter;
+    src: url("/fonts/Inter.woff2") format("woff2");
+    font-weight: 100 900;
+  }
+  :root {
+    color-scheme: light dark;
+    --line: light-dark(#cfd9de, #38444d);
+    --quiet: light-dark(#536471, #8b98a5);
+  }
+  body {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 24px 16px 40px;
+    background: light-dark(#fff, #000);
+    color: light-dark(#0f1419, #e7e9ea);
+    font:
+      15px/1.35 Inter,
+      system-ui,
+      sans-serif;
+  }
+  h1 {
+    margin: 32px 0 10px;
+    color: var(--quiet);
+    font: inherit;
+  }
+  h1:first-child {
+    margin-top: 0;
+  }
+  h2,
+  p {
+    margin: 0;
+  }
+  p {
+    margin-top: 4px;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1200 / 630;
+    object-fit: cover;
+  }
+  .picture {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+  }
+  .picture span {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    max-width: calc(100% - 40px);
+    overflow: hidden;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgb(0 0 0 / 77%);
+    color: #fff;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .linkedin {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .linkedin > div {
+    padding: 12px;
+  }
+  .linkedin h2 {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .small {
+    display: flex;
+    align-items: center;
+    padding: 12px;
+  }
+  .small img {
+    flex: none;
+    width: 128px;
+    height: 72px;
+    border-radius: 8px;
+  }
+  .small > div {
+    padding: 0 0 0 12px;
+  }
+</style>

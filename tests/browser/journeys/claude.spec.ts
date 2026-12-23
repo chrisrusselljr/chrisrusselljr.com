@@ -121,7 +121,7 @@ test("Claude adds a picture to a draft and checks how it looks, in a browser of 
   baseURL,
 }, testInfo) => {
   const { project } = testInfo;
-  test.setTimeout(180_000); // several pages, and each is slow the first time on the local server
+  test.setTimeout(240_000); // several pages, and each is slow the first time on the local server
   const claude = await connect(page, false);
   const use = async (name: string, input: object = {}) =>
     JSON.parse((await run(claude, name, input)).text);
@@ -162,6 +162,9 @@ test("Claude adds a picture to a draft and checks how it looks, in a browser of 
   await expect(view.getByRole("heading", { name: "Where I write" })).toBeVisible();
   await expect(view.getByText("Back to editing")).toHaveCount(0);
 
+  const links = await use("check_links", { id });
+  expect(links).toMatchObject({ checked: 1, broken: [] });
+
   // From an app with no browser, it can still see the draft. That needs Chromium to be installed.
   if (browserName === "chromium") {
     for (const device of ["desktop", "phone"]) {
@@ -174,6 +177,20 @@ test("Claude adds a picture to a draft and checks how it looks, in a browser of 
         contentType: "image/jpeg",
       });
     }
+    const looks = [
+      ["see_draft", { id, heading: "where i write", device: "phone" }, "down from"],
+      ["see_share_card", { id }, "/share/"],
+    ] as const;
+    for (const [name, input, says] of looks) {
+      const { content } = await claude.callTool({ name, arguments: input });
+      const [about, seen] = content as unknown as Record<"text" | "data", string>[];
+      expect(about.text).toContain(says);
+      const body = Buffer.from(seen.data, "base64");
+      await testInfo.attach(name, { body, contentType: "image/jpeg" });
+    }
+    const wrong = { id, heading: "Not there" };
+    const { content } = await claude.callTool({ name: "see_draft", arguments: wrong });
+    expect(JSON.stringify(content)).toContain("“Where I write”");
   }
 
   // The link was only as good as the connection it came from.

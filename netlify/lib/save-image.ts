@@ -5,7 +5,7 @@
  */
 import type { Context } from "@netlify/functions";
 import { detectExtension, newImageName } from "./images.ts";
-import { openBlobs, PostError } from "./posts.ts";
+import { openBlobs, PostError, storeImage } from "./posts.ts";
 
 const MAX_SIDE = 2000;
 /** A small file can unpack into a huge picture and use up the function's memory. */
@@ -26,7 +26,7 @@ export async function saveImage(bytes: Buffer, context: Context) {
 
   const { width, height, data } = image;
   const name = newImageName(width, height, isGif ? "gif" : "webp");
-  await openBlobs(context).set(`images/${name}`, new Uint8Array(data).buffer);
+  await storeImage(openBlobs(context), name, new Uint8Array(data).buffer);
   return `/media/${name}`;
 }
 

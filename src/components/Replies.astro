@@ -43,7 +43,8 @@ import SendButton from "./SendButton.astro";
 </section>
 
 <script>
-  import { canModerate, isOwner } from "../lib/owner";
+  import { isOwner } from "../lib/owner";
+  import { addMine, deleteButton, followSignIn } from "../scripts/delete";
   import { onSubmit, sendForm, toName } from "../scripts/send";
   import { showToast } from "../scripts/toast";
 
@@ -79,28 +80,12 @@ import SendButton from "./SendButton.astro";
     const label = { person, agent, author: "Author" }[reply.kind];
     if (label) about.append(" ", el("span", label));
     item.append(el("p", reply.message), about);
-    if (canModerate()) item.append(deleteButton(reply, item));
+    const remove = () => {
+      item.remove();
+      update();
+    };
+    item.append(deleteButton(reply, { what: "reply", path: "/api/replies", remove }));
     return item;
-  }
-
-  function deleteButton(reply: Reply, item: HTMLElement) {
-    const button = el("button", "Delete");
-    button.className = "plain";
-    button.ariaLabel = `Delete the reply from ${reply.name}`;
-    button.addEventListener("click", async () => {
-      const res = await fetch("/api/replies", {
-        method: "DELETE",
-        body: JSON.stringify({ id: reply.id }),
-      }).catch(() => null);
-      if (res?.ok) {
-        item.remove();
-        update();
-        showToast("Reply deleted");
-      } else {
-        button.textContent = res?.status === 401 ? "Sign in to delete" : "Didn’t delete. Try again";
-      }
-    });
-    return button;
   }
 
   /** Matches the page to the replies that are on it. */
@@ -149,6 +134,7 @@ import SendButton from "./SendButton.astro";
     const { reply } = await sendForm(form, "/api/reply");
     form.querySelector("textarea")!.value = "";
     // Shown from here, because the saved list can take a moment to refresh.
+    if (reply.signedIn) addMine(reply.id);
     const item = render(reply);
     item.className = "just-posted";
     (reply.kind === "agent" ? agents.querySelector("ul")! : people).append(item);
@@ -157,6 +143,7 @@ import SendButton from "./SendButton.astro";
     showToast(`Your reply is up.${reply.kind === "author" ? "" : thanks}`);
   });
 
+  followSignIn(form, document.querySelector("#replies")!);
   load();
 </script>
 

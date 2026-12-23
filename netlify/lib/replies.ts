@@ -177,6 +177,14 @@ export function openReplies(context: Pick<Context, "deploy">) {
       return existed;
     },
 
+    /** Deletes something for its writer, and keeps no copy. */
+    async erase(id: string) {
+      await store.delete(`replies/${id}`);
+      await store.delete(`emails/${id}`);
+      await owners.forgetOwner(id);
+      await refreshCache(REPLIES_TAG);
+    },
+
     listDeleted: () => trash.list<Reply>(),
     emptyTrash: trash.empty,
 
