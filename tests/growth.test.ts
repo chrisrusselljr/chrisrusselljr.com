@@ -9,7 +9,7 @@ import { collect } from "../netlify/lib/collect.ts";
 import { openGrowth } from "../netlify/lib/growth.ts";
 import { describeGrowth, hideSmallGroups } from "../netlify/lib/growth-report.ts";
 import { openStats } from "../netlify/lib/stats.ts";
-import { GITHUB } from "../src/config.ts";
+import { GITHUB, SITE, X } from "../src/config.ts";
 import { progress, stageOf } from "../src/lib/flight.ts";
 import { readLinkedInExport } from "../src/studio/linkedin-export.ts";
 import { startBlobs } from "./blobs.ts";
@@ -34,7 +34,14 @@ beforeEach(async () => {
 
 afterEach(async () => {
   mock.restoreAll();
-  for (const name of ["GITHUB_STATS_TOKEN", "GOOGLE_SEARCH_KEY", "URL"]) delete process.env[name];
+  for (const name of [
+    "GITHUB_STATS_TOKEN",
+    "GOOGLE_SEARCH_KEY",
+    "ZERNIO_API_KEY",
+    "X_API_TOKEN",
+    "URL",
+  ])
+    delete process.env[name];
   await stopBlobs();
 });
 
@@ -364,6 +371,105 @@ test("Google Search is read by page, and only for this site", async () => {
   await collect(context);
   const { sources } = await describe();
   assert.match(sources.find(({ name }) => name === "search")!.problem!, /hasn’t given it access/);
+});
+
+const ZERNIO = "zernio.com/api/v1";
+const accounts = { accounts: [{ _id: "me", platform: "linkedin", isActive: true }] };
+const source = async (name: string) =>
+  (await describe()).sources.find((source) => source.name === name)!;
+
+test("LinkedIn's followers and impressions come by themselves", async () => {
+  process.env.ZERNIO_API_KEY = "a-key";
+  let from: string | null = null;
+  const answers: Parameters<typeof answerFor>[0] = {
+    [`${ZERNIO}/accounts`]: () => accounts,
+    [`${ZERNIO}/accounts/follower-stats`]: () => ({
+      stats: {
+        me: [
+          { date: ago(3), followers: 100 },
+          { date: `${ago(1)}T00:00:00.000Z`, followers: 104 },
+        ],
+      },
+    }),
+    [`${ZERNIO}/accounts/me/linkedin-aggregate-analytics`]: (url) => {
+      from = url.searchParams.get("fromDate");
+      return { analytics: { impressions: [{ date: ago(2), count: 50 }] } };
+    },
+  };
+  answerFor(answers);
+  await collect(context);
+  const { audience, linkedin } = await describe();
+  assert.deepEqual([audience[0].now, audience[0].gained, linkedin.impressions.total], [104, 4, 50]);
+  assert.equal(from, ago(364));
+  await collect(context);
+  assert.equal(from, ago(12), "then only from a little before the last saved day");
+
+  delete answers[`${ZERNIO}/accounts/follower-stats`];
+  await collect(context);
+  assert.match((await source("linkedin")).problem!, /followers didn’t arrive/);
+  assert.equal((await describe()).audience[0].now, 104);
+
+  answers[`${ZERNIO}/accounts`] = () => ({ accounts: [] });
+  await collect(context);
+  await studio("POST", { entries: [{ network: "linkedin", day: ago(0), followers: 105 }] });
+  assert.match((await source("linkedin")).problem!, /^Connect LinkedIn/, "typing doesn't fix it");
+});
+
+test("LinkedIn is connected only to read, never to post", async () => {
+  assert.equal((await studio("POST", { connect: "linkedin" })).status, 400);
+  process.env.ZERNIO_API_KEY = "a-key";
+  let asked = new URLSearchParams();
+  answerFor({
+    [`${ZERNIO}/profiles`]: () => ({ profiles: [{ _id: "first" }] }),
+    [`${ZERNIO}/connect/linkedin`]: ({ searchParams }) => {
+      asked = searchParams;
+      return { authUrl: "https://www.linkedin.com/oauth" };
+    },
+  });
+  assert.equal((await studio("POST", { connect: "linkedin" }, "admin")).status, 403);
+  const { url } = await (await studio("POST", { connect: "linkedin" })).json();
+  assert.equal(url, "https://www.linkedin.com/oauth");
+  assert.deepEqual([asked.get("scopes"), asked.get("profileId")], ["analytics", "first"]);
+});
+
+test("X is paid for once a day, and keeps what I wrote about a post", { skip: !X }, async () => {
+  process.env.X_API_TOKEN = "a-token";
+  const name = new URL(X).pathname.slice(1);
+  const urlOf = (id: string) => `https://x.com/${name}/status/${id}`;
+  await studio("POST", { shares: [{ url: urlOf("1"), day: ago(1), about: "My own words" }] });
+  const post = (id: string, link: string) => ({
+    id,
+    text: "Something  new\nhttps://t.co/abc",
+    created_at: `${ago(1)}T10:00:00.000Z`,
+    entities: { urls: [{ expanded_url: link }] },
+    public_metrics: {
+      impression_count: 300,
+      like_count: 5,
+      reply_count: 1,
+      retweet_count: 2,
+      quote_count: 1,
+    },
+  });
+  let paid = 0;
+  answerFor({
+    [`api.x.com/2/users/by/username/${name}`]: () => {
+      paid++;
+      return { data: { id: "7", public_metrics: { followers_count: 40 } } };
+    },
+    "api.x.com/2/users/7/tweets": () => ({
+      data: [post("1", "https://elsewhere.test/"), post("2", `${SITE}${POST}?a=b`)],
+    }),
+  });
+  await collect(context);
+  await collect(context);
+  assert.equal(paid, 1);
+  const { audience, shares } = await describe();
+  assert.equal(audience.find(({ id }) => id === "x")!.now, 40);
+  const seen = shares.map(({ url, about, page, results }) => [url, about, page, results.reposts]);
+  assert.deepEqual(seen.sort(), [
+    [urlOf("1"), "My own words", undefined, 3],
+    [urlOf("2"), "Something new", POST, 3],
+  ]);
 });
 
 test("LinkedIn's export is read by its headings, in either format", async () => {

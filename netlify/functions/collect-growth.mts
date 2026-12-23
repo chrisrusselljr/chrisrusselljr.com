@@ -1,4 +1,4 @@
-/** Four times a day, saves the numbers that GitHub and Google Search have. The last one each day stays. */
+/** Four times a day, saves the numbers that other services have. The last one each day stays. */
 import type { Config, Context } from "@netlify/functions";
 import { collect } from "../lib/collect.ts";
 

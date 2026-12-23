@@ -10,24 +10,35 @@ flowchart LR
   site[(Daily totals)] --> report[Growth page]
   github[GitHub] -- four times a day --> store[(Growth numbers)]
   search[Google Search] -- four times a day --> store
-  export[LinkedIn's export] -- read in my browser --> store
-  me([Me, or my Claude]) -- types in the rest --> store
+  linkedin[LinkedIn, through Zernio] -- four times a day --> store
+  x[X] -- once a day --> store
+  me([Me, or my Claude]) -- anything else --> store
   store --> report
   store --> claude([My Claude])
 ```
 
 - **Nothing is guessed.** A day without a number stays empty, and a change is only shown against a time
   that was counted from its start.
-- **LinkedIn and X are entered by hand.** LinkedIn only gives its numbers to
+- **LinkedIn comes through [Zernio](https://zernio.com).** LinkedIn only gives its numbers to
   [registered companies](https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review),
-  and X charges for each one. LinkedIn's own export fills in a whole period at once.
+  and Zernio is one. The site connects it to read my numbers, never to post. LinkedIn has no way to list
+  my posts, so how each one did still comes from its own export.
+- **X is read once a day,** because it [charges for each number](https://docs.x.com/x-api/getting-started/pricing):
+  a cent for my followers and half a cent for each of my last ten posts.
+- **Without those keys,** the page asks me for the numbers, or for LinkedIn's export.
 - **GitHub forgets** a repository's views and clones after 14 days, so they're saved here.
 - **Coming back is a sample.** Only readers who said I can remember them can be recognized. The page shows
   how many came back, and never who. My Claude doesn't get groups of fewer than five.
 - **Why not a ready-made tool?** They count visits, but don't have followers, stars or AI agents beside
-  them. This also needs no new account and no script from another company.
+  them. This also needs no script from another company.
 
 ## Turn on the optional numbers
+
+For LinkedIn, make a [Zernio](https://zernio.com) account, and put an API key in `ZERNIO_API_KEY`. Then choose
+**Connect LinkedIn** on the growth page. Zernio's own button would also let it post.
+
+For X, make an app in the [X developer console](https://console.x.com), add some credit, and put the app's bearer
+token in `X_API_TOKEN`. With auto-recharge off, it can't cost more than that.
 
 For Google Search, make a service account in [Google Cloud](https://console.cloud.google.com/iam-admin/serviceaccounts)
 with the Search Console API enabled, and make a JSON key for it. Add its email address as a restricted user in

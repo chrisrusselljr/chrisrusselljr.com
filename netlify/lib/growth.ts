@@ -4,9 +4,8 @@
  *   sources/<name>    one source's numbers, by day, and how its last check went
  *   shares            what I've posted elsewhere, and how it did
  *
- * GitHub and Google Search are checked by themselves (lib/collect.ts). LinkedIn doesn't let one person's
- * app read their numbers, and X charges for it, so those are typed in, or come from LinkedIn's own
- * export. A day without a number stays empty, because a guess would look just like a fact.
+ * These are checked by themselves (lib/collect.ts and lib/social.ts), once they're set up. Any of
+ * LinkedIn's and X's can also be typed in, or come from LinkedIn's own export. A day without a number stays empty, because a guess would look just like a fact.
  */
 import { createHash } from "node:crypto";
 import { getStore } from "@netlify/blobs";
@@ -22,10 +21,21 @@ export type Days = Record<string, number>;
 export interface Source {
   /** The last time a check worked, or a number was entered. */
   checkedAt?: string;
+  /** It has been checked by itself, so it's set up. */
+  isAutomatic?: boolean;
   /** Why the last check failed, in words for me. */
   problem?: string;
   numbers: Record<string, Days>;
 }
+
+/** What a check found. With a problem too, only some of it could be read. */
+export interface Found {
+  numbers: Source["numbers"];
+  problem?: string;
+}
+
+/** Something I can fix. The message is shown on the page. */
+export class Problem extends Error {}
 
 const Count = z.number().int().min(0).max(1_000_000_000);
 const Day = z.iso.date().refine((day) => day <= today(), "That day hasn’t happened yet.");
@@ -112,16 +122,9 @@ export function openGrowth(site: Site) {
     async save(name: SourceName, numbers: Source["numbers"], problem?: string) {
       await change<Source>(`sources/${name}`, { numbers: {} }, (source) => ({
         checkedAt: new Date().toISOString(),
+        isAutomatic: true,
         ...(problem && { problem }),
-        numbers: {
-          ...source.numbers,
-          ...Object.fromEntries(
-            Object.entries(numbers).map(([what, days]) => [
-              what,
-              { ...source.numbers[what], ...days },
-            ]),
-          ),
-        },
+        numbers: merge(source.numbers, numbers),
       }));
     },
 
@@ -142,7 +145,11 @@ export function openGrowth(site: Site) {
             if (count !== undefined) (numbers[what] ??= {})[day] = count;
           }
         }
-        await this.save(network, numbers);
+        await change<Source>(`sources/${network}`, { numbers: {} }, (source) => ({
+          ...source, // what went wrong with the last check is still wrong
+          checkedAt: new Date().toISOString(),
+          numbers: merge(source.numbers, numbers),
+        }));
       }
     },
 
@@ -183,6 +190,11 @@ export function openGrowth(site: Site) {
       await change<Record<string, SavedShare>>("shares", {}, ({ [id]: _gone, ...rest }) => rest);
     },
   };
+}
+
+function merge(old: Source["numbers"], newer: Source["numbers"]) {
+  const changed = Object.entries(newer).map(([what, days]) => [what, { ...old[what], ...days }]);
+  return { ...old, ...Object.fromEntries(changed) } as Source["numbers"];
 }
 
 /** Links to one post can differ in what comes after the "?", which only says where they were copied. */

@@ -230,8 +230,11 @@ export async function describeGrowth(context: Context, { days: length, page }: G
       name,
       checkedAt: sources[name].checkedAt ?? null,
       problem: sources[name].problem ?? null,
+      isAutomatic: sources[name].isAutomatic ?? false,
     })),
     canSee: {
+      linkedin: Boolean(process.env.ZERNIO_API_KEY),
+      x: Boolean(process.env.X_API_TOKEN),
       traffic: Boolean(process.env.GITHUB_STATS_TOKEN),
       search: Boolean(process.env.GOOGLE_SEARCH_KEY),
     },

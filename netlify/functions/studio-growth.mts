@@ -4,21 +4,24 @@
  *   GET    /api/studio/growth?days=90             the whole site
  *   GET    /api/studio/growth?days=90&page=/x/    one page
  *   POST   /api/studio/growth    { entries?, shares? }    numbers I typed in or took from an export
- *   POST   /api/studio/growth    { check: true }          asks GitHub and Google Search now
+ *   POST   /api/studio/growth    { check: true }          asks every source that's set up now
+ *   POST   /api/studio/growth    { connect: "linkedin" }  gives the address where I allow that
  *   DELETE /api/studio/growth    { share }                removes a post from elsewhere
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
 import type { Me } from "../lib/auth.ts";
 import { collect } from "../lib/collect.ts";
-import { Entry, openGrowth, Share } from "../lib/growth.ts";
+import { Entry, openGrowth, Problem, Share } from "../lib/growth.ts";
 import { describeGrowth, GrowthRequest } from "../lib/growth-report.ts";
 import { fail, reply } from "../lib/reply.ts";
+import { linkedInConnectUrl } from "../lib/social.ts";
 import { mustBeOwner, signedInOnly } from "../lib/studio.ts";
 
 export const config: Config = { path: "/api/studio/growth" };
 
 const Added = z.object({
+  connect: z.literal("linkedin").optional(),
   check: z.boolean().default(false),
   entries: z.array(Entry).max(1000).default([]), // an export has up to a year of days
   shares: z.array(Share).max(200).default([]),
@@ -33,7 +36,15 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
   }
   const growth = openGrowth(context);
   if (request.method === "POST") {
-    const { check, entries, shares } = Added.parse(await request.json());
+    const { check, connect, entries, shares } = Added.parse(await request.json());
+    if (connect) {
+      try {
+        return reply({ url: await linkedInConnectUrl() });
+      } catch (error) {
+        if (error instanceof Problem) return fail(400, error.message);
+        throw error;
+      }
+    }
     if (entries.length) await growth.enter(entries);
     if (shares.length) await growth.addShares(shares);
     if (check) await collect(context);
