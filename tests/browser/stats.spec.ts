@@ -1,9 +1,11 @@
 /** The part of the visitor count that runs in the reader's browser. */
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import type { PostSummary, Summary } from "../../netlify/lib/report.ts";
-import { signIn } from "./fixtures.ts";
+import { NEW_HERE, signIn, SLOW } from "./fixtures.ts";
 
 const PARAGRAPH = "Buyers compare quotes and write down why they chose one. ".repeat(8);
+
+test.use(NEW_HERE);
 
 let me: APIRequestContext;
 
@@ -83,12 +85,13 @@ test("reading a post counts where the time went, what was clicked and where I ca
   expect(post.sources).toEqual([{ name: `test-${project.name}`, count: 1 }]);
   expect(post.clicks).toEqual([{ name: "/blog/", count: 1 }]);
 
-  // The privacy page promises this.
+  // Nobody asked for a cookie, and the privacy page promises that there isn't one.
   expect(await context.cookies()).toEqual([]);
   expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({});
 });
 
 test("the switch on the privacy page stops the count", async ({ page }) => {
+  test.slow(); // the local server is slow to answer, and this opens seven pages
   await page.goto("/privacy/");
   await page.getByRole("button", { name: "Don’t count me" }).click();
   await expect(page.getByRole("button", { name: "Count me again" })).toBeVisible();
@@ -100,5 +103,5 @@ test("the switch on the privacy page stops the count", async ({ page }) => {
   await page.goto("/message/");
   await page.goto("/privacy/");
   // The second visit arriving proves that the first would have by now.
-  await expect.poll(() => viewsOf("/message/")).toBe(before + 1);
+  await expect.poll(() => viewsOf("/message/"), SLOW).toBe(before + 1);
 });

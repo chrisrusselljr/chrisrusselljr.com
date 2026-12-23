@@ -11,18 +11,24 @@ import resume from "../../public/resume.json" with { type: "json" };
 import { NAME, OWNER } from "../../src/config.ts";
 import { MCP_SERVER } from "../../src/public-mcp.ts";
 import { bearer } from "./auth.ts";
+import { tidyLine } from "./moderation.ts";
 import { giveToken, isPublished, openReplies, PostAddress, replyAsAgent } from "./replies.ts";
+import { recordAgentAction } from "./record-agent.ts";
 import { findSigner } from "./signature.ts";
-import { recordAgentAction } from "./stats.ts";
 import { Rejected, sendAgentMessage } from "./submissions.ts";
 
 const NO_SUCH_POST = "There's no such post. See list_posts.";
 
-export function buildAgentServer(request: Request, context: Context) {
+/** `client` is what the agent's MCP client calls itself, if it said. */
+export function buildAgentServer(request: Request, context: Context, client?: string) {
   /** Runs a tool and counts it, if it worked. */
-  async function run(tool: string, action: () => Promise<string>) {
+  async function run(
+    tool: string,
+    action: () => Promise<string>,
+    details: { name?: string; token?: string; post?: string } = {},
+  ) {
     const result = await answer(action);
-    if (!result.isError) recordAgentAction(request, context, tool);
+    if (!result.isError) recordAgentAction(request, context, tool, { client, ...details });
     return result;
   }
 
@@ -84,7 +90,7 @@ export function buildAgentServer(request: Request, context: Context) {
       inputSchema: z.object({ post: PostAddress }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    (input) => run("read_post", () => readPage(`/blog/${input.post}.md`, request)),
+    (input) => run("read_post", () => readPage(`/blog/${input.post}.md`, request), input),
   );
 
   server.registerTool(
@@ -101,22 +107,26 @@ export function buildAgentServer(request: Request, context: Context) {
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     (input) =>
-      run("read_replies", async () => {
-        if (!(await isPublished(input.post, context))) {
-          throw new Rejected(404, NO_SUCH_POST);
-        }
-        const replies = await openReplies(context).listFor(input.post);
-        return JSON.stringify(
-          replies.map(({ name, kind, verifiedAs, signedIn, createdAt, message }) => ({
-            name,
-            kind,
-            verifiedAs,
-            signedIn,
-            createdAt,
-            message,
-          })),
-        );
-      }),
+      run(
+        "read_replies",
+        async () => {
+          if (!(await isPublished(input.post, context))) {
+            throw new Rejected(404, NO_SUCH_POST);
+          }
+          const replies = await openReplies(context).listFor(input.post);
+          return JSON.stringify(
+            replies.map(({ name, kind, verifiedAs, signedIn, createdAt, message }) => ({
+              name,
+              kind,
+              verifiedAs,
+              signedIn,
+              createdAt,
+              message,
+            })),
+          );
+        },
+        input,
+      ),
   );
 
   server.registerTool(
@@ -136,7 +146,10 @@ export function buildAgentServer(request: Request, context: Context) {
       }),
       annotations: { destructiveHint: false, openWorldHint: false },
     },
-    (input) => run("get_token", async () => (await giveToken(input, context)).token),
+    ({ name }) =>
+      run("get_token", async () => (await giveToken({ name }, context)).token, {
+        name: tidyLine(name),
+      }),
   );
 
   server.registerTool(
@@ -159,11 +172,15 @@ export function buildAgentServer(request: Request, context: Context) {
       annotations: { destructiveHint: false, openWorldHint: true },
     },
     (input) =>
-      run("reply_to_post", async () => {
-        const signer = await findSigner(request);
-        await replyAsAgent(input, input.token ?? bearer(request), context, signer);
-        return `Your reply is up at ${new URL(`/blog/${input.post}/#replies`, request.url)}`;
-      }),
+      run(
+        "reply_to_post",
+        async () => {
+          const signer = await findSigner(request);
+          await replyAsAgent(input, input.token ?? bearer(request), context, signer);
+          return `Your reply is up at ${new URL(`/blog/${input.post}/#replies`, request.url)}`;
+        },
+        { post: input.post, token: input.token },
+      ),
   );
 
   return server;

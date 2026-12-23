@@ -12,6 +12,8 @@ If you add something to the site, add its journey here.
 | Someone with a broken link        | Is told, and gets a way out                                                               | [reader](reader.spec.ts)                                         |
 | Someone who blocks storage        | Uses the site as usual                                                                    | [reader](reader.spec.ts)                                         |
 | Someone who'd rather not count    | Turns the visitor count off                                                               | [stats](../stats.spec.ts)                                        |
+| Someone new                       | Is asked whether I can remember them, says yes or no, and can undo it                     | [readers](../readers.spec.ts)                                    |
+| Someone who wants new posts       | Leaves an email address                                                                   | [readers](../readers.spec.ts)                                    |
 | Someone who wants to work with me | Sees who I am without scrolling, reads the resume, and gets in touch                      | [visitor](visitor.spec.ts)                                       |
 | Guest                             | Signs the guestbook, or rewords a note that was turned away                               | [site](../site.spec.ts), [visitor](visitor.spec.ts)              |
 |                                   | Signs in with Google instead of typing a name, or changes their mind                      | [google](../google.spec.ts)                                      |
@@ -25,7 +27,9 @@ If you add something to the site, add its journey here.
 |                                   | Writes, previews and publishes, and loses nothing when offline or when Claude saves first | [studio](../studio.spec.ts), [owner](owner.spec.ts)              |
 |                                   | Deletes notes and replies, blocks an agent, and closes replies                            | [site](../site.spec.ts), [replies](../replies.spec.ts)           |
 |                                   | Sees who's reading                                                                        | [stats](../stats.spec.ts)                                        |
+|                                   | Looks up what one reader or AI agent did, and deletes a reader                            | [readers](../readers.spec.ts)                                    |
 |                                   | Signs in with the password, adds a passkey, and turns the password off                    | [people](people.spec.ts)                                         |
+|                                   | Gets around the studio on a phone, from its menu                                          | [people](people.spec.ts)                                         |
 |                                   | Makes an access token for a script, uses it, and deletes it                               | [people](people.spec.ts)                                         |
 |                                   | Invites someone, changes what they can do, sees what they did, and removes them           | [people](people.spec.ts)                                         |
 | Someone I invite                  | Opens the link, makes a passkey, and writes a draft that only others can publish          | [people](people.spec.ts)                                         |

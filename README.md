@@ -17,7 +17,7 @@ AI agents. Built with [Astro](https://astro.build) and TypeScript, and hosted on
 | [Writing studio](docs/studio.md)                      | Claude drafts a post, I finish it in the browser, and it's live as soon as I publish it.     |
 | [Sign-in](docs/accounts.md)                           | Passkeys instead of passwords, invites for other people, and OAuth for apps.                 |
 | [AI agents](docs/agents.md)                           | Agents can read the site, message me and reply to posts, by MCP or plain HTTP.               |
-| [Reader stats](docs/stats.md)                         | Which posts get read and where people stop, without cookies or knowing who anyone is.        |
+| [Reader stats](docs/stats.md)                         | Which posts get read, where people stop, and who comes back, if they said yes to that.       |
 
 ```mermaid
 flowchart LR

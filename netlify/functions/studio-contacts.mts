@@ -1,12 +1,13 @@
 /**
- * The email addresses people left with a note or a reply. Only for me.
+ * The email addresses people gave me. Only for me.
  *
- *   GET    /api/studio/contacts    everyone who left one, newest first
+ *   GET    /api/studio/contacts    everyone who gave one, newest first
  *   DELETE /api/studio/contacts    { source, id }    forget the address, and keep what they wrote
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
 import type { Me } from "../lib/auth.ts";
+import { openRemembered } from "../lib/remembered.ts";
 import { openReplies } from "../lib/replies.ts";
 import { fail, reply } from "../lib/reply.ts";
 import { openStore } from "../lib/store.ts";
@@ -14,34 +15,87 @@ import { mustBeOwner, signedInOnly } from "../lib/studio.ts";
 
 export const config: Config = { path: "/api/studio/contacts" };
 
-const Contact = z.object({ source: z.enum(["guestbook", "replies"]), id: z.string().min(1) });
+const Target = z.object({
+  /** "readers" is someone I remember who wrote to me privately, so it's only in their history. */
+  source: z.enum(["guestbook", "replies", "subscribers", "readers"]),
+  id: z.string().min(1),
+});
+
+export interface Contact {
+  source: "guestbook" | "replies" | "subscribers" | "readers";
+  id: string;
+  email: string;
+  name?: string;
+  message?: string;
+  createdAt?: string;
+  /** The post they replied to. */
+  post?: string;
+  /** Their history, if they said I can remember them. */
+  reader?: string;
+}
 
 export default signedInOnly(async (request: Request, context: Context, me: Me) => {
   mustBeOwner(me); // they were only promised to me
-  const stores = { guestbook: openStore(context), replies: openReplies(context) };
-
-  if (request.method === "GET") {
-    const lists = await Promise.all(
-      Object.entries(stores).map(async ([source, store]) => {
-        const addresses = await store.listAddresses();
-        return Promise.all(
-          addresses.map(async ({ id, email }) => {
-            const { name, message, createdAt } = (await store.find(id)) ?? {};
-            const post = source === "replies" ? id.split("/")[0] : undefined;
-            return { source, id, email, name, message, createdAt, post };
-          }),
-        );
-      }),
-    );
-    const contacts = lists.flat().sort((a, b) => time(b).localeCompare(time(a)));
-    return reply({ contacts });
-  }
+  if (request.method === "GET") return reply({ contacts: await listContacts(context) });
   if (request.method === "DELETE") {
-    const { source, id } = Contact.parse(await request.json());
-    await stores[source].forgetAddress(id);
+    const { source, id } = Target.parse(await request.json());
+    await forgetContact(source, id, context);
     return reply({ ok: true });
   }
   return fail(405, "Not allowed.");
 });
 
-const time = ({ createdAt = "" }: { createdAt?: string }) => createdAt;
+async function listContacts(context: Context): Promise<Contact[]> {
+  const remembered = openRemembered(context);
+  const [notes, replies, subscribers, links] = await Promise.all([
+    listWriters("guestbook", context),
+    listWriters("replies", context),
+    remembered.listSubscribers(),
+    remembered.listLinks(),
+  ]);
+  const known: Contact[] = [
+    ...notes,
+    ...replies,
+    ...subscribers.map(({ id, email = "", createdAt }) => ({
+      source: "subscribers" as const,
+      id,
+      email,
+      createdAt,
+    })),
+  ];
+  const readers = new Map(links.map(({ email = "", person }) => [email.toLowerCase(), person]));
+  const addresses = new Set(known.map(({ email }) => email.toLowerCase()));
+  const privately = links
+    .filter(({ email = "" }) => !addresses.has(email.toLowerCase()))
+    .map(({ id, email = "", createdAt }) => ({ source: "readers" as const, id, email, createdAt }));
+  const time = ({ createdAt = "" }: Contact) => createdAt;
+  return [...known, ...privately]
+    .map((contact) => ({ ...contact, reader: readers.get(contact.email.toLowerCase()) }))
+    .sort((a, b) => time(b).localeCompare(time(a)));
+}
+
+const storeOf = (source: "guestbook" | "replies", context: Context) =>
+  source === "guestbook" ? openStore(context) : openReplies(context);
+
+/** Everyone who left an address with a note or a reply. */
+async function listWriters(source: "guestbook" | "replies", context: Context): Promise<Contact[]> {
+  const store = storeOf(source, context);
+  return Promise.all(
+    (await store.listAddresses()).map(async ({ id, email }) => {
+      const { name, message, createdAt } = (await store.find(id)) ?? {};
+      const post = source === "replies" ? id.split("/")[0] : undefined;
+      return { source, id, email, name, message, createdAt, post };
+    }),
+  );
+}
+
+/** Forgets an address in one place, and takes it off its owner's history too. */
+async function forgetContact(source: Contact["source"], id: string, context: Context) {
+  const contact = (await listContacts(context)).find(
+    (other) => other.source === source && other.id === id,
+  );
+  const remembered = openRemembered(context);
+  if (source === "subscribers") await remembered.forgetSubscriber(id);
+  else if (source !== "readers") await storeOf(source, context).forgetAddress(id);
+  if (contact) await remembered.unlink(contact.email);
+}

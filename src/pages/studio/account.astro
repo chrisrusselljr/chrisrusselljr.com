@@ -1,118 +1,156 @@
 ---
-// Someone's own passkeys, and the apps that can act for them.
+// Someone's own account: how they're signed in, their passkeys, and the apps that can act for them.
 import Rights from "../../components/Rights.astro";
 import Studio from "../../layouts/Studio.astro";
 ---
 
 <Studio title="Account">
   <h1>Account</h1>
-  <p id="status" role="status">
+  <p id="status" class="status" role="status">
     Loading…
   </p>
 
-  <div id="account" class="lists" hidden>
+  <div id="account" hidden>
     <p class="hint">
-      Signed in as <strong id="name"></strong>, <span id="role"></span>.
+      <span id="name"></span>, <span id="role"></span>
     </p>
+    <ul class="box">
+      <li>
+        <div>
+          <span id="signed-in" class="now"></span>
+          <small id="how"></small>
+        </div>
+        <button type="button" id="sign-out" class="plain">
+          Sign out
+        </button>
+      </li>
+      <li>
+        <div>
+          Your other browsers
+          <small>Connected apps stay connected.</small>
+        </div>
+        <button type="button" id="sign-out-others" class="quiet">
+          Sign out everywhere else
+        </button>
+      </li>
+    </ul>
 
-    <h2>Passkeys</h2>
-    <p id="advice" class="hint"></p>
-    <ul id="passkeys"></ul>
-    <div class="actions">
+    <div class="titled">
+      <div>
+        <h2>Ways to sign in</h2>
+        <p id="advice" class="hint"></p>
+      </div>
       <button type="button" id="add-passkey">
         Add a passkey
       </button>
-      <button type="button" id="sign-out-others" class="plain">
-        Sign out everywhere else
-      </button>
     </div>
-
-    <div id="password" hidden>
-      <h2>Password</h2>
-      <p class="hint">
-        The site’s password still works. Once you’ve signed in with a passkey, turn it off, so that
-        nobody can use it if it leaks.
-      </p>
-      <div class="actions" id="password-actions"></div>
-    </div>
+    <ul id="ways" class="box"></ul>
 
     <h2 id="apps">Claude and other apps</h2>
-    <p id="no-connections" class="hint">
-      Nothing is connected yet.
-    </p>
-    <ul id="connections"></ul>
-    <div class="made">
-      <p>To connect Claude, or another app that supports MCP, give it this address.</p>
-      <input id="address" readonly aria-label="Address for apps" />
-      <button type="button" id="copy-address">
-        Copy
-      </button>
-      <ol>
-        <li>
-          Open{" "}
-          <a href="https://claude.ai/customize/connectors" target="_blank">
-            Claude’s connectors
-          </a>{" "}
-          and choose <strong>Add custom connector</strong>.
-        </li>
-        <li>
-          Paste the address, add it, then press <strong>Connect</strong>.
-        </li>
-        <li>You’ll come back here to choose what it may do.</li>
-      </ol>
-    </div>
+    <p class="hint">They can read and change this site for you, as far as you allow.</p>
+    <ul id="connections" class="box"></ul>
+    <details id="connect" class="fold">
+      <summary>Connect an app</summary>
+      <div class="line made">
+        <ol>
+          <li>Copy this address. It works for Claude, and for any other app that supports MCP.</li>
+          <li>
+            Open{" "}
+            <a href="https://claude.ai/customize/connectors" target="_blank">
+              Claude’s connectors
+            </a>
+            , choose <strong>Add custom connector</strong> and paste it.
+          </li>
+          <li>
+            Press <strong>Connect</strong>. You’ll come back here to choose what it may do.
+          </li>
+        </ol>
+        <input id="address" readonly aria-label="Address for apps" />
+        <button type="button" id="copy-address">
+          Copy
+        </button>
+      </div>
+    </details>
 
     <h2>Access tokens</h2>
-    <p class="hint">
-      For a script, or an agent that can’t send you here to sign in. Give each its own, so you can
-      see what it did and remove it alone. It’s sent as <code>Authorization: Bearer …</code> to the
-      address above, or to a draft’s preview.
-    </p>
-    <ul id="tokens"></ul>
-    <form id="new-token">
-      <label>
-        What it’s for <input id="token-name" maxlength="60" required autocomplete="off" />
-      </label>
-      <label>
-        Works for
-        <select id="token-days">
-          <option value="30">30 days</option>
-          <option value="90">90 days</option>
-          <option value="365">1 year</option>
-        </select>
-      </label>
-      <Rights legend="It can" />
-      <button>Make a token</button>
-    </form>
-    <div id="made" class="made" hidden>
-      <p>Copy this now. It won’t be shown again, and it works like a password.</p>
-      <input id="token" readonly aria-label="Your new token" />
-      <button type="button" id="copy-token">
-        Copy
-      </button>
-    </div>
+    <p class="hint">For a script, or an agent that can’t send you here to sign in.</p>
+    <ul id="tokens" class="box"></ul>
+    <details class="fold">
+      <summary>New token</summary>
+      <p class="hint">
+        Give each its own, so you can see what it did and remove it alone. It’s sent as{" "}
+        <code>Authorization: Bearer …</code> to the address above, or to a draft’s preview.
+      </p>
+      <form id="new-token" class="line">
+        <label>
+          What it’s for <input id="token-name" maxlength="60" required autocomplete="off" />
+        </label>
+        <label>
+          Works for
+          <select id="token-days">
+            <option value="30">30 days</option>
+            <option value="90">90 days</option>
+            <option value="365">1 year</option>
+          </select>
+        </label>
+        <Rights legend="It can" />
+        <button>Make a token</button>
+      </form>
+      <div id="made" class="line made" hidden>
+        <p>Copy this now. It won’t be shown again, and it works like a password.</p>
+        <input id="token" readonly aria-label="Your new token" />
+        <button type="button" id="copy-token">
+          Copy
+        </button>
+      </div>
+    </details>
   </div>
 </Studio>
 
 <script>
+  import { setRole } from "../../lib/owner";
   import { showToast } from "../../scripts/toast";
   import { call, find, make, timeAgo } from "../../studio/api";
   import { type Connection, connectionRow, ticked } from "../../studio/connections";
   import { type Account, addPasskey, type Passkey, passkeysHere } from "../../studio/passkeys";
   import { attempt, removeButton } from "../../studio/rows";
 
-  const ROLES = { owner: "the owner", admin: "an admin", writer: "a writer" };
+  const ROLES = { owner: "owner of this site", admin: "admin", writer: "writer" };
 
   /** What to do next, by how many passkeys there are. */
   const ADVICE = [
-    "Add one to sign in with your fingerprint or face, your phone, or a security key.",
-    "Add a second one, such as a YubiKey or your phone, so that losing this one doesn’t lock you out.",
+    "Add a passkey to sign in with your fingerprint or face, your phone, or a security key.",
+    "Add a second passkey, such as a YubiKey or your phone, so that losing this one doesn’t lock you out.",
   ];
 
-  function passkeyRow({ id, label, createdAt, usedAt }: Passkey, isOnly: boolean) {
+  /** What the labels from netlify/lib/passkeys.ts mean. */
+  const KINDS: Record<string, string> = {
+    "Synced passkey": "Works on every device that shares your saved passwords",
+    "This device": "Only works on the device that made it",
+    "Security key": "Works wherever you plug it in or tap it",
+  };
+
+  /**
+   * The passkey this browser signed in with, if that's how. An older session doesn't say which it
+   * was, but with only one passkey there's no doubt.
+   */
+  function passkeyInUse({ signedInWith: { by, passkey } }: Account, here: Passkey[]) {
+    if (by !== "passkey") return;
+    if (passkey) return here.find(({ id }) => id === passkey);
+    return here.length === 1 ? here[0] : undefined;
+  }
+
+  function passkeyRow(
+    { id, label, createdAt, usedAt }: Passkey,
+    isInUse: boolean,
+    isOnly: boolean,
+  ) {
     const used = usedAt ? `, last used ${timeAgo(usedAt)}` : "";
-    const about = make("small", {}, `Added ${timeAgo(createdAt)}${used}`);
-    const row = make("li", {}, make("div", {}, label, about));
+    const about = make("div", {}, make("span", { className: "name" }, label));
+    if (isInUse) about.append(make("span", { className: "now" }, "Signed in with this"));
+    if (KINDS[label]) about.append(make("small", {}, KINDS[label]));
+    about.append(make("small", {}, `Added ${timeAgo(createdAt)}${used}`));
+    const row = make("li", {}, about);
     if (!isOnly) {
       row.append(
         removeButton("Remove", {
@@ -127,30 +165,45 @@ import Studio from "../../layouts/Studio.astro";
     return row;
   }
 
+  function passwordRow(hasPasskey: boolean) {
+    const about = hasPasskey
+      ? "Still works. Once you’ve used a passkey, turn it off so that a leak can’t let anyone in."
+      : "Still works. You can turn it off once you have a passkey.";
+    const row = make("li", {}, make("div", {}, "Password", make("small", {}, about)));
+    if (hasPasskey) {
+      row.append(
+        removeButton("Turn off the password", {
+          question: "Turn it off? You’ll need a passkey from now on.",
+          path: "account/password",
+          then: load,
+        }),
+      );
+    }
+    return row;
+  }
+
   async function load() {
     const [account, { connections }] = await Promise.all([
       call<Account>("GET", "account"),
       call<{ connections: Connection[] }>("GET", "connections"),
     ]);
-    const { me } = account;
+    const { me, signedInWith } = account;
+    const here = passkeysHere(account);
+    const inUse = passkeyInUse(account, here);
     find("#name").textContent = me.name;
     find("#role").textContent = ROLES[me.role];
-    const here = passkeysHere(account);
-    find("#passkeys").replaceChildren(...here.map((key) => passkeyRow(key, here.length === 1)));
+    const way = signedInWith.by === "password" ? "the password" : "a passkey";
+    find("#signed-in").textContent = `Signed in with ${way}`;
+    find("#how").textContent = inUse ? `${inUse.label}, on this browser` : "On this browser";
+
+    const ways = here.map((key) => passkeyRow(key, key === inUse, here.length === 1));
+    if (account.password) ways.push(passwordRow(here.length > 0));
+    find("#ways").replaceChildren(...ways);
     find("#advice").textContent = ADVICE[here.length] ?? "";
-    find("#password").hidden = !account.password;
-    find("#password-actions").hidden = here.length === 0;
-    find("#password-actions").replaceChildren(
-      removeButton("Turn off the password", {
-        question: "Turn it off? You’ll need a passkey from now on.",
-        path: "account/password",
-        then: load,
-      }),
-    );
     const apps = connections.filter(({ expires }) => !expires);
     const tokens = connections.filter(({ expires }) => expires);
     find("#connections").replaceChildren(...apps.map(connectionRow));
-    find("#no-connections").hidden = apps.length > 0;
+    find<HTMLDetailsElement>("#connect").open ||= apps.length === 0;
     find("#tokens").replaceChildren(...tokens.map(connectionRow));
     for (const box of document.querySelectorAll<HTMLInputElement>("#new-token [name=can]")) {
       const { value } = box;
@@ -170,6 +223,16 @@ import Studio from "../../layouts/Studio.astro";
       showToast("Passkey added");
     }),
   );
+
+  find("#sign-out").addEventListener("click", async () => {
+    try {
+      await call("DELETE", "session");
+      setRole(null);
+      location.assign("/studio/");
+    } catch (error) {
+      showToast((error as Error).message, { isProblem: true }); // so I don't walk away still signed in
+    }
+  });
 
   find("#sign-out-others").addEventListener("click", () =>
     attempt(async () => {
@@ -213,3 +276,28 @@ import Studio from "../../layouts/Studio.astro";
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   });
 </script>
+
+<style>
+  /* The green dot that marks today on the home page's timeline. */
+  #account :global(.now)::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--link);
+  }
+  /* Room for the words above to stay on one line, with the button below them if need be. */
+  .box li:first-child > div {
+    flex-basis: 210px;
+  }
+  #ways :global(.name) {
+    margin-right: 12px;
+  }
+  #ways :global(.now) {
+    display: inline-block;
+    color: var(--link);
+    font-size: 14px;
+  }
+</style>

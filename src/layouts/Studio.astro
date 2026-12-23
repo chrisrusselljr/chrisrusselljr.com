@@ -2,7 +2,7 @@
 // The shell around the private pages. Visitors never see these, so they get their own
 // top bar and more room than the public site.
 import ExternalLink from "@lucide/astro/icons/external-link";
-import LogOut from "@lucide/astro/icons/log-out";
+import Menu from "@lucide/astro/icons/menu";
 import Icons from "../components/Icons.astro";
 import Theme from "../components/Theme.astro";
 import ThemeSwitch from "../components/ThemeSwitch.astro";
@@ -25,8 +25,8 @@ const links: { href: string; label: string; isMine?: true }[] = [
   { href: "/studio/contacts/", label: "Contacts", isMine: true },
   { href: "/studio/stats/", label: "Readers" },
   { href: "/studio/people/", label: "People", isMine: true }, // only I can open it
-  { href: "/studio/account/", label: "Account" },
 ];
+const current = (href: string) => (Astro.url.pathname === href ? "page" : undefined);
 ---
 
 <!doctype html>
@@ -42,27 +42,39 @@ const links: { href: string; label: string; isMine?: true }[] = [
   <body class:list={["studio", { fills }]}>
     <header class="bar">
       <slot name="bar">
-        {/* Not a nav element, which global.css styles for the public site. The links show once signed in. */}
-        <div class="pages" role="navigation" aria-label="Studio">
-          {links.map(({ href, label, isMine }) => (
-            <a
-              href={href}
-              aria-current={Astro.url.pathname === href ? "page" : undefined}
-              data-owner-only={isMine}
-              hidden
-            >
-              {label}
-            </a>
-          ))}
-        </div>
-        <a href="/" aria-label="View site">
-          <span class="label">View site</span>
-          <ExternalLink size={15} aria-hidden="true" />
-        </a>
-        <button type="button" id="sign-out" class="quiet" aria-label="Sign out" hidden>
-          <span class="label">Sign out</span>
-          <LogOut size={16} class="small-only" aria-hidden="true" />
+        <button
+          type="button"
+          id="menu"
+          class="quiet"
+          aria-expanded="false"
+          aria-controls="links"
+          hidden
+        >
+          <Menu size={18} aria-hidden="true" />
+          Menu
         </button>
+        <div id="links">
+          {/* Not a nav element, which global.css styles for the public site. The links show once signed in. */}
+          <div class="pages" role="navigation" aria-label="Studio">
+            {links.map(({ href, label, isMine }) => (
+              <a href={href} aria-current={current(href)} data-owner-only={isMine} hidden>
+                {label}
+              </a>
+            ))}
+          </div>
+          <a
+            href="/studio/account/"
+            class="account"
+            aria-current={current("/studio/account/")}
+            hidden
+          >
+            Account
+          </a>
+          <a href="/">
+            View site
+            <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        </div>
       </slot>
       <ThemeSwitch />
     </header>
@@ -74,28 +86,30 @@ const links: { href: string; label: string; isMine?: true }[] = [
 </html>
 
 <script>
-  import { canSignIn, isOwner, setRole } from "../lib/owner";
-  import { showToast } from "../scripts/toast";
-  import { call } from "../studio/api";
+  import { canSignIn, isOwner } from "../lib/owner";
 
-  const button = document.querySelector<HTMLButtonElement>("#sign-out");
-  if (button) {
+  // The editor has a bar of its own, without these.
+  const menu = document.querySelector<HTMLButtonElement>("#menu");
+  if (menu) {
+    const links = document.querySelector<HTMLElement>("#links")!;
     const showLinks = () => {
-      button.hidden = !canSignIn();
-      for (const link of document.querySelectorAll<HTMLElement>(".pages a")) {
+      menu.hidden = !canSignIn();
+      for (const link of links.querySelectorAll<HTMLElement>(".pages a, .account")) {
         link.hidden = "ownerOnly" in link.dataset ? !isOwner() : !canSignIn();
       }
     };
     showLinks();
     addEventListener("signed-in", showLinks);
-    button.addEventListener("click", async () => {
-      try {
-        await call("DELETE", "session");
-        setRole(null);
-        location.assign("/studio/");
-      } catch (error) {
-        showToast((error as Error).message, { isProblem: true }); // so I don't walk away still signed in
-      }
+
+    const open = (isOpen: boolean) => (menu.ariaExpanded = String(isOpen));
+    menu.addEventListener("click", () => open(menu.ariaExpanded !== "true"));
+    document.addEventListener("click", ({ target }) => {
+      if (!menu.contains(target as Node) && !links.contains(target as Node)) open(false);
+    });
+    document.addEventListener("keydown", ({ key }) => {
+      if (key !== "Escape" || menu.ariaExpanded !== "true") return;
+      open(false);
+      menu.focus();
     });
   }
 </script>

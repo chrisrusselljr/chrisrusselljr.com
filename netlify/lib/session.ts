@@ -27,10 +27,13 @@ export const session = refusals(async (request, context) => {
   if (!ownerKey()) return fail(503, "Set GUESTBOOK_KEY to at least 12 characters first.");
 
   const body = (await readJson(request, MAX_LENGTH)) ?? {};
-  if (body.passkey)
-    return signIn(await usePasskey(request, body.passkey, context), request, context);
+  if (body.passkey) {
+    const person = await usePasskey(request, body.passkey, context);
+    return signIn(person, request, context, "passkey", body.passkey.id);
+  }
   if (body.newPasskey) {
-    return signIn(await savePasskey(request, body.newPasskey, context), request, context);
+    const person = await savePasskey(request, body.newPasskey, context);
+    return signIn(person, request, context, "passkey", body.newPasskey.id);
   }
   if (typeof body.invite === "string") {
     const { cookie, ...asked } = await askToJoin(request, body.invite, context);
@@ -41,8 +44,17 @@ export const session = refusals(async (request, context) => {
 });
 
 /** Signing in again replaces the session, so an older one can't be left behind. */
-async function signIn(person: Person, request: Request, context: Context, by?: Way) {
+async function signIn(
+  person: Person,
+  request: Request,
+  context: Context,
+  by: Way,
+  passkey?: string,
+) {
   await endSession(request, context);
   const { name, role } = person;
-  return withCookies(reply({ me: { name, role } }), await startSession(person, context, by));
+  return withCookies(
+    reply({ me: { name, role } }),
+    await startSession(person, context, by, passkey),
+  );
 }

@@ -61,6 +61,15 @@ export interface Passkey {
 /** How someone signed in. Only I have a password, and only until I turn it off. */
 export type Way = "passkey" | "password";
 
+interface SignedInWith {
+  by: Way;
+  /** Which passkey, so the account page can point it out. */
+  passkey?: string;
+}
+interface Session extends SignedInWith {
+  createdAt: string;
+}
+
 export interface Person {
   id: string;
   name: string;
@@ -149,15 +158,11 @@ export function openAccounts(site: Pick<Context, "deploy">) {
       await removeAll(await keys(`sessions/${id}/`));
     },
 
-    async addSession(person: string, expires: number, hash: string, by: Way) {
-      const session = { createdAt: new Date().toISOString(), by };
+    async addSession(person: string, expires: number, hash: string, how: SignedInWith) {
+      const session: Session = { createdAt: new Date().toISOString(), ...how };
       await blobs.setJSON(sessionKey(person, expires, hash), session);
     },
-    findSession: (
-      person: string,
-      expires: number,
-      hash: string,
-    ): Promise<{ createdAt: string; by: Way } | null> =>
+    findSession: (person: string, expires: number, hash: string): Promise<Session | null> =>
       blobs.get(sessionKey(person, expires, hash), { type: "json" }),
     endSession: (person: string, expires: number, hash: string) =>
       blobs.delete(sessionKey(person, expires, hash)),
