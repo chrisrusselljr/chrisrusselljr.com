@@ -30,30 +30,33 @@ test("I plan a launch, copy a link, and see who came and tried it", async ({ pag
   const link = new URL(await page.evaluate(() => navigator.clipboard.readText()));
   expect(link.pathname + link.search).toBe(`${pathOf(project)}?utm_source=hacker-news`);
 
-  // Someone else follows it, and tries the project.
-  const visitor = await browser.newContext();
-  const theirs = await visitor.newPage();
-  await theirs.goto(link.pathname + link.search);
-  const button = theirs.locator(`[data-count="try-${project.slug}"]`).first();
-  test.skip(!(await button.count()), "this copy's project has nothing to download");
-  await button.evaluate((element) => {
-    element.addEventListener("click", (event) => event.preventDefault());
-    (element as HTMLElement).click();
-  });
-  const counted = theirs.waitForRequest("**/api/count");
-  await theirs.evaluate(() => {
-    Object.defineProperty(document, "visibilityState", { value: "hidden" });
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
-  await counted;
-  await visitor.close();
+  // Someone else follows it, and tries the project, if this copy's project has something to download.
+  if (project.app) {
+    const visitor = await browser.newContext();
+    const theirs = await visitor.newPage();
+    await theirs.goto(link.pathname + link.search);
+    const button = theirs.locator(`[data-count="try-${project.slug}"]`).first();
+    await button.evaluate((element) => {
+      element.addEventListener("click", (event) => event.preventDefault());
+      (element as HTMLElement).click();
+    });
+    const counted = theirs.waitForRequest("**/api/count");
+    await theirs.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { value: "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await counted;
+    await visitor.close();
 
-  const row = page.locator("#places").getByRole("row").filter({ hasText: "Hacker News" });
-  await expect(async () => {
-    await page.reload();
-    await expect(row).toContainText(/Hacker News\s*[1-9]\d*\s*[1-9]/);
-  }).toPass(SLOW);
+    const row = page.locator("#places").getByRole("row").filter({ hasText: "Hacker News" });
+    await expect(async () => {
+      await page.reload();
+      await expect(row).toContainText(/Hacker News\s*[1-9]\d*\s*[1-9]/);
+    }).toPass(SLOW);
+  }
 
+  await page.reload(); // takes away the pop-up, which can't be read while it fades
+  await expect(page.getByRole("heading", { name: "Where to post it" })).toBeVisible(SLOW);
   await expectAccessible(page);
   const size = page.viewportSize()!;
   for (const width of [320, 700, 860]) {
