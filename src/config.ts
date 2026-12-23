@@ -46,5 +46,7 @@ export const RESUME_DESCRIPTION =
   "Buyer, supply chain analyst, then senior software engineer at SpaceX. What I’ve built in procurement systems and AI agents, role by role.";
 
 export const LINKEDIN = "https://www.linkedin.com/in/chrisrusselljr/";
+/** Can be empty, and then nothing links to it. */
+export const X: string = "https://x.com/chrisrusselljr";
 export const GITHUB = "https://github.com/chrisrusselljr";
 export const EMAIL = "chris.russell02@gmail.com";
