@@ -595,6 +595,21 @@ test("Claude sees what changed since the published post, or between two copies",
   assert.match((await use("compare_draft", { id: "nope" })).text, /doesn't exist/);
 });
 
+test("a comparison with an earlier copy shows the edit, and a note that changed", async (t) => {
+  const use = await claude();
+  const { data: made } = await use("create_draft", { ...READY, note: "Look at this." });
+  const { id } = made;
+  // Edits close together are one copy, so this one is later.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 11 * 60 * 1000 });
+  const { data: noted } = await use("update_draft", { id, version: made.version, note: "Done." });
+  const { data: first } = await use("compare_draft", { id });
+  assert.deepEqual(first.note, { from: "Look at this.", to: "Done." });
+  assert.deepEqual([first.same, first.body], [false, []]);
+  await use("update_draft", { id, version: noted.version, body: "Rewritten." });
+  const { data: second } = await use("compare_draft", { id });
+  assert.match(second.body[0], /^\+Rewritten\.$/m);
+});
+
 test("only an image that nothing could still need can be deleted", async (t) => {
   const use = await claude(true);
   const dot = { create: { width: 8, height: 6, channels: 3, background: "red" } } as const;
