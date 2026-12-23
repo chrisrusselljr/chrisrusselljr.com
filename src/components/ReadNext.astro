@@ -1,5 +1,6 @@
 ---
 // The end of a post: who wrote it, and what to read next.
+import FollowLinks from "./FollowLinks.astro";
 import { DESCRIPTION, NAME } from "../config";
 import { readNext } from "../lib/posts";
 import { curlQuotes } from "../lib/text";
@@ -14,7 +15,7 @@ const posts = await readNext(Astro.props.path, Astro.locals.netlify?.context);
 
 <section aria-labelledby="read-next">
   <p>
-    Written by <a href="/">{NAME}</a> {DESCRIPTION}
+    Written by <a href="/">{NAME}</a> {DESCRIPTION} <FollowLinks />
   </p>
   <h2 id="read-next">Read next</h2>
   <ul>

@@ -1,0 +1,18 @@
+---
+// Where to follow me. The page it's on is counted with each click, but not whether someone followed.
+import { LINKEDIN, X } from "../config";
+---
+
+Follow me on{" "}
+<a href={LINKEDIN} rel="me" target="_blank" data-count="follow-linkedin">
+  LinkedIn
+</a>
+{X && (
+  <>
+    {" or "}
+    <a href={X} rel="me" target="_blank" data-count="follow-x">
+      X
+    </a>
+  </>
+)}
+for more.
