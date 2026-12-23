@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { EMAIL } from "../../src/config.ts";
 import { caughtEmails, signIn } from "./fixtures.ts";
+import { POST } from "../posts.ts";
 
 const PAGES = [
   "/",
@@ -12,7 +13,7 @@ const PAGES = [
   "/agents/",
   "/nowhere/",
   "/blog/",
-  "/blog/empowerment/",
+  `/blog/${POST}/`,
 ];
 
 const toast = (page: Page) => page.locator("#toast");

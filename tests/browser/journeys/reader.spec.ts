@@ -1,7 +1,11 @@
 /** Someone who came to read: from a shared link, from the home page, or by following along. */
 import { expect, test } from "@playwright/test";
+import { NAME } from "../../../src/config.ts";
+import { FILE_POSTS } from "../../../src/file-posts.ts";
+import { curlQuotes } from "../../../src/lib/text.ts";
+import { FIRST_POST, LONG_POST } from "../../posts.ts";
 
-const POST = "/blog/five-tips-for-effective-team-members/";
+const POST = `/blog/${LONG_POST}/`;
 
 test("a shared link opens on the post, and leads on to the rest of the site", async ({ page }) => {
   await page.goto(`${POST}?utm_source=linkedin`, { referer: "https://www.linkedin.com/" });
@@ -9,13 +13,13 @@ test("a shared link opens on the post, and leads on to the rest of the site", as
   // Before scrolling: what this is, who wrote it, how long it takes, and the first words.
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
   const article = page.getByRole("article");
-  await expect(article.getByRole("link", { name: "Chris Russell Jr." })).toBeInViewport();
+  await expect(article.getByRole("link", { name: NAME })).toBeInViewport();
   await expect(article.getByText(/^\d+ min read$/)).toBeInViewport();
   await expect(article.locator(".prose > :first-child")).toBeInViewport();
 
   // Curious about the author, then back to where they were.
-  await article.getByRole("link", { name: "Chris Russell Jr." }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Chris Russell Jr.");
+  await article.getByRole("link", { name: NAME }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(NAME);
   await page.goBack();
   await expect(page).toHaveURL(`${POST}?utm_source=linkedin`);
 
@@ -30,8 +34,11 @@ test("a shared link opens on the post, and leads on to the rest of the site", as
 
 test("the home page leads to a post in one step", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("main").getByRole("link", { name: "Don’t Ask for Feedback" }).click();
-  await expect(page).toHaveURL("/blog/dont-ask-for-feedback/");
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: curlQuotes(FILE_POSTS[FIRST_POST]) })
+    .click();
+  await expect(page).toHaveURL(`/blog/${FIRST_POST}/`);
   await expect(page.getByRole("article")).toBeVisible();
 });
 

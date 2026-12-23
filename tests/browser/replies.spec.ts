@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { signIn } from "./fixtures.ts";
+import { POST } from "../posts.ts";
 
 test("I look after replies from the studio", async ({ page, request, baseURL }, { project }) => {
   test.slow(); // the local server prepares each page the first time it's opened
-  const post = "empowerment";
+  const post = POST;
   const [person, agent] = [`Ada on ${project.name}`, `Bot on ${project.name}`];
   // HTML has to show as text, and never run.
   const message = `Good point from ${project.name} <img src=x onerror="document.title='hacked'">`;
