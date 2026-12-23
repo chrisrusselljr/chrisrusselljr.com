@@ -40,7 +40,9 @@ function listPages() {
     const picked = select.value;
     select.replaceChildren(
       select.options[0],
-      ...growth.pages.map(({ path }) => make("option", { value: path }, path)),
+      ...growth.pages.map(({ path }) =>
+        make("option", { value: path }, path === "/" ? "/ (home)" : path),
+      ),
     );
     select.value = picked;
   }
