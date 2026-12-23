@@ -28,15 +28,22 @@
   const status = notice.querySelector<HTMLElement>("[role=status]")!;
 
   // A moment later, so that it doesn't compete with the page itself.
-  if (shouldAsk() && location.pathname !== "/privacy/") {
-    setTimeout(() => (notice.hidden = false), 1500);
+  if (location.pathname !== "/privacy/") {
+    setTimeout(() => (notice.hidden = !shouldAsk() || isAskedHere()), 1500);
   }
+  /** Whether the box beside "Continue with Google" is on the screen. One question at a time. */
+  function isAskedHere() {
+    const box = document.querySelector(".remember-account:not([hidden])");
+    const { top, bottom } = box?.getBoundingClientRect() ?? { top: Infinity, bottom: 0 };
+    return top < innerHeight && bottom > 0;
+  }
+  // They can also answer beside "Continue with Google".
+  addEventListener("remember-answer", () => (notice.hidden = true));
   for (const button of notice.querySelectorAll<HTMLButtonElement>("[data-answer]")) {
     button.addEventListener("click", async () => {
       status.textContent = "";
       try {
         await sendAnswer(button.dataset.answer as "yes" | "no");
-        notice.hidden = true;
       } catch (error) {
         status.textContent = (error as Error).message;
       }

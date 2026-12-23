@@ -241,6 +241,15 @@ body.studio {
   }
 }
 
+/* Someone's Google picture. */
+.face {
+  width: 28px;
+  height: 28px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
 /* Lists of posts, and of what visitors sent. A row's quiet button lines up with its edge. */
 .rows {
   list-style: none;

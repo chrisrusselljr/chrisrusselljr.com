@@ -23,15 +23,15 @@ import Studio from "../../layouts/Studio.astro";
 
 <script>
   import type { Contact } from "../../../netlify/functions/studio-contacts.mts";
-  import { call, find, make, timeAgo } from "../../studio/api";
+  import { call, face, find, make, timeAgo } from "../../studio/api";
   import { attempt, removeButton } from "../../studio/rows";
 
-  function row({ source, id, email, name, message, createdAt, post, reader }: Contact) {
+  function row({ source, id, email, name, picture, message, createdAt, post, reader }: Contact) {
     const where = {
       guestbook: make("a", { href: "/guestbook/" }, "In the guestbook"),
       replies: make("a", { href: `/blog/${post}/#replies` }, "In a reply"),
       subscribers: "Wants new posts by email",
-      readers: "Wrote to you privately",
+      readers: "In their history",
     }[source];
     return make(
       "li",
@@ -39,6 +39,7 @@ import Studio from "../../layouts/Studio.astro";
       make(
         "div",
         {},
+        ...face(picture),
         ...(name ? [make("strong", {}, name), " "] : []),
         make("a", { href: `mailto:${encodeURIComponent(email).replace("%40", "@")}` }, email),
         ...(message ? [make("p", {}, message)] : []),

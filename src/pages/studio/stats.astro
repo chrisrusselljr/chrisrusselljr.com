@@ -91,7 +91,7 @@ import Studio from "../../layouts/Studio.astro";
   import type { PostSummary, Summary } from "../../../netlify/lib/report";
   import type { openRemembered } from "../../../netlify/lib/remembered";
   import { isOwner } from "../../lib/owner";
-  import { call, find, make, timeAgo } from "../../studio/api";
+  import { call, face, find, make, timeAgo } from "../../studio/api";
   import { attempt } from "../../studio/rows";
 
   const range = find<HTMLSelectElement>("#days");
@@ -196,17 +196,25 @@ import Studio from "../../layouts/Studio.astro";
     fill(
       "#readers",
       ["Reader", "Last here", "Days", "Pages"],
-      readers.map(({ id, emails, city, place, device, browser, last, days, views }) => {
-        const where = [city, place].filter(Boolean).join(", ") || "Somewhere";
-        const link = make("a", { href: `/studio/history/?reader=${id}` }, emails[0] ?? where);
-        const about = [emails[0] && where, `${device}, ${browser}`].filter(Boolean).join(". ");
-        return [
-          make("div", {}, link, make("small", {}, about)),
-          last ? day(last) : "",
-          number(days),
-          number(views),
-        ];
-      }),
+      readers.map(
+        ({ id, name, picture, emails, city, place, device, browser, last, days, views }) => {
+          const where = [city, place].filter(Boolean).join(", ") || "Somewhere";
+          const link = make(
+            "a",
+            { href: `/studio/history/?reader=${id}` },
+            name ?? emails[0] ?? where,
+          );
+          const about = [name && emails[0], (name ?? emails[0]) && where, `${device}, ${browser}`]
+            .filter(Boolean)
+            .join(". ");
+          return [
+            make("div", {}, ...face(picture), link, make("small", {}, about)),
+            last ? day(last) : "",
+            number(days),
+            number(views),
+          ];
+        },
+      ),
     );
     find("#remembered").hidden = false;
   }

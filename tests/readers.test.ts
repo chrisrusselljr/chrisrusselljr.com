@@ -11,6 +11,7 @@ import studioReaders from "../netlify/functions/studio-readers.mts";
 import submit from "../netlify/functions/submit.mts";
 import { openRemembered } from "../netlify/lib/remembered.ts";
 import { summarize } from "../netlify/lib/report.ts";
+import { seal } from "../netlify/lib/auth.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
 
@@ -227,4 +228,149 @@ test("a person is deleted a year after their last visit", async () => {
   mock.timers.setTime(now + 700 * DAY);
   await openRemembered(context).clearOld();
   assert.deepEqual(await keys(), []);
+});
+
+const PICTURE = "https://lh3.googleusercontent.com/a/ada";
+const ada = { account: "1", name: "Ada Lovelace", email: "ada@example.com", picture: PICTURE };
+
+/** The cookie of someone who's signed in with Google. */
+async function google(visitor: object = ada) {
+  process.env.GOOGLE_SIGN_IN_ID = "id";
+  process.env.GOOGLE_SIGN_IN_SECRET = "secret";
+  return `__Host-visitor=${await seal("visitor", visitor, 60, context)}`;
+}
+/** Ticks the box, and returns the reader's cookie. */
+async function linkGoogle(cookie: string, headers: Headers = {}) {
+  const ticked = request("POST", "/api/reader", { account: true }, { cookie, ...headers });
+  const response = await reader(ticked, context);
+  return { status: response.status, cookie: response.headers.get("set-cookie")?.split(";")[0]! };
+}
+const listReaders = async () => (await (await studio("GET", "readers")).json()).readers;
+const fullHistory = async (id: string) => {
+  const cookie = await signInAs("owner", context);
+  const asked = request("GET", `/api/studio/readers?id=${id}`, undefined, { cookie });
+  return (await studioReaders(asked, context)).json();
+};
+
+test("signing in with Google isn't a yes, and neither is an ordinary yes a link", async () => {
+  const visitor = await google();
+  await open(view(), { cookie: visitor });
+  await send("/api/guestbook/sign", { message: "Hi", asVisitor: "yes" }, { cookie: visitor });
+  assert.deepEqual(await keys(), []);
+
+  const cookie = await sayYes({ cookie: visitor });
+  await send(
+    "/api/guestbook/sign",
+    { message: "Hi", asVisitor: "yes" },
+    {
+      cookie: `${visitor}; ${cookie}`,
+    },
+  );
+  const { account, emails } = await kept(cookie);
+  assert.deepEqual([account, emails], [null, []]);
+});
+
+test("someone who links Google is a person, with what they read and wrote", async () => {
+  const visitor = await google();
+  const { status, cookie } = await linkGoogle(visitor);
+  assert.equal(status, 201);
+  await open(view(), { cookie });
+  const note = { message: "Lovely site", asVisitor: "yes" };
+  await send("/api/guestbook/sign", note, { cookie: `${visitor}; ${cookie}` });
+
+  const [person] = await listReaders();
+  assert.deepEqual([person.name, person.picture, person.emails], [ada.name, PICTURE, [ada.email]]);
+  const { wrote, visits } = await fullHistory(person.id);
+  assert.equal(visits.length, 1);
+  assert.deepEqual([wrote[0].page, wrote[0].message], ["/guestbook/", "Lovely site"]);
+  const { contacts } = await (await studio("GET", "contacts")).json();
+  assert.deepEqual([contacts[0].picture, contacts[0].reader], [PICTURE, person.id]);
+});
+
+test("two browsers with one Google account are one person, but can't see each other", async () => {
+  const visitor = await google();
+  const [phone, laptop] = [await linkGoogle(visitor), await linkGoogle(visitor)];
+  const other = await linkGoogle(await google({ account: "2", name: "Grace" }));
+  await open(view({ path: "/blog/" }), { cookie: phone.cookie });
+  await open(view(), { cookie: laptop.cookie });
+
+  const readers = await listReaders();
+  assert.equal(readers.length, 2);
+  const person = readers.find(({ name }: { name: string }) => name === ada.name);
+  const { contacts } = await (await studio("GET", "contacts")).json();
+  assert.deepEqual(
+    contacts.map(({ email }: { email: string }) => email),
+    [ada.email],
+  );
+  assert.equal(person.views, 2);
+  assert.equal((await fullHistory(person.id)).visits.length, 2);
+  assert.equal((await kept(phone.cookie)).visits.length, 1);
+
+  const forget = request("DELETE", "/api/reader", undefined, { cookie: phone.cookie });
+  await reader(forget, context);
+  assert.equal(await kept(laptop.cookie), null);
+  assert.equal((await kept(other.cookie)).account.name, "Grace");
+  assert.deepEqual((await listReaders()).length, 1);
+});
+
+test("two people who share a browser aren't mixed up", async () => {
+  const visitor = await google();
+  const laptop = await linkGoogle(visitor);
+  const shared = await linkGoogle(visitor);
+  await open(view({ path: "/blog/" }), { cookie: shared.cookie });
+
+  const grace = await google({ account: "2", name: "Grace", email: "grace@example.com" });
+  const theirs = await linkGoogle(`${grace}; ${shared.cookie}`);
+  assert.notEqual(theirs.cookie, shared.cookie);
+  const { account, emails, visits } = await kept(theirs.cookie);
+  assert.deepEqual([account.name, emails.length, visits], ["Grace", 1, []]);
+  // Ticking it again with the same account keeps the history.
+  assert.equal((await linkGoogle(`${grace}; ${theirs.cookie}`)).cookie, theirs.cookie);
+
+  await reader(request("DELETE", "/api/reader", undefined, { cookie: laptop.cookie }), context);
+  assert.equal(await kept(shared.cookie), null);
+  const people = await listReaders();
+  assert.deepEqual(
+    people.map(({ name }: { name: string }) => name),
+    ["Grace"],
+  );
+});
+
+test("a body that isn't an object is only a yes", async () => {
+  const odd = new Request(`${ORIGIN}/api/reader`, {
+    method: "POST",
+    headers: { origin: ORIGIN },
+    body: "null",
+  });
+  assert.equal((await reader(odd, context)).status, 201);
+});
+
+test("deleting a person takes their Google account and email from every browser", async () => {
+  const visitor = await google();
+  await linkGoogle(visitor);
+  const { cookie } = await linkGoogle(visitor);
+  const note = { message: "Hi", asVisitor: "yes" };
+  await send("/api/guestbook/sign", note, { cookie: `${visitor}; ${cookie}` });
+  const [{ id }] = await listReaders();
+  assert.equal((await studio("DELETE", "readers", { id })).status, 200);
+  assert.deepEqual(await keys(), []);
+  assert.deepEqual((await (await studio("GET", "contacts")).json()).contacts, []);
+});
+
+test("Google is only linked for someone signed in, from this site, whose browser allows it", async () => {
+  assert.equal((await linkGoogle("")).status, 401);
+  const visitor = await google();
+  assert.equal((await linkGoogle(visitor, { "sec-gpc": "1" })).status, 409);
+  assert.equal((await linkGoogle(visitor, { origin: "https://evil.test" })).status, 403);
+  assert.deepEqual(await keys(), []);
+});
+
+test("a link made while someone is being forgotten doesn't stay", async () => {
+  for (let round = 0; round < 5; round++) {
+    const cookie = await sayYes();
+    const forget = request("DELETE", "/api/reader", undefined, { cookie });
+    const id = cookie.split("=")[1];
+    await Promise.all([openRemembered(context).linkAccount(id, ada), reader(forget, context)]);
+    assert.deepEqual(await keys(), []);
+  }
 });

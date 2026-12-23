@@ -28,11 +28,14 @@ import {
 import { tidyLine } from "./moderation.ts";
 
 export interface Visitor {
-  /** Google's number for the account. It never changes, and nobody is shown it. */
+  /** Google's number for the account. It never changes. Only they can see it, in the copy
+   * of what's kept about them. */
   account: string;
   name: string;
   /** Only ever shown to them and to me. Missing if Google hasn't checked that it's theirs. */
   email?: string;
+  /** The address of their picture, on Google's server. */
+  picture?: string;
 }
 
 /** What has to be the same when someone comes back from Google. */
@@ -146,7 +149,16 @@ async function askGoogle(code: string | null, trip: Trip, request: Request): Pro
   const name = tidyLine(payload.name).slice(0, MAX_NAME).trim();
   if (!name) throw new Error("That account has no name.");
   const email = payload.email_verified === true ? tidyLine(payload.email) : "";
-  return { account: payload.sub!, name, email: email || undefined };
+  const picture = checkPicture(payload.picture);
+  return { account: payload.sub!, name, email: email || undefined, picture };
+}
+
+/** A picture's address, if it's really on Google's server. */
+function checkPicture(value: unknown) {
+  const url = typeof value === "string" && value.length <= 500 ? URL.parse(value) : null;
+  const isGoogles = url?.hostname.endsWith(".googleusercontent.com");
+  const isPlain = url?.protocol === "https:" && !url.username && !url.password;
+  return url && isGoogles && isPlain ? url.href : undefined;
 }
 
 /** Who's signed in with Google, or null. Anything else in the browser's cookies is ignored. */

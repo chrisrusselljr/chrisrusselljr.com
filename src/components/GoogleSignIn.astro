@@ -2,6 +2,7 @@
 // Lets someone sign in with Google instead of typing their name and email. It goes at the top of a
 // form that has both. Without the settings in netlify/lib/visitors.ts it isn't there at all.
 import { isGoogleOn } from "../../netlify/lib/visitors.ts";
+import RememberAccount from "./RememberAccount.astro";
 ---
 
 {isGoogleOn() && (
@@ -29,6 +30,7 @@ import { isGoogleOn } from "../../netlify/lib/visitors.ts";
         Continue with Google
       </a>
       <small>Or type your name. You don’t need an account.</small>
+      <RememberAccount />
     </div>
     <p class="who" hidden>
       Posting as <strong />
@@ -42,6 +44,7 @@ import { isGoogleOn } from "../../netlify/lib/visitors.ts";
 )}
 
 <script>
+  import { finishTick } from "../lib/remember-account";
   import { forgetSignIn, hasSignedIn, keepText, restoreText } from "../lib/visitor";
 
   type Visitor = { name: string; email?: string };
@@ -115,6 +118,7 @@ import { isGoogleOn } from "../../netlify/lib/visitors.ts";
       show(null);
     });
 
+    finishTick(outcome === "#signed-in");
     if (outcome === "#sign-in-failed") {
       find(".problem").textContent = "Google didn’t sign you in. Try again, or type your name.";
     }

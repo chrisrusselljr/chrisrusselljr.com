@@ -13,11 +13,15 @@ flowchart LR
 
 - **It's apart from the studio.** A visitor's sign-in has its own cookie and its own kind of token, so it
   can't open the studio, even with my own email address.
-- **Nothing is stored** until someone posts. The name and email stay in a cookie in their browser, which
-  scripts can't read, for 30 days or until they sign out.
-- **No page loads anything from Google.** The button is a link, and the server does the rest.
+- **Nothing is stored** until someone posts or asks to be remembered. The name, email and picture stay in
+  a cookie in their browser, which scripts can't read, for 30 days or until they sign out.
+- **Visitors' pages load nothing from Google.** The button is a link, and the server does the rest. Only
+  the studio shows the pictures of people who linked their account.
+- **Signing in isn't a yes to being remembered.** That's a box of its own, never ticked for them, and not
+  shown to someone who said no. [Who's reading](stats.md) has the rest.
 - **People can delete what they wrote** while they're signed in. Google's number for their account says
-  what's theirs. It's kept apart from the note or reply, and nobody is shown it.
+  what's theirs. It's kept apart from the note or reply. Only someone who links their account sees it, in
+  the copy of what's kept about them.
 - **It doesn't prove who someone is,** because a Google account can have any name. An account with my name
   is turned away unless it has my address too.
 

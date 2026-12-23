@@ -21,12 +21,16 @@ import Studio from "../../layouts/Studio.astro";
 
 <script>
   import type { AgentHistory } from "../../../netlify/lib/agent-history";
-  import type { openRemembered } from "../../../netlify/lib/remembered";
+  import type { listWritten, openRemembered } from "../../../netlify/lib/remembered";
   import { isOwner } from "../../lib/owner";
-  import { call, find, make, timeAgo } from "../../studio/api";
+  import { call, face, find, make, timeAgo } from "../../studio/api";
   import { attempt } from "../../studio/rows";
 
-  type Reader = NonNullable<Awaited<ReturnType<ReturnType<typeof openRemembered>["history"]>>>;
+  type Reader = NonNullable<
+    Awaited<ReturnType<ReturnType<typeof openRemembered>["fullHistory"]>>
+  > & {
+    wrote: Awaited<ReturnType<typeof listWritten>>;
+  };
   type Visit = Reader["visits"][number];
 
   const query = new URLSearchParams(location.search);
@@ -75,6 +79,9 @@ import Studio from "../../layouts/Studio.astro";
     );
   }
 
+  const wroteRow = ({ page, message, createdAt }: Reader["wrote"][number]) =>
+    row(make("a", { href: page }, `Wrote on ${page}`), moment(createdAt), message);
+
   function offerToDelete(label: string, question: string, path: string, body: object) {
     const button = find("#forget");
     button.textContent = label;
@@ -90,10 +97,11 @@ import Studio from "../../layouts/Studio.astro";
 
   async function showReader(id: string) {
     const person = await call<Reader>("GET", `readers?${new URLSearchParams({ id })}`);
-    const { emails, visits, city, place, device, browser, system, agreedAt } = person;
+    const { account, emails, visits, wrote, city, place, device, browser, system, agreedAt } =
+      person;
     const first = visits.findLast(({ source }) => source)?.source;
     show(
-      emails[0]?.email ?? "A reader",
+      account?.name ?? emails[0]?.email ?? "A reader",
       [
         ["Email", emails.map(({ email, from }) => `${email} (from ${from})`).join(", ")],
         ["Where", list(city, place)],
@@ -103,10 +111,17 @@ import Studio from "../../layouts/Studio.astro";
           first === "direct" ? "A direct visit, or an app that doesn’t say" : first,
         ],
         ["Said yes", moment(agreedAt)],
+        ["Linked Google", moment(account?.linkedAt)],
         ["Last here", visits[0] && timeAgo(visits[0].at)],
       ],
-      visits.map(visitRow),
+      [
+        ...visits.map((visit) => ({ at: visit.at, row: visitRow(visit) })),
+        ...wrote.map((entry) => ({ at: entry.createdAt, row: wroteRow(entry) })),
+      ]
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .map(({ row }) => row),
     );
+    find("#who").prepend(...face(account?.picture));
     const question =
       "Delete this reader’s history and every address they gave you, for good? " +
       "What they wrote in public stays up.";

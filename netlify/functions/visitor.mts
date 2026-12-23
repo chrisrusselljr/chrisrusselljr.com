@@ -38,10 +38,10 @@ export default async function visitor(request: Request, context: Context): Promi
     default: {
       const visitor = await whichVisitor(request, context);
       if (!visitor) return reply({ visitor: null, wrote: [] });
-      const { account, name, email } = visitor;
+      const { account, name, email, picture } = visitor;
       const stores = [openStore(context), openReplies(context)];
       const wrote = await Promise.all(stores.map((store) => store.listOwned(account)));
-      return reply({ visitor: { name, email }, wrote: wrote.flat() });
+      return reply({ visitor: { name, email, picture }, wrote: wrote.flat() });
     }
   }
 }
