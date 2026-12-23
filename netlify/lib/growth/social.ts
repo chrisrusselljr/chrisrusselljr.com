@@ -65,7 +65,19 @@ interface Account {
   platform: string;
   isActive: boolean;
   needsReconnection?: boolean;
+  /** What it was connected for. Null means everything, which includes posting. */
+  scopeAreas?: string[] | null;
+  followersCount?: number;
+  followersLastUpdated?: string;
 }
+
+/** Zernio refuses to write with a connection that has only these. */
+const READ_ONLY = ["read", "analytics", "comments_read", "messaging_read"];
+const canOnlyRead = ({ scopeAreas }: Account) =>
+  scopeAreas === undefined || // it didn't say, so there's nothing to warn about
+  (scopeAreas !== null &&
+    scopeAreas.every((area) => READ_ONLY.includes(area)) &&
+    scopeAreas.some((area) => area.startsWith("read") || area.endsWith("_read")));
 
 /** Null when it isn't set up. */
 export async function readLinkedIn({ numbers: known, isAutomatic }: Source): Promise<Found | null> {
@@ -100,6 +112,11 @@ export async function readLinkedIn({ numbers: known, isAutomatic }: Source): Pro
   if (followers.status === "fulfilled") {
     const history = followers.value.stats?.[mine._id] ?? [];
     numbers.followers = byDay(history.map(({ date, followers }) => [date, followers]));
+    const { followersCount, followersLastUpdated } = mine;
+    // A new connection can have a count before it has a history.
+    if (!history.length && followersCount !== undefined) {
+      numbers.followers = byDay([[followersLastUpdated ?? daysAgo(0), followersCount]]);
+    }
   }
   if (impressions.status === "fulfilled") {
     const daily = impressions.value.analytics?.impressions ?? [];
@@ -109,6 +126,12 @@ export async function readLinkedIn({ numbers: known, isAutomatic }: Source): Pro
   if (failed.length === 2) throw (failed[0] as PromiseRejectedResult).reason;
   for (const { reason } of failed as PromiseRejectedResult[]) {
     console.error("Couldn't read all of LinkedIn:", reason);
+  }
+  if (!canOnlyRead(mine)) {
+    return {
+      numbers,
+      problem: "This connection can also post for you. Connect it again to stop that.",
+    };
   }
   if (!failed.length) return { numbers };
   const { reason } = failed[0] as PromiseRejectedResult;
