@@ -19,6 +19,7 @@ import oauth from "../netlify/functions/oauth.mts";
 import connections from "../netlify/functions/studio-connections.mts";
 import posts from "../netlify/functions/studio-posts.mts";
 import upload from "../netlify/functions/upload.mts";
+import { compareText, countChanges } from "../netlify/lib/posts/changes.ts";
 import { findHeading } from "../netlify/lib/posts/pictures.ts";
 import { renderMarkdown } from "../netlify/lib/posts/markdown.ts";
 import { isAnimated } from "../netlify/lib/posts/images.ts";
@@ -152,7 +153,7 @@ async function claude(canPublish = true) {
   return (name: string, args: object = {}) => useTool(token, name, args);
 }
 
-/** Presses "Approve this version" for me, and returns the version that apps can publish. */
+/** Approves a post for Claude to publish later, as I would, and returns the version that apps can publish. */
 async function approve(id: string): Promise<string> {
   const cookie = await signIn();
   const { data } = await call(posts, "GET", "/", { cookie, params: { id } });
@@ -197,7 +198,7 @@ test("a draft stays private until it's published, and again once it's unpublishe
   const params = { id: saved.post.id };
   const body = { version: published.version, changes: { body: "Secret edit." } };
   const { data: edited } = await call(posts, "PUT", "/", { cookie, params, body });
-  assert.equal(edited.edited, true);
+  assert.deepEqual([edited.changes, edited.needsYou], [1, true]);
   assert.equal((await blog.get("hi"))?.body, "Hello.");
 
   assert.equal((await act(cookie, edited, "unpublish")).status, 200);
@@ -1041,8 +1042,137 @@ test("an admin can publish in the studio, but only I can approve", async () => {
   const cookie = await signIn();
   const admin = await signInAs("admin", contextFor());
   const saved = await draft(cookie);
+  const writer = await signInAs("writer", contextFor(), "Sam");
   assert.equal((await act(admin, saved, "approve")).status, 403);
-  assert.equal((await act(admin, saved, "publish")).status, 200);
+  assert.equal((await act(writer, saved, "approve")).status, 403);
+  assert.equal((await act(writer, saved, "publish")).status, 403);
+  const { status, data: live } = await act(admin, saved, "publish");
+  assert.equal(status, 200);
+  assert.equal((await act(writer, live, "undo")).status, 403);
+  assert.equal((await act(admin, live, "undo")).status, 200);
+});
+
+test("undoing a publish gives readers back what they had, and Claude can't redo it", async () => {
+  const cookie = await signIn();
+  const use = await claude();
+  const blog = openBlog(contextFor());
+  const save = async (saved: { post: { id: string }; version: string }, changes: object) => {
+    const body = { version: saved.version, changes };
+    return (await call(posts, "PUT", "/", { cookie, params: { id: saved.post.id }, body })).data;
+  };
+
+  // The first time, there's nothing to go back to, so it leaves the site.
+  const first = await draft(cookie);
+  const { id } = first.post;
+  const { data: out } = await act(cookie, first, "publish");
+  const { data: off } = await act(cookie, out, "undo");
+  assert.deepEqual([off.post.live, off.needsYou], [null, true]);
+  assert.deepEqual(await blog.list(), []);
+  assert.equal((await act(cookie, off, "undo")).status, 409, "it only works once");
+
+  // Later, the old text and the old address come back, and the draft keeps the new ones.
+  const { data: live } = await act(cookie, off, "publish");
+  const before = await blog.get("hi");
+  await act(cookie, await save(live, { slug: "hello", body: "New." }), "approve");
+  const { data: approved } = await call(posts, "GET", "/", { cookie, params: { id } });
+  const { data: moved } = await act(cookie, approved, "publish");
+  assert.equal(await blog.movedTo("hi"), "hello");
+  assert.equal(moved.changes, 0);
+  const { data: undone } = await act(cookie, moved, "undo");
+  assert.deepEqual(await blog.get("hi"), before);
+  assert.deepEqual(await blog.list(), [before]);
+  assert.deepEqual([await blog.movedTo("hi"), await blog.movedTo("hello")], [null, null]);
+  assert.deepEqual([undone.post.body, undone.changes, undone.needsYou], ["New.", 2, true]);
+  const again = await use("publish_post", { id, version: undone.version });
+  assert.match(again.text, /hasn't approved/);
+
+  // Once anything else has changed, it's too late.
+  const { data: latest } = await act(cookie, undone, "publish");
+  await save(latest, { body: "Newer." });
+  assert.equal((await act(cookie, latest, "undo")).status, 409);
+
+  const { data: gone } = await act(
+    cookie,
+    { post: { id }, version: (await use("get_post", { id })).data.version },
+    "unpublish",
+  );
+  assert.equal((await act(cookie, gone, "undo")).status, 409);
+});
+
+test("a post says whether it needs me, and how much changed", async () => {
+  const cookie = await signIn();
+  const use = await claude();
+  const list = async (as = cookie) => {
+    const { data } = await call(posts, "GET", "/", { cookie: as });
+    return data.posts.map((post: { needsYou: boolean; changes: number }) => [
+      post.needsYou,
+      post.changes,
+    ]);
+  };
+  // My own half-written draft can wait, but not once Claude has worked on it.
+  const mine = await draft(cookie, { title: "Half" });
+  assert.deepEqual(await list(), [[false, 0]]);
+  const { id } = mine.post;
+  const { data: theirs } = await use("update_draft", {
+    id,
+    version: mine.version,
+    body: "One.\n\nTwo.",
+  });
+  assert.deepEqual(await list(), [[true, 0]]);
+  assert.deepEqual(await list(await signInAs("writer", contextFor(), "Sam")), [[false, 0]]);
+  const { data: ready } = await use("update_draft", {
+    id,
+    version: theirs.version,
+    slug: "half",
+    description: "A half.",
+  });
+  const approved = await approve(id);
+  assert.deepEqual(await list(), [[false, 0]]);
+  assert.notEqual(ready.version, approved);
+  const { data: live } = await use("publish_post", { id, version: approved });
+
+  // A note isn't something that readers miss.
+  const { data: noted } = await use("update_draft", { id, version: live.version, note: "Look." });
+  assert.deepEqual(await list(), [[false, 0]]);
+  assert.equal((await use("get_post", { id })).data.hasUnpublishedEdits, false);
+  await use("update_draft", {
+    id,
+    version: noted.version,
+    title: "Whole",
+    body: "One!\n\nTwo.\n\nThree.",
+  });
+  assert.deepEqual(await list(), [[true, 3]]);
+  const { data: seen } = await call(posts, "GET", "/", { cookie, params: { id, action: "live" } });
+  assert.deepEqual(seen, {
+    title: "Half",
+    slug: "half",
+    description: "A half.",
+    body: "One.\n\nTwo.",
+  });
+});
+
+test("each edited, new and removed paragraph counts once", async () => {
+  const count = async (from: string, to: string) =>
+    countChanges({ ...READY, body: from }, { ...READY, body: to });
+  assert.equal(await count("* One\n* Two", "- One\n- Two"), 0, "it looks the same");
+  assert.equal(await count("The cat sat here.\n\nEnd.", "The cat sat there.\n\nEnd."), 1);
+  assert.equal(await count("All of it.\n\nEnd.", "Something else.\n\nEnd."), 1);
+  assert.equal(await count("End.", "Something new.\n\nEnd."), 1);
+  assert.equal(await count("Something old.\n\nEnd.", "End."), 1);
+  assert.equal(await count("## Why\n\nA.", "## Why\n\nB.\n\n## Why\n\nA."), 2);
+  assert.equal(await count("[Here](https://a.test)", "[Here](https://b.test)"), 1);
+  const rows = await compareText(
+    "Old one.\n\nThe cat sat here.",
+    "The cat sat there.\n\nBrand new.",
+  );
+  assert.deepEqual(
+    rows.map(({ before, after }) => [before, after]),
+    [
+      ["<p>Old one.</p>", undefined],
+      ["<p>The cat sat here.</p>", "<p>The cat sat there.</p>"],
+      [undefined, "<p>Brand new.</p>"],
+    ],
+  );
 });
 
 test("publishing answers briefly, and a post can be read without its text", async () => {

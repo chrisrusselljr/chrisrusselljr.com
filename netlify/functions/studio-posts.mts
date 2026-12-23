@@ -6,11 +6,13 @@
  *   POST   /api/studio/posts                  start a draft
  *   GET    /api/studio/posts/:id              one post
  *   PUT    /api/studio/posts/:id              { version, changes }
+ *   GET    /api/studio/posts/:id/live         what readers see now
  *   GET    /api/studio/posts/:id/history      when it changed, and who changed it
  *   POST   /api/studio/posts/:id/restore      { version, at }
  *   DELETE /api/studio/posts/:id              delete a draft
  *   POST   /api/studio/posts/:id/approve      { version }, which lets an app publish that version
  *   POST   /api/studio/posts/:id/publish      { version }
+ *   POST   /api/studio/posts/:id/undo         { version }, right after publishing it
  *   POST   /api/studio/posts/:id/unpublish    { version }
  */
 import type { Config, Context } from "@netlify/functions";
@@ -18,7 +20,8 @@ import { z } from "zod";
 import { record } from "../lib/accounts/activity.ts";
 import type { Me } from "../lib/accounts/auth.ts";
 import { Fields, Note, findBlockers, findSuggestions } from "../lib/posts/check.ts";
-import { hasUnpublishedEdits, openStudio, type Versioned } from "../lib/posts/posts.ts";
+import { openStudio, type Post, PostError, type Versioned } from "../lib/posts/posts.ts";
+import { rightsOf } from "../lib/accounts/accounts.ts";
 import { fail, reply } from "../lib/http/reply.ts";
 import { mustBeOwner, mustHave, signedInOnly } from "../lib/accounts/studio.ts";
 
@@ -36,15 +39,34 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
   const { id, action } = context.params;
   const route = [request.method, id && ":id", action].filter(Boolean).join(" ");
 
+  /** What's waiting, and whether it's waiting for whoever is asking. */
+  async function waiting(post: Post) {
+    const changes = await studio.countWaiting(post);
+    const isReady = !findBlockers(post).length;
+    const isOut = post.live !== null && !changes;
+    // My own half-written draft isn't waiting for me, but one that someone else left is.
+    const isMyMove = post.live !== null || isReady || post.editedBy !== name;
+    const needsYou =
+      !isOut && !post.approvedAt && isMyMove && rightsOf(me.person).includes("publish");
+    return { changes, isReady, needsYou };
+  }
+
+  const describe = async ({ post, version }: Versioned) =>
+    reply({
+      post,
+      version,
+      ...(await waiting(post)),
+      blockers: findBlockers(post),
+      suggestions: findSuggestions(post),
+    });
+
   switch (route) {
     case "GET": {
       const posts = await studio.list();
       return reply({
-        posts: posts.map((post) => ({
-          ...post,
-          body: undefined,
-          edited: hasUnpublishedEdits(post),
-        })),
+        posts: await Promise.all(
+          posts.map(async (post) => ({ ...post, body: undefined, ...(await waiting(post)) })),
+        ),
       });
     }
     case "POST":
@@ -54,6 +76,12 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
     case "PUT :id": {
       const { version, changes } = Update.parse(await request.json());
       return describe(await studio.update(id, version, changes));
+    }
+    case "GET :id live": {
+      const copy = await studio.readLive((await studio.get(id)).post);
+      if (!copy) throw new PostError("That post isn't published.");
+      const { title, slug, description, body } = copy;
+      return reply({ title, slug, description, body });
     }
     case "GET :id history": {
       const copies = await studio.history(id);
@@ -83,6 +111,12 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
       await record(context, { who: name, did: `published “${saved.post.title}”` });
       return describe(saved);
     }
+    case "POST :id undo": {
+      mustHave(me, "publish");
+      const saved = await studio.undoPublish(id, Version.parse(await request.json()).version);
+      await record(context, { who: name, did: `undid publishing “${saved.post.title}”` });
+      return describe(saved);
+    }
     case "POST :id unpublish": {
       mustHave(me, "publish");
       const saved = await studio.unpublish(id, Version.parse(await request.json()).version);
@@ -93,13 +127,3 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
       return fail(405, "Not allowed.");
   }
 });
-
-function describe({ post, version }: Versioned) {
-  return reply({
-    post,
-    version,
-    edited: hasUnpublishedEdits(post),
-    blockers: findBlockers(post),
-    suggestions: findSuggestions(post),
-  });
-}

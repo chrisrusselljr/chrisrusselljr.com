@@ -6,14 +6,8 @@ import { slugify } from "../../../src/lib/text.ts";
 import { Fields, findBlockers, findSuggestions, Note } from "../posts/check.ts";
 import { compare } from "../posts/compare.ts";
 import { checkLinks } from "../posts/links.ts";
-import {
-  hasUnpublishedEdits,
-  openBlobs,
-  openBlog,
-  PostError,
-  type Versioned,
-} from "../posts/posts.ts";
-import { answer, describe, type Desk, id, version } from "./desk.ts";
+import { openBlobs, openBlog, PostError, type Versioned } from "../posts/posts.ts";
+import { answer, type Desk, id, version } from "./desk.ts";
 
 /** How much of the text on each side of an edit to show. */
 const AROUND = 80;
@@ -30,7 +24,7 @@ const describeChange = ({ post, version }: Versioned, changed: object | string) 
 });
 
 /** For every app, whatever it was given. */
-export function addReadingTools(server: McpServer, { context, origin, studio }: Desk) {
+export function addReadingTools(server: McpServer, { context, origin, studio, describe }: Desk) {
   server.registerTool(
     "list_posts",
     {
@@ -41,15 +35,17 @@ export function addReadingTools(server: McpServer, { context, origin, studio }: 
     },
     () =>
       answer(async () =>
-        (await studio.list()).map((post) => ({
-          id: post.id,
-          title: post.title,
-          updatedAt: post.updatedAt,
-          editedBy: post.editedBy,
-          publicUrl: post.live && `${origin}/blog/${post.live.slug}/`,
-          hasUnpublishedEdits: hasUnpublishedEdits(post),
-          approvedAt: post.approvedAt ?? null,
-        })),
+        Promise.all(
+          (await studio.list()).map(async (post) => ({
+            id: post.id,
+            title: post.title,
+            updatedAt: post.updatedAt,
+            editedBy: post.editedBy,
+            publicUrl: post.live && `${origin}/blog/${post.live.slug}/`,
+            hasUnpublishedEdits: (await studio.countWaiting(post)) > 0,
+            approvedAt: post.approvedAt ?? null,
+          })),
+        ),
       ),
   );
 
@@ -70,7 +66,7 @@ export function addReadingTools(server: McpServer, { context, origin, studio }: 
     },
     ({ id, withoutBody }) =>
       answer(async () => {
-        const { body, ...others } = describe(await studio.get(id), origin);
+        const { body, ...others } = await describe(await studio.get(id));
         return withoutBody ? others : { ...others, body };
       }),
   );
@@ -160,7 +156,7 @@ export function addReadingTools(server: McpServer, { context, origin, studio }: 
 }
 
 /** For apps that may write drafts. */
-export function addWritingTools(server: McpServer, { origin, name, studio, did }: Desk) {
+export function addWritingTools(server: McpServer, { name, studio, did, describe }: Desk) {
   server.registerTool(
     "create_draft",
     {
@@ -174,7 +170,7 @@ export function addWritingTools(server: McpServer, { origin, name, studio, did }
       answer(async () => {
         const created = await studio.create({ title, slug, ...fields });
         await did(`started the draft “${title || "Untitled"}”`);
-        return describe(created, origin);
+        return describe(created);
       }),
   );
 
@@ -255,7 +251,7 @@ export function addWritingTools(server: McpServer, { origin, name, studio, did }
       answer(async () => {
         const saved = await studio.restore(id, version, at);
         await did(`brought back an earlier version of “${saved.post.title || "Untitled"}”`);
-        return describe(saved, origin);
+        return describe(saved);
       }),
   );
 
@@ -280,13 +276,16 @@ export function addWritingTools(server: McpServer, { origin, name, studio, did }
 }
 
 /** For apps that may change what's on the site. */
-export function addPublishingTools(server: McpServer, { origin, name, studio, did }: Desk) {
+export function addPublishingTools(
+  server: McpServer,
+  { origin, name, studio, did, describe }: Desk,
+) {
   server.registerTool(
     "publish_post",
     {
       description:
         `Put a post on the public site under ${OWNER}'s name, right away. It only works for a version ` +
-        `that ${OWNER} approved with the button in the studio, and no tool can approve one. Approving ` +
+        `that ${OWNER} approved in the studio, and no tool can approve one. Approving ` +
         "gives the post a new version, so read it again first, with get_post and withoutBody. Only do " +
         `this when ${name} told you to publish it.`,
       inputSchema: { id, version },
@@ -314,7 +313,7 @@ export function addPublishingTools(server: McpServer, { origin, name, studio, di
       answer(async () => {
         const saved = await studio.unpublish(id, version);
         await did(`unpublished “${saved.post.title}”`);
-        return describe(saved, origin);
+        return describe(saved);
       }),
   );
 }

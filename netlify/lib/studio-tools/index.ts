@@ -34,8 +34,9 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
         `${OWNER}. You can build the whole post: add pictures with add_image, or get_upload_link for ` +
         "a file, add a short video with add_video, and format it with everything that body describes. " +
         "Then look at it with see_draft, on a desktop and a phone, and fix what looks wrong. Use " +
-        `check_links and see_share_card too. Then ask ${OWNER} to press “Approve this version” in ` +
-        "the studio, because publish_post refuses anything else. Drafts, notes and replies you delete can be brought back " +
+        `check_links and see_share_card too. Then ask ${OWNER} to open its editUrl and ` +
+        "press “Publish now”. To publish it yourself later, ask for “Approve for Claude to publish " +
+        "later” in the menu there instead, because publish_post refuses anything else. Drafts, notes and replies you delete can be brought back " +
         "for 30 days with restore_deleted. You may not have every tool, because each app is given " +
         "its own rights.",
     },

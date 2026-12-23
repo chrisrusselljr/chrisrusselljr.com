@@ -2,9 +2,13 @@
 // Where I write a post, beside the page readers will see. This page is empty until I'm
 // signed in, and then src/studio/edit-page.ts fills it.
 // One import each, because the full set of icons makes local pages slow to open.
+import BadgeCheck from "@lucide/astro/icons/badge-check";
 import Bold from "@lucide/astro/icons/letter-b";
 import ChevronLeft from "@lucide/astro/icons/chevron-left";
+import CircleAlert from "@lucide/astro/icons/circle-exclamation-point";
+import CircleCheck from "@lucide/astro/icons/circle-check";
 import Code from "@lucide/astro/icons/code";
+import Ellipsis from "@lucide/astro/icons/ellipsis";
 import Heading2 from "@lucide/astro/icons/heading-2";
 import Heading3 from "@lucide/astro/icons/heading-3";
 import Image from "@lucide/astro/icons/image";
@@ -14,16 +18,19 @@ import List from "@lucide/astro/icons/list";
 import ListOrdered from "@lucide/astro/icons/list-ordered";
 import Minus from "@lucide/astro/icons/minus";
 import Monitor from "@lucide/astro/icons/monitor";
+import PencilLine from "@lucide/astro/icons/pencil-line";
 import Quote from "@lucide/astro/icons/quote";
 import Redo2 from "@lucide/astro/icons/redo-2";
 import RotateCcwClock from "@lucide/astro/icons/rotate-ccw-clock";
+import SlidersHorizontal from "@lucide/astro/icons/sliders-horizontal";
 import Smartphone from "@lucide/astro/icons/smartphone";
 import SquareCode from "@lucide/astro/icons/square-code";
 import Table from "@lucide/astro/icons/table";
 import Undo2 from "@lucide/astro/icons/undo-2";
 import X from "@lucide/astro/icons/x";
-import { DOMAIN, OWNER } from "../../config";
+import { DOMAIN } from "../../config";
 import Studio from "../../layouts/Studio.astro";
+import "../../styles/changes.css";
 import { BLOCKS } from "../../studio/blocks";
 
 const icons: Record<string, typeof Bold> = {
@@ -38,6 +45,13 @@ const icons: Record<string, typeof Bold> = {
   "Code block": SquareCode,
   Table,
   Divider: Minus,
+};
+/** What each look of the status bar shows beside its words. */
+const looks = {
+  waiting: CircleAlert,
+  live: CircleCheck,
+  approved: BadgeCheck,
+  draft: PencilLine,
 };
 const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
 ---
@@ -68,10 +82,57 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     <a id="ask-claude" target="_blank">
       Ask Claude
     </a>
-    <button type="button" id="open-publishing">
-      Publish…
+    <button type="button" id="open-settings" class="quiet" title="Post settings">
+      <SlidersHorizontal size={17} aria-hidden="true" />
+      <span class="label">Post settings</span>
     </button>
+    <button
+      type="button"
+      id="open-more"
+      class="quiet"
+      popovertarget="more"
+      title="More"
+      aria-label="More"
+      hidden
+    >
+      <Ellipsis size={18} />
+    </button>
+    <div id="more" popover role="group" aria-label="More">
+      <button type="button" id="approve" class="quiet">
+        Approve for Claude to publish later
+      </button>
+      <button type="button" id="unpublish" class="quiet">
+        Unpublish…
+      </button>
+    </div>
   </Fragment>
+
+  <h1 class="unseen">Edit post</h1>
+  <section id="state" aria-label="Where this post stands" tabindex="-1" hidden>
+    <div class="says">
+      {Object.entries(looks).map(([look, Icon]) => (
+        <Icon size={20} data-for={look} aria-hidden="true" />
+      ))}
+      <p role="status">
+        <strong id="headline"></strong> <span id="detail"></span>
+      </p>
+    </div>
+    <div class="actions">
+      <button type="button" id="publish">
+        Publish now
+      </button>
+      <button type="button" id="see-changes" class="link">
+        See what changed
+      </button>
+      <button type="button" id="fix" class="link">
+        Open post settings
+      </button>
+      <a id="view">View post</a>
+      <button type="button" id="undo-publish" class="plain">
+        Undo
+      </button>
+    </div>
+  </section>
 
   <div id="panes" hidden>
     <section id="writing" aria-label="Writing">
@@ -170,15 +231,30 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
           <Smartphone size={17} />
         </button>
       </div>
+      <div id="comparing" hidden>
+        <p>
+          <strong id="compared"></strong>
+          <span>
+            <ins>New</ins> <del>Removed</del>
+          </span>
+          <span id="moved"></span>
+        </p>
+        <button type="button" id="next-change" class="plain">
+          Next change
+        </button>
+        <button type="button" id="stop-comparing" class="quiet">
+          Done
+        </button>
+      </div>
       <div id="stage">
         <iframe id="frame" title="How the post will look"></iframe>
       </div>
     </section>
   </div>
 
-  <dialog id="publishing" aria-labelledby="publishing-title">
+  <dialog id="settings" aria-labelledby="settings-title">
     <div class="heading">
-      <h2 id="publishing-title">Publish</h2>
+      <h2 id="settings-title">Post settings</h2>
       <button type="button" class="quiet close" aria-label="Close">
         <X size={18} />
       </button>
@@ -200,29 +276,13 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
       Publishing moves the post here. The old address will lead to it, so links keep working.
     </p>
     <p id="problem" role="alert"></p>
-    <p id="cannot-publish" hidden>
-      Only {OWNER} or an admin can publish. Your draft is saved for them.
-    </p>
-    <ul id="blockers"></ul>
     <ul id="suggestions"></ul>
     <div class="actions">
-      <button type="button" id="publish">
-        Publish
+      <button type="button" class="close">
+        Done
       </button>
-      <button type="button" id="approve" class="plain" hidden>
-        Approve this version
-      </button>
-      <button type="button" id="unpublish" class="plain" hidden>
-        Unpublish
-      </button>
-      <a id="view" hidden>
-        View on the site
-      </a>
       <small id="words"></small>
     </div>
-    <small id="approving" hidden>
-      Publish puts it on the site now. Approving lets Claude do that, for this version only.
-    </small>
   </dialog>
 
   <dialog id="history" aria-labelledby="history-title">
@@ -251,57 +311,106 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     overflow: hidden;
   }
   :global(body.fills main) {
+    display: flex;
     flex: 1;
+    flex-direction: column;
     width: 100%;
     max-width: none;
     min-height: 0;
     padding: 0;
   }
+  /* For screen readers. On screen, the title is the heading. */
+  .unseen {
+    position: absolute;
+    left: -9999px;
+  }
   #status {
+    flex: 1;
     overflow: hidden;
     color: var(--quiet);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* The same dot as the timeline on the home page: hollow until the post is out, then filled in. */
-  #status:is([data-dot="busy"], [data-dot="waiting"], [data-dot="live"])::before {
-    content: "";
-    display: inline-block;
-    box-sizing: border-box;
-    width: 9px;
-    height: 9px;
-    margin: 0 8px 0 6px;
-    border: 2px solid var(--edge);
-    border-radius: 50%;
+  #open-more,
+  #open-settings {
+    flex: none;
   }
-  #status[data-dot="live"]::before {
-    border-color: var(--link);
-    background: var(--link);
+  #more {
+    inset: auto;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--raised);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+  }
+  #more button {
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 44px;
+    color: var(--text);
+  }
+
+  /* Whether the post is waiting for me, in words, with an icon and a color. */
+  #state {
+    --tone: var(--quiet);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    padding: 10px 20px;
+    border-bottom: 1px solid color-mix(in srgb, var(--tone) 40%, var(--bg));
+    outline: none;
+    background: color-mix(in srgb, var(--tone) 12%, var(--bg));
+  }
+  #state[data-look="waiting"] {
+    --tone: var(--warning);
+  }
+  #state:is([data-look="live"], [data-look="approved"]) {
+    --tone: var(--link);
+  }
+  .says {
+    display: flex;
+    flex: 1 1 340px;
+    gap: 10px;
+  }
+  .says svg {
+    display: none;
+    margin-top: 2px;
+    color: var(--tone);
+  }
+  [data-look="waiting"] [data-for="waiting"],
+  [data-look="live"] [data-for="live"],
+  [data-look="approved"] [data-for="approved"],
+  [data-look="draft"] [data-for="draft"] {
+    display: block;
+  }
+  #headline {
+    color: var(--bright);
+    font-weight: 600;
+  }
+  #state .actions {
+    gap: 8px 18px;
+  }
+  #state :is(a, .link) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--link);
+    font-weight: 500;
+    text-decoration: underline 1px;
+    text-underline-offset: 4px;
+  }
+  #state :is(a, .link):hover {
+    text-decoration-thickness: 2px;
   }
   @media (prefers-reduced-motion: no-preference) {
-    #status::before {
-      transition:
-        border-color var(--settle),
-        background-color var(--settle);
-    }
-    #status[data-dot="busy"]::before {
-      animation: breathe 1.2s ease-in-out infinite alternate;
-    }
-    .just-published[data-dot="live"]::before {
-      animation: ripple 0.9s 0.2s ease-out;
-    }
-  }
-  @keyframes breathe {
-    to {
-      opacity: 0.35;
-    }
-  }
-  @keyframes ripple {
-    from {
-      box-shadow: 0 0 0 0 var(--link);
-    }
-    to {
-      box-shadow: 0 0 0 7px transparent;
+    .just-published [data-for="live"] {
+      animation: pop 0.4s cubic-bezier(0.3, 1.5, 0.6, 1);
     }
   }
   .group {
@@ -317,7 +426,8 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
 
   #panes {
     display: flex;
-    height: 100%;
+    flex: 1;
+    min-height: 0;
   }
   #writing {
     flex: 1;
@@ -342,6 +452,29 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
   .devices {
     align-self: center;
     margin-bottom: 12px;
+  }
+  #comparing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 15px;
+  }
+  #comparing p {
+    display: flex;
+    flex: 1 1 200px;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+  }
+  #comparing button {
+    flex: none;
+  }
+  #moved {
+    overflow-wrap: anywhere;
+  }
+  #moved:empty {
+    display: none;
   }
   #stage {
     flex: 1;
@@ -542,6 +675,15 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     #showing {
       padding: 12px;
       border: 0;
+    }
+    #state {
+      padding: 10px 14px 12px;
+    }
+    #comparing p {
+      flex-basis: 100%;
+    }
+    #open-settings .label {
+      display: none;
     }
   }
   @media (width < 560px) {

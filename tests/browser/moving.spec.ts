@@ -36,14 +36,16 @@ test("a post that moved is found at its old address, and feeds don't show it twi
 
   // I change the address in the studio, and publish again.
   await page.goto(`/studio/edit/?id=${id}`);
-  await expect(page.getByRole("status").first()).toHaveText("On the site", SLOW);
-  await page.getByRole("button", { name: "Publish…" }).click(SLOW);
-  const dialog = page.getByRole("dialog", { name: "Publish" });
+  await expect(page.getByRole("status").first()).toHaveText("Saved", SLOW);
+  await page.getByRole("button", { name: "Post settings", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Post settings" });
   await expect(dialog.getByText("The old address will lead to it")).toBeHidden();
   await dialog.getByLabel("Address").fill(now);
   await expect(dialog.getByText("The old address will lead to it")).toBeVisible();
-  await dialog.getByRole("button", { name: "Publish changes" }).click();
-  await expect(page.locator("#toast")).toContainText("It’s on your site.", SLOW);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("1 change is waiting for you.")).toBeVisible(SLOW);
+  await page.getByRole("button", { name: "Publish now" }).click();
+  await expect(page.getByText("It’s live.")).toBeVisible(SLOW);
 
   const ends = ["/", ".md", "/card.png"];
   for (const end of ends) {
@@ -112,28 +114,4 @@ test("a video plays silently on screen, but waits for people who ask for less mo
   }
   const part = await page.request.get(url, { headers: { Range: "bytes=4-7" } });
   expect([part.status(), await part.text()]).toEqual([206, "ftyp"]);
-});
-
-test("I approve a version in the studio, and typing takes that back", async ({ page }) => {
-  test.slow();
-  await signIn(page);
-  await page.getByRole("button", { name: "New post" }).click();
-  const title = page.getByRole("textbox", { name: "Title" });
-  await title.fill("Approve me");
-  await title.press("Enter");
-  await expect(page.getByRole("textbox", { name: "Post" })).toBeFocused();
-  await page.keyboard.type("Words.");
-  await page.getByRole("button", { name: "Publish…" }).click(SLOW);
-  const dialog = page.getByRole("dialog", { name: "Publish" });
-  const approve = dialog.getByRole("button", { name: "Approve this version" });
-  await expect(approve).toBeDisabled();
-  await dialog.getByLabel("Description").fill("A short test.");
-  await expect(approve).toBeEnabled(SLOW);
-  await approve.click();
-  await expect(dialog.getByRole("button", { name: "Approved" })).toBeDisabled(SLOW);
-  await expect(page.getByRole("status").first()).toHaveText("Approved, not on the site yet");
-
-  await dialog.getByLabel("Description").fill("Another short test.");
-  await expect(approve).toBeEnabled(SLOW);
-  await expect(page.getByRole("status").first()).toHaveText("Draft saved");
 });

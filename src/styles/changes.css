@@ -1,0 +1,53 @@
+/* What changed, when the editor asks for it. Underlines and lines through words say it without color. */
+ins {
+  border-radius: 3px;
+  background: light-dark(#cdebdc, #24513f);
+  color: var(--bright);
+  text-decoration: underline 2px light-dark(#2c7a5b, #7fd0ae);
+  text-underline-offset: 3px;
+}
+del {
+  border-radius: 3px;
+  background: light-dark(#fbdcd8, #5a302d);
+  color: light-dark(#7d241b, #ffc9c2);
+  text-decoration: line-through;
+}
+del + ins {
+  margin-left: 4px;
+}
+.prose > [data-change] {
+  position: relative;
+}
+.prose > [data-change]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -16px;
+  width: 3px;
+  border-radius: 2px;
+  background: light-dark(#2c7a5b, #7fd0ae);
+}
+.prose > [data-change="removed"]::before {
+  background: light-dark(#b3392c, #ff9d92);
+}
+.prose > [data-change="removed"]:not(p, h2, h3) {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+/* These have no words of their own to mark. */
+.prose > [data-change="restyled"]::after,
+.prose > figure[data-change]::after {
+  content: "Link or formatting changed";
+  display: block;
+  margin-top: 4px;
+  color: var(--quiet);
+  font: 14px/1.5 var(--sans);
+}
+.prose > figure[data-change="added"]::after {
+  content: "New picture or video";
+}
+.prose > figure[data-change="removed"]::after {
+  content: "Removed";
+}
+.prose > figure[data-change="edited"]::after {
+  content: "Caption changed";
+}
