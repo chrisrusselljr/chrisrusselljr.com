@@ -5,7 +5,7 @@
  * couldn't be used to email anyone else in my name.
  */
 import type { Context } from "@netlify/functions";
-import { EMAIL } from "../../src/config.ts";
+import { DOMAIN, EMAIL } from "../../src/config.ts";
 
 interface Email {
   subject: string;
@@ -23,7 +23,7 @@ export async function emailMe({ subject, text, replyTo }: Email, context: Contex
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: "chrisrusselljr.com <onboarding@resend.dev>",
+      from: `${DOMAIN} <onboarding@resend.dev>`,
       to: EMAIL,
       subject: isPreview ? `[Preview] ${subject}` : subject,
       text,

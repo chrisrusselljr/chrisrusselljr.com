@@ -1,8 +1,8 @@
 ---
-// A draft exactly as it will look on the site. Only people who can sign in, and their
-// apps, can open it.
+// A draft exactly as it will look on the site. People who can sign in and their apps can open it, and
+// so can a browser that an app gave a link to, which ends in ?pass= and works for half an hour.
 import Article from "../../../layouts/Article.astro";
-import { mayRead } from "../../../../netlify/lib/connections.ts";
+import { mayRead, openConnections } from "../../../../netlify/lib/connections.ts";
 import { renderMarkdown } from "../../../../netlify/lib/markdown.ts";
 import { openStudio } from "../../../../netlify/lib/posts.ts";
 
@@ -10,7 +10,10 @@ export const prerender = false;
 
 const { context } = Astro.locals.netlify;
 Astro.response.headers.set("Cache-Control", "no-store");
-if (!(await mayRead(Astro.request, context))) {
+const given = Astro.url.searchParams.get("pass");
+const pass = await openConnections(context).checkPass("preview", given);
+const hasPass = pass?.post === Astro.params.id;
+if (!hasPass && !(await mayRead(Astro.request, context))) {
   return Astro.redirect(`/studio/?next=${encodeURIComponent(Astro.url.pathname)}`);
 }
 
@@ -22,7 +25,11 @@ if (!found) return Astro.redirect("/studio/"); // deleted, or a mistyped address
 const { post } = found;
 /** The editor shows this page beside the text, and updates it while I type. */
 const isInEditor = Astro.url.searchParams.has("live");
-const html = await renderMarkdown(post.body);
+const rendered = await renderMarkdown(post.body);
+// A draft's images are private too, so each one needs the pass.
+const html = hasPass
+  ? rendered.replace(/src="(\/media\/[^"?]+)"/g, `src="$1?pass=${given}"`)
+  : rendered;
 ---
 
 <Article
@@ -36,7 +43,7 @@ const html = await renderMarkdown(post.body);
 >
   {!isInEditor && (
     <p slot="before" class="note">
-      Private preview. <a href={`/studio/edit/?id=${post.id}`}>Back to editing</a>
+      Private preview. {!hasPass && <a href={`/studio/edit/?id=${post.id}`}>Back to editing</a>}
     </p>
   )}
   <Fragment set:html={html} />

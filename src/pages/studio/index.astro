@@ -2,6 +2,7 @@
 // Every post, and where people sign in. netlify/lib/passkeys.ts explains how.
 import KeyRound from "@lucide/astro/icons/key-round";
 import Plus from "@lucide/astro/icons/plus";
+import { OWNER } from "../../config";
 import Studio from "../../layouts/Studio.astro";
 ---
 
@@ -20,7 +21,7 @@ import Studio from "../../layouts/Studio.astro";
     <details>
       <summary>Use a password</summary>
       <form id="with-password">
-        <p class="hint">For Chris, until it’s turned off.</p>
+        <p class="hint">For {OWNER}, until it’s turned off.</p>
         <input type="text" value="Studio" autocomplete="username" hidden />
         <label>
           Password <input id="password" type="password" autocomplete="current-password" required />
@@ -86,9 +87,12 @@ import Studio from "../../layouts/Studio.astro";
       make("small", {}, about.join(", ")),
     );
     const row = make("li", {}, link);
-    if (!live && me.role !== "writer")
+    if (!live)
       row.append(
-        removeButton("Delete", { question: "Delete this draft for good?", path: `posts/${id}` }),
+        removeButton("Delete", {
+          question: "Delete this draft? Claude can bring it back for 30 days.",
+          path: `posts/${id}`,
+        }),
       );
     return row;
   }

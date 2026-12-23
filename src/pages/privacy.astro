@@ -1,17 +1,18 @@
 ---
+import { isGoogleOn } from "../../netlify/lib/visitors.ts";
 import Base from "../layouts/Base.astro";
 ---
 
 <Base
   title="Privacy"
   image="/cards/privacy.png"
-  description="What this site counts, what it never keeps, and how to turn counting off. There are no cookies or ads."
+  description="What this site counts, what it never keeps, and how to turn counting off. There are no tracking cookies or ads."
 >
   <h1>Privacy</h1>
   <div class="prose sans">
     <p>
       I count visits so I know which posts are worth writing. The numbers are only for me, they stay
-      on this site, and there are no cookies or ads.
+      on this site, and there are no tracking cookies or ads.
     </p>
     <p>
       <strong>What’s counted:</strong> the page, the site you came from, the links you click, and
@@ -39,6 +40,22 @@ import Base from "../layouts/Base.astro";
       share it or add it to a mailing list. If your note or reply is deleted, the address is deleted
       from the site too, and you can ask me to do that at any time. The email I already got stays in
       my inbox until I delete it, and Resend may keep a copy.
+    </p>
+    {isGoogleOn() && (
+      <p>
+        <strong>If you sign in with Google:</strong> it’s optional. Google gives me your name, email
+        and profile picture, and I don’t use the picture. A cookie keeps you signed in for 30 days,
+        or until you sign out, and it’s only used when you post. Nothing is stored on the site until
+        you do. Then your name shows with what you wrote, marked “via Google”, and your email is
+        kept like one you’d typed, as described above. I also keep the number Google gives your
+        account, privately, so I can tell which notes and replies are yours. It’s deleted along with
+        them. Google knows that you signed in here. You can disconnect this site in{" "}
+        <a href="https://myaccount.google.com/connections">your Google Account</a>.
+      </p>
+    )}
+    <p>
+      <strong>If I take something down:</strong> it leaves the site right away. I keep a private
+      copy for 30 days in case it was a mistake, and then it’s deleted.
     </p>
     <p>
       <strong>If you send anything:</strong> to stop one person or agent from flooding the site, I

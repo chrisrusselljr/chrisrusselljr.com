@@ -8,13 +8,14 @@ test.skip(({ browserName }) => browserName === "webkit", "Safari can't sign in t
 test.beforeEach(forgetLimits);
 
 test("signing in says what went wrong", async ({ page, context }) => {
+  test.slow(); // the local server prepares the studio the first time it's opened
   await signIn(page); // so that my passkey exists
   await context.clearCookies();
   await page.goto("/studio/");
   await page.getByText("Use a password").click();
   await page.getByLabel("Password").fill("not my password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByText("That password isn’t right.")).toBeVisible();
+  await expect(page.getByText("That password isn’t right.")).toBeVisible(SLOW);
 
   const signInButton = page.getByRole("button", { name: "Sign in with a passkey" });
   await page.route("**/api/studio/session", (route) => route.fulfill({ status: 429 }), {
@@ -48,7 +49,7 @@ test("what I type while offline is saved once I'm back", async ({ page, context 
   await signIn(page);
   await page.getByRole("button", { name: "New post" }).click();
   const title = page.getByRole("textbox", { name: "Title" });
-  await expect(title).toBeFocused();
+  await expect(title).toBeFocused(SLOW);
   await context.setOffline(true);
   await title.fill("Written on a plane");
   const status = page.getByRole("status").first();

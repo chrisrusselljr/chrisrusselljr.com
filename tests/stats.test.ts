@@ -60,10 +60,10 @@ async function send(body: object | string, headers: Record<string, string> = {})
 test("a view sent twice counts once, with the newer numbers", async () => {
   const first = view();
   await send(first);
-  await send({ ...first, clicks: ["github.com/chrisrusselljr"] });
+  await send({ ...first, clicks: ["github.com/someone"] });
   const { views, visits, clicks } = await summarize(context, 1);
   assert.deepEqual({ views, visits }, { views: 1, visits: 1 });
-  assert.deepEqual(clicks, [{ name: "github.com/chrisrusselljr", count: 1 }]);
+  assert.deepEqual(clicks, [{ name: "github.com/someone", count: 1 }]);
 });
 
 test("following a link within the site is a view but not another visit", async () => {

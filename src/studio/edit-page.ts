@@ -1,5 +1,6 @@
 /** Runs the edit page: loads a post, saves it as I type, and publishes it. */
 import type { Editor } from "@tiptap/core";
+import { DOMAIN } from "../config";
 import { showToast } from "../scripts/toast";
 import { countWords, readingTime, slugify } from "../lib/text";
 import { askClaude, call, type Draft, find, make, type PostState, timeAgo } from "./api";
@@ -170,7 +171,7 @@ function load(next: PostState) {
 /** Roughly how a search engine would list the post. */
 function showSearchResult() {
   find("#result-title").textContent = title.value || "Untitled";
-  find("#result-address").textContent = `chrisrusselljr.com › blog › ${slug.value || "…"}`;
+  find("#result-address").textContent = `${DOMAIN} › blog › ${slug.value || "…"}`;
   find("#result-description").textContent = description.value || "Add a description below.";
   const body = editor.getMarkdown();
   find("#words").textContent = `${countWords(body).toLocaleString()} words, ${readingTime(body)}`;
@@ -347,7 +348,7 @@ async function start() {
   myName = account.me.name;
   mayPublish = account.me.role !== "writer";
   find<HTMLAnchorElement>("#ask-claude").href = askClaude(
-    `Work with me on a draft for chrisrusselljr.com. Read it with get_post (id ${id}), then tell me what you'd improve before you change anything.`,
+    `Work with me on a draft for ${DOMAIN}. Read it with get_post (id ${id}), then tell me what you'd improve before you change anything.`,
   );
   editor = createEditor({
     onChange: changed,

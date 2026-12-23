@@ -122,27 +122,37 @@
   clip-path: inset(50%);
 }
 
-/* Code colors */
+/* Code colors. Posts kept as files are colored by Shiki, which reads these names, and posts from the
+   studio by highlight.js, which uses the classes below. */
+.prose {
+  --astro-code-background: var(--panel);
+  --astro-code-token-comment: var(--quiet);
+  --astro-code-token-keyword: light-dark(#1f5fbf, #94b8f0);
+  --astro-code-token-string: light-dark(#2a6b38, #9fd6a4);
+  --astro-code-token-string-expression: var(--astro-code-token-string);
+  --astro-code-token-constant: light-dark(#855600, #f0c078);
+  --astro-code-token-function: light-dark(#7440a8, #d3b4f5);
+}
 .hljs-comment {
-  color: var(--quiet);
+  color: var(--astro-code-token-comment);
 }
 .hljs-keyword,
 .hljs-literal,
 .hljs-tag,
 .hljs-name {
-  color: light-dark(#1f5fbf, #94b8f0);
+  color: var(--astro-code-token-keyword);
 }
 .hljs-string,
 .hljs-attr {
-  color: light-dark(#2a6b38, #9fd6a4);
+  color: var(--astro-code-token-string);
 }
 .hljs-number,
 .hljs-built_in,
 .hljs-type {
-  color: light-dark(#855600, #f0c078);
+  color: var(--astro-code-token-constant);
 }
 .hljs-title {
-  color: light-dark(#7440a8, #d3b4f5);
+  color: var(--astro-code-token-function);
 }
 
 @media (max-width: 480px) {

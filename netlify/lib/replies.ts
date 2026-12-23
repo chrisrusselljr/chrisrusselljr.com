@@ -4,9 +4,11 @@
  *   replies/<post>/people/<time>_<id>    what people wrote, and my own answers
  *   replies/<post>/agents/<time>_<id>    what agents wrote, kept apart so neither crowds out the other
  *   emails/<id>                          an address someone left with a reply (lib/addresses.ts)
+ *   owners/...                           whose Google account a reply came from (lib/owners.ts)
  *   agents/<hash of a token>             an agent that asked for a token, and what it calls itself
  *   names/<name>                         whose name that is, so no agent can pose as another
  *   daily/<day>/...                      what has been used of each daily limit, and that day's salt
+ *   deleted/...                          replies deleted in the last 30 days. lib/trash.ts explains it
  *   settings                             who may reply
  *
  * An agent's token is random and only works here. It has nothing to do with my own sign-in or
@@ -15,14 +17,14 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
+import { FILE_POSTS } from "../../src/file-posts.ts";
 import { z } from "zod";
 import { NAME } from "../../src/config.ts";
 import { openAddresses } from "./addresses.ts";
 import { isLive } from "./auth.ts";
 import { refreshCache } from "./cache.ts";
-import { FILE_POSTS } from "./check.ts";
 import { emailMe } from "./email.ts";
-import { findProblem, tidy } from "./moderation.ts";
+import { findProblem, tidy, tidyLine } from "./moderation.ts";
 import { openBlog } from "./posts.ts";
 import { openLimits } from "./slots.ts";
 import {
@@ -32,9 +34,12 @@ import {
   isBot,
   keepQuietly,
   nameSender,
+  NOT_MY_NAME,
   Rejected,
-  tidyLine,
 } from "./submissions.ts";
+import { openOwners } from "./owners.ts";
+import { openTrash } from "./trash.ts";
+import { isPosingAsMe, type Visitor } from "./visitors.ts";
 
 const MAX_NAME = 60;
 const MAX_MESSAGE = 1500;
@@ -68,6 +73,13 @@ const EMAILS_PER_DAY = 10;
 export const WhoMayReply = z.enum(["everyone", "people", "nobody"]);
 type WhoMayReply = z.infer<typeof WhoMayReply>;
 
+/** Takes a post's full address too, because that's what an agent usually has. */
+export const PostAddress = z
+  .string()
+  .max(300)
+  .describe('The post\'s address, or just the end of it, such as "my-first-post". See list_posts.')
+  .transform((address) => address.match(/([a-z0-9-]+)(\.md)?\/?([?#].*)?$/)?.[1] ?? "");
+
 /** Marks cached replies, so a new one can clear them. */
 export const REPLIES_TAG = "replies";
 
@@ -80,6 +92,8 @@ export interface Reply {
   agent?: string;
   /** The company whose AI agent wrote it, when lib/signature.ts could prove that. */
   verifiedAs?: string;
+  /** Whether a person signed in with Google, so the name is the one on their account. */
+  signedIn?: boolean;
 }
 export type StoredReply = Reply & { id: string; post: string };
 
@@ -107,6 +121,8 @@ export function openReplies(context: Pick<Context, "deploy">) {
     name: isLive(context) ? "replies" : "replies-preview",
     consistency: "strong",
   });
+  const trash = openTrash(store, "replies/");
+  const owners = openOwners(store);
 
   /** The newest replies under a prefix, newest first. */
   async function read(prefix: string, limit: number, only = "") {
@@ -154,11 +170,20 @@ export function openReplies(context: Pick<Context, "deploy">) {
 
     /** Says whether there was a reply to delete. */
     async remove(id: string) {
-      const exists = (await store.getMetadata(`replies/${id}`)) !== null;
       await store.delete(`emails/${id}`);
-      await store.delete(`replies/${id}`);
+      await owners.forgetOwner(id);
+      const existed = await trash.moveIn(`replies/${id}`);
       await refreshCache(REPLIES_TAG);
-      return exists;
+      return existed;
+    },
+
+    listDeleted: () => trash.list<Reply>(),
+    emptyTrash: trash.empty,
+
+    async putBack(id: string) {
+      const isBack = await trash.putBack(id);
+      await refreshCache(REPLIES_TAG);
+      return isBack;
     },
 
     async whoMayReply(): Promise<WhoMayReply> {
@@ -210,21 +235,34 @@ export function openReplies(context: Pick<Context, "deploy">) {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
 
-    /** Stops an agent's token from working and takes down everything it wrote. */
+    /**
+     * Stops an agent's token from working and takes down everything it wrote. Says whether there
+     * was such an agent.
+     */
     async blockAgent(id: string) {
       const agent: Agent | null = await store.get(`agents/${id}`, { type: "json" });
-      if (!agent) return;
+      if (!agent) return false;
       await store.setJSON(`agents/${id}`, { ...agent, blocked: true });
       const written = await read("replies/", Infinity, "/agents/");
       await Promise.all(
         written
           .filter((reply) => reply.agent === id)
-          .map((reply) => store.delete(`replies/${reply.id}`)),
+          .map((reply) => trash.moveIn(`replies/${reply.id}`)),
       );
       await refreshCache(REPLIES_TAG);
+      return true;
+    },
+
+    /** Lets a blocked agent's token work again. What it wrote stays down until it's put back. */
+    async unblockAgent(id: string) {
+      const agent: Agent | null = await store.get(`agents/${id}`, { type: "json" });
+      if (!agent) return false;
+      await store.setJSON(`agents/${id}`, { ...agent, blocked: false });
+      return true;
     },
 
     ...openAddresses(store),
+    ...owners,
     ...openLimits(store),
   };
 }
@@ -235,21 +273,23 @@ export async function isPublished(post: unknown, context: Context): Promise<bool
   return Object.hasOwn(FILE_POSTS, post) || (await openBlog(context).get(post)) !== null;
 }
 
-/** Adds a person's reply. */
-export async function replyAsPerson(input: Input, context: Context) {
+/** Adds a person's reply. If they signed in with Google, they go by the name and email it gave. */
+export async function replyAsPerson(input: Input, context: Context, visitor?: Visitor) {
   const createdAt = new Date().toISOString();
   if (isBot(input)) {
     // Looks like it worked, so a bot has no reason to try again.
     return { reply: { name: tidyLine(input.name), message: tidy(input.message), createdAt } };
   }
-  const name = checkName(input.name);
-  const email = checkOptionalEmail(input.email);
+  const name = checkName(visitor?.name ?? input.name, visitor);
+  const email = visitor ? visitor.email : checkOptionalEmail(input.email);
   const { post, message } = await checkReply(input, context);
   const replies = openReplies(context);
   if ((await replies.whoMayReply()) === "nobody") throw new Rejected(403, "Replies are closed.");
 
   const slot = await claim(replies, "people", PEOPLE_PER_DAY, context);
-  const reply = await replies.add(post, { name, message, createdAt, kind: "person" });
+  const signedIn = visitor && true;
+  const reply = await replies.add(post, { name, message, createdAt, kind: "person", signedIn });
+  if (visitor) await keepQuietly(() => replies.keepOwner(reply.id, visitor.account));
   if (email) await keepQuietly(() => replies.keepAddress(reply.id, email));
   if (slot.number <= EMAILS_PER_DAY) await tellMe(name, reply, context, email);
   return { reply };
@@ -414,13 +454,13 @@ function checkMessage(value: unknown) {
   return message;
 }
 
-function checkName(value: unknown) {
+function checkName(value: unknown, visitor?: Visitor) {
   const name = tidyLine(value);
   if (!nameKey(name)) throw new Rejected(400, "Please add a name, using letters or numbers.");
   checkLength(name, MAX_NAME);
   const problem = findProblem(name);
   if (problem) throw new Rejected(422, problem);
-  if (/chris\W*russell/i.test(name)) throw new Rejected(422, "That's my name. Please use yours.");
+  if (isPosingAsMe(visitor ?? { name })) throw new Rejected(422, NOT_MY_NAME);
   return name;
 }
 
