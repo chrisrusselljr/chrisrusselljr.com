@@ -1,24 +1,25 @@
 ---
 // Asks once whether I can remember someone. Until they say yes there's no cookie for it, and the page
-// works the same whatever they say. Signing in with Google doesn't answer it for them. The two buttons
-// look alike, because a no should be as easy as a yes.
+// works the same whatever they say. Signing in with Google doesn't answer it for them. The yes is on
+// the right, where a dialog's main button often is. The two look alike, because privacy regulators want
+// a no to be as easy as a yes.
 import { isGoogleOn } from "../../netlify/lib/visitors/google.ts";
 ---
 
 <aside id="remember-me" aria-labelledby="remember-me-title" hidden>
   <h2 id="remember-me-title">Can I remember you?</h2>
   <p>
-    With your yes, a cookie lets me keep what you read and click here, starting with this page, plus
-    your city and device, so I can see what brings people back. If you give me your email, I’ll link
-    it. {isGoogleOn() && "If you sign in with Google, I’ll link your name, email and picture. "}Only
-    I see this, and you can <a href="/privacy/">undo it</a> at any time.
+    I’d love to know what brings people back. With your yes, a cookie lets me keep what you read and
+    click here, your city and device, and your email if you give it to me.{" "}
+    {isGoogleOn() && "If you sign in with Google, I’ll add your name, email and picture. "}Only I
+    see this, and you can <a href="/privacy/">undo it</a> at any time.
   </p>
   <div>
-    <button type="button" class="plain" data-answer="yes">
-      Yes, remember me
-    </button>
     <button type="button" class="plain" data-answer="no">
       No, thanks
+    </button>
+    <button type="button" class="plain" data-answer="yes">
+      Yes, remember me
     </button>
   </div>
   <p role="status"></p>
