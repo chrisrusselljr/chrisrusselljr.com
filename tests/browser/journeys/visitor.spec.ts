@@ -1,18 +1,17 @@
-/** Anyone with something to say: a person who wants to work with Chris, a guest, or a reader with a reply. */
+/** Anyone with something to say: a person who wants to work with me, a guest, or a reader with a reply. */
 import { expect, type Page, test } from "@playwright/test";
-import { LINKEDIN } from "../../../src/config.ts";
+import { JOB, LINKEDIN } from "../../../src/config.ts";
 import { caughtEmails, forgetLimits } from "../fixtures.ts";
+import { POST } from "../../posts.ts";
 
 const toast = (page: Page) => page.locator("#toast");
 
 test.beforeEach(forgetLimits);
 
-test("someone who wants to work with Chris reads the resume, and gets in touch", async ({
-  page,
-}) => {
+test("someone who wants to work with me reads the resume, and gets in touch", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByText(/senior software engineer/i).first()).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(JOB.title).first()).toBeInViewport({ ratio: 1 });
   const linkedIn = page.getByRole("link", { name: "LinkedIn" }).first();
   await expect(linkedIn).toHaveAttribute("href", LINKEDIN);
 
@@ -62,7 +61,7 @@ test("on a slow connection, a reply shows it's on its way and is only sent once"
   });
 
   const text = `I saw this on ${project.name}`;
-  await page.goto("/blog/empowerment/");
+  await page.goto(`/blog/${POST}/`);
   await page.getByLabel("Your name").fill("Ada");
   await page.getByLabel("Your reply").fill(text);
   const button = page.getByRole("button", { name: "Reply", exact: true });

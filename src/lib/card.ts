@@ -1,7 +1,7 @@
 /** Draws the picture that shows when a post is shared: its title, my name and the site. */
 import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
-import { NAME } from "../config";
+import { DOMAIN, NAME } from "../config";
 import inter from "../fonts/Inter.ttf?inline";
 import newsreader from "../fonts/Newsreader-Title.ttf?inline";
 import { curlQuotes } from "./text";
@@ -49,7 +49,7 @@ export async function drawCard(title: string) {
       ),
       box({ justifyContent: "space-between", fontFamily: "Inter", fontSize: 30 }, [
         box({}, NAME),
-        box({ color: "#66696d" }, "chrisrusselljr.com"),
+        box({ color: "#66696d" }, DOMAIN),
       ]),
     ],
   );
