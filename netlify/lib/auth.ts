@@ -40,6 +40,8 @@ export interface Me {
   /** When this was asked, from before their account was read. */
   askedAt: number;
   by: Way;
+  /** The id of the passkey they used. Sessions from before this was kept don't have it. */
+  passkey?: string;
 }
 
 export const isLive = (site: Site) => site.deploy?.context === "production";
@@ -76,11 +78,17 @@ export async function unseal<T>(kind: Kind, token: unknown, site: Site): Promise
 }
 
 /** Starts a session, and returns the cookie for it. */
-export async function startSession(person: Person, site: Site, by: Way = "passkey") {
+export async function startSession(
+  person: Person,
+  site: Site,
+  by: Way = "passkey",
+  passkey?: string,
+) {
   const seconds = SESSION_DAYS * 24 * 60 * 60;
   const expires = Date.now() + seconds * 1000;
   const secret = newSecret();
-  await openAccounts(site).addSession(person.id, expires, await sign("session", secret, site), by);
+  const hash = await sign("session", secret, site);
+  await openAccounts(site).addSession(person.id, expires, hash, { by, passkey });
   return cookie(COOKIE, `${person.id}.${expires}.${secret}`, seconds);
 }
 
@@ -109,7 +117,7 @@ export async function whoIs(request: Request, site: Site): Promise<Me | null> {
   ]);
   if (!found || !person) return null;
   const isFresh = Date.now() - Date.parse(found.createdAt) < FRESH_MINUTES * 60_000;
-  return { person, isFresh, askedAt, by: found.by };
+  return { person, isFresh, askedAt, by: found.by, passkey: found.passkey };
 }
 
 /** Its hash is signed too, so that a new GUESTBOOK_KEY ends every session. */

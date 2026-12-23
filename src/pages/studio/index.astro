@@ -7,7 +7,7 @@ import Studio from "../../layouts/Studio.astro";
 ---
 
 <Studio title="Posts">
-  <p id="status" role="status">
+  <p id="status" class="status" role="status">
     Loading…
   </p>
 
@@ -52,13 +52,13 @@ import Studio from "../../layouts/Studio.astro";
     <p id="no-drafts" class="hint">
       Nothing in progress. Drafts stay private to people who can sign in.
     </p>
-    <ul id="drafts"></ul>
+    <ul id="drafts" class="rows"></ul>
 
     <h2>Published</h2>
     <p id="no-published" class="hint">
       Nothing published from here yet.
     </p>
-    <ul id="published"></ul>
+    <ul id="published" class="rows"></ul>
   </div>
 </Studio>
 
@@ -132,7 +132,7 @@ import Studio from "../../layouts/Studio.astro";
     status.textContent = "";
     find("#sign-in").hidden = true;
     find("#studio").hidden = false;
-    dispatchEvent(new Event("signed-in")); // shows "Sign out" in the bar
+    dispatchEvent(new Event("signed-in")); // shows the links in the bar
   }
 
   /** Signs in one way or another, then goes on to wherever this was headed. */
@@ -178,10 +178,6 @@ import Studio from "../../layouts/Studio.astro";
 </script>
 
 <style>
-  #status:not(:empty) {
-    margin-bottom: 20px;
-    color: var(--quiet);
-  }
   #sign-in {
     display: grid;
     gap: 20px;
@@ -206,29 +202,6 @@ import Studio from "../../layouts/Studio.astro";
   header h1 {
     flex: 1;
   }
-  h2 {
-    margin-top: 40px;
-    color: var(--quiet);
-    font: 500 15px/1.6 var(--sans);
-    letter-spacing: 0;
-  }
-  .hint {
-    margin-top: 10px;
-    color: var(--quiet);
-  }
-  ul {
-    list-style: none;
-    margin: 8px 0 0;
-    padding: 0;
-  }
-  ul :global(li) {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 14px 0;
-    border-bottom: 1px solid var(--line);
-  }
   ul :global(a) {
     flex: 1;
     min-width: 0;
@@ -243,10 +216,5 @@ import Studio from "../../layouts/Studio.astro";
   }
   ul :global(a:hover strong) {
     color: var(--link);
-  }
-  ul :global(small) {
-    display: block;
-    color: var(--quiet);
-    font-size: 15px;
   }
 </style>
