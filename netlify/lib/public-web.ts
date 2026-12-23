@@ -1,11 +1,11 @@
 /**
- * Copies an image from a web address. An address can come from anything Claude has read, so it must
- * never reach this server's own network: only https, only public addresses, and only an image comes
- * back.
+ * Opens web addresses that Claude gives: a picture to copy, or a link to check. They can come from
+ * anything it has read, so they must never reach this server's own network. Only ordinary addresses
+ * on the public web are opened.
  */
 import { lookup, type LookupAddress } from "node:dns";
-import type { IncomingMessage } from "node:http";
-import { get } from "node:https";
+import * as http from "node:http";
+import * as https from "node:https";
 import { BlockList, isIP } from "node:net";
 import { PostError } from "./posts.ts";
 
@@ -69,30 +69,45 @@ const publicOnly: typeof lookup = ((
   });
 }) as typeof lookup;
 
+/** A picture at a web address, or whatever else is there. The caller checks which. */
 export async function fetchImage(address: string): Promise<Buffer> {
-  const signal = AbortSignal.timeout(PATIENCE);
+  const response = await openPublic(address, {
+    accept: "image/*",
+    signal: AbortSignal.timeout(PATIENCE),
+  });
+  if (response.statusCode !== 200) {
+    response.destroy();
+    throw problem(`That address answered with ${response.statusCode}, not an image.`);
+  }
+  return read(response);
+}
+
+interface Asked {
+  accept: string;
+  signal: AbortSignal;
+  /** Whether http:// will do. */
+  allowHttp?: boolean;
+}
+
+/** Follows redirects, and checks each address on the way. The caller has to end the response. */
+export async function openPublic(address: string, asked: Asked) {
   let next = address;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const url = checkAddress(next);
-    const response = await open(url, signal);
+    const url = checkAddress(next, asked.allowHttp);
+    const response = await open(url, asked);
     const { statusCode = 0, headers } = response;
-    if (statusCode >= 300 && statusCode < 400 && headers.location) {
-      response.destroy();
-      next = new URL(headers.location, url).href;
-      continue;
-    }
-    if (statusCode !== 200) {
-      response.destroy();
-      throw problem(`That address answered with ${statusCode}, not an image.`);
-    }
-    return read(response);
+    if (statusCode < 300 || statusCode >= 400 || !headers.location) return response;
+    response.destroy();
+    next = URL.parse(headers.location, url)?.href ?? ""; // checkAddress turns down an unreadable one
   }
   throw problem("That address redirects too many times.");
 }
 
-function checkAddress(address: string) {
+function checkAddress(address: string, allowHttp = false) {
   const url = URL.parse(address);
-  if (url?.protocol !== "https:") throw problem("Use an address that starts with https://.");
+  if (url?.protocol !== "https:" && !(allowHttp && url?.protocol === "http:")) {
+    throw problem("Use an address that starts with https://.");
+  }
   // A number skips the lookup that checks where a name leads.
   const isNumber = isIP(url.hostname.replace(/^\[|\]$/g, "")) !== 0;
   if (isNumber || url.port || url.username || url.password) {
@@ -101,17 +116,18 @@ function checkAddress(address: string) {
   return url;
 }
 
-function open(url: URL, signal: AbortSignal) {
+function open(url: URL, { accept, signal }: Asked) {
+  const { get } = url.protocol === "https:" ? https : http;
   // Some sites refuse a request that doesn't say what it is.
-  const headers = { Accept: "image/*", "User-Agent": "Mozilla/5.0 (compatible; image copier)" };
-  return new Promise<IncomingMessage>((resolve, reject) => {
+  const headers = { Accept: accept, "User-Agent": "Mozilla/5.0 (compatible; site tools)" };
+  return new Promise<http.IncomingMessage>((resolve, reject) => {
     get(url, { lookup: publicOnly, headers, signal, agent: false }, resolve).on("error", (error) =>
       reject(error instanceof PostError ? error : problem("That address couldn't be reached.")),
     );
   });
 }
 
-async function read(response: IncomingMessage) {
+async function read(response: http.IncomingMessage) {
   const chunks: Buffer[] = [];
   let size = 0;
   try {

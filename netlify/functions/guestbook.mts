@@ -1,16 +1,12 @@
 /**
- * Reads the guestbook, and lets me or an admin delete a note.
+ * Reads the guestbook, and lets me, an admin or its writer delete one.
  *
  *   GET    /api/guestbook    the latest notes
  *   DELETE /api/guestbook    { id }    delete a note, once signed in
  */
 import type { Config, Context } from "@netlify/functions";
-import { OWNER } from "../../src/config.ts";
-import { rightsOf } from "../lib/accounts.ts";
-import { record } from "../lib/activity.ts";
-import { isSameOrigin, whoIs } from "../lib/auth.ts";
-import { readJson } from "../lib/body.ts";
 import { cacheAs } from "../lib/cache.ts";
+import { removeWritten } from "../lib/removals.ts";
 import { fail, reply } from "../lib/reply.ts";
 import { GUESTBOOK_TAG, openStore } from "../lib/store.ts";
 
@@ -29,17 +25,8 @@ export default async function guestbook(request: Request, context: Context): Pro
       return response;
     }
 
-    case "DELETE": {
-      const me = await whoIs(request, context);
-      if (!me) return fail(401, "Please sign in first.");
-      if (!rightsOf(me.person).includes("moderate")) return fail(403, `Ask ${OWNER} to do that.`);
-      if (!isSameOrigin(request)) return fail(403, "Not allowed.");
-      const body = await readJson(request, 1000);
-      if (typeof body?.id !== "string") return fail(400, "Which note?");
-      await store.remove(body.id);
-      await record(context, { who: me.person.name, did: "deleted a guestbook note" });
-      return reply({ ok: true });
-    }
+    case "DELETE":
+      return removeWritten(request, context, store, "guestbook note");
 
     default:
       return fail(405, "Not allowed.");

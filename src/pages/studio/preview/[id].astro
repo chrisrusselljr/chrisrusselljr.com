@@ -2,33 +2,21 @@
 // A draft exactly as it will look on the site. People who can sign in and their apps can open it, and
 // so can a browser that an app gave a link to, which ends in ?pass= and works for half an hour.
 import Article from "../../../layouts/Article.astro";
-import { mayRead, openConnections } from "../../../../netlify/lib/connections.ts";
 import { renderMarkdown } from "../../../../netlify/lib/markdown.ts";
-import { openStudio } from "../../../../netlify/lib/posts.ts";
+import { openPreview } from "../../../lib/preview.ts";
 
 export const prerender = false;
 
-const { context } = Astro.locals.netlify;
 Astro.response.headers.set("Cache-Control", "no-store");
-const given = Astro.url.searchParams.get("pass");
-const pass = await openConnections(context).checkPass("preview", given);
-const hasPass = pass?.post === Astro.params.id;
-if (!hasPass && !(await mayRead(Astro.request, context))) {
-  return Astro.redirect(`/studio/?next=${encodeURIComponent(Astro.url.pathname)}`);
-}
-
-const found = await openStudio(context, "")
-  .get(Astro.params.id!)
-  .catch(() => null);
-if (!found) return Astro.redirect("/studio/"); // deleted, or a mistyped address
-
-const { post } = found;
+const preview = await openPreview(Astro);
+if (!preview.post) return Astro.redirect(preview.goTo);
+const { post, pass } = preview;
 /** The editor shows this page beside the text, and updates it while I type. */
 const isInEditor = Astro.url.searchParams.has("live");
 const rendered = await renderMarkdown(post.body);
 // A draft's images are private too, so each one needs the pass.
-const html = hasPass
-  ? rendered.replace(/src="(\/media\/[^"?]+)"/g, `src="$1?pass=${given}"`)
+const html = pass
+  ? rendered.replace(/src="(\/media\/[^"?]+)"/g, `src="$1?pass=${pass}"`)
   : rendered;
 ---
 
@@ -43,7 +31,7 @@ const html = hasPass
 >
   {!isInEditor && (
     <p slot="before" class="note">
-      Private preview. {!hasPass && <a href={`/studio/edit/?id=${post.id}`}>Back to editing</a>}
+      Private preview. {!pass && <a href={`/studio/edit/?id=${post.id}`}>Back to editing</a>}
     </p>
   )}
   <Fragment set:html={html} />
