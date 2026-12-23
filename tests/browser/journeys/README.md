@@ -23,6 +23,7 @@ If you add something to the site, add its journey here.
 | Anyone who reaches a limit        | Is told when to come back, and keeps their text                                           | [visitor](visitor.spec.ts)                                       |
 | Someone using a keyboard          | Skips the menu, signs the guestbook, and keeps their place                                | [access](access.spec.ts)                                         |
 | Someone using a screen reader     | Finds the parts of every page, and hears what happened                                    | [access](access.spec.ts)                                         |
+| Anyone on any size of screen      | Gets a menu and a footer that line up, and never scrolls sideways                         | [sizes](sizes.spec.ts)                                           |
 | Someone with a slow phone         | Sees the main content within 2.5 seconds, and nothing jumps                               | [speed](../../speed/speed.spec.ts)                               |
 | Someone who asks for less motion  | Starts a post's video when they like, and it plays without sound                          | [moving](../moving.spec.ts)                                      |
 | Me                                | Signs in, after a wrong password, too many tries or a lost connection                     | [owner](owner.spec.ts)                                           |
