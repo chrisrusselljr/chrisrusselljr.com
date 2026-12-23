@@ -4,15 +4,56 @@ body.studio {
   padding: 0;
   font: 400 16px/1.6 var(--sans);
 }
+.studio main {
+  max-width: calc(var(--column) + 48px);
+  margin: 0 auto;
+  padding: 56px 24px 96px;
+}
+.studio {
+  --column: 760px;
+}
+
+/* One rhythm for every page: a title, then groups, each with a name and at most a line about it. */
 .studio h1 {
   font-size: 40px;
 }
-.studio main {
-  max-width: 860px;
-  margin: 0 auto;
-  padding: 40px 24px 72px;
+.studio h2 {
+  margin-top: 56px;
+  scroll-margin-top: 84px; /* clear of the top bar */
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.studio .hint,
+.studio .status:not(:empty) {
+  max-width: 62ch;
+  margin-top: 6px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+.studio .hint.ends {
+  max-width: none;
+}
+.studio h1 ~ .hint,
+.studio .status:not(:empty) {
+  margin-top: 14px;
+}
+/* A group's name, with what you can do to it on the right. */
+.titled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px 24px;
+  margin-top: 56px;
+}
+.titled > div {
+  flex: 1 1 300px;
+}
+.titled h2 {
+  margin-top: 0;
 }
 
+/* The bar's ends line up with the page below it. */
 .bar {
   position: sticky;
   top: 0;
@@ -20,46 +61,109 @@ body.studio {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 56px;
+  min-height: 60px;
   padding: 8px 20px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
   font-size: 15px;
 }
+.studio:not(.fills) .bar {
+  padding-inline: max(24px, (100% - var(--column)) / 2);
+}
 .bar a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 10px;
-  border-radius: 8px;
+  padding: 10px 0;
   color: var(--quiet);
 }
 .bar a:hover,
 .bar a[aria-current] {
-  background: var(--panel);
   color: var(--bright);
   text-decoration: none;
 }
+.bar a[aria-current] {
+  font-weight: 500;
+}
+#links,
 .pages {
   display: flex;
   flex: 1;
-  flex-wrap: wrap;
-  gap: inherit;
+  gap: 0 24px;
 }
-.bar .small-only {
+#links {
+  margin-right: 8px;
+}
+.bar #menu {
   display: none;
+  margin-left: -10px;
+  color: var(--bright);
 }
-/* On a phone, icons stand in for the longer labels. */
-@media (width < 560px) {
-  .bar {
-    gap: 2px;
-    padding: 8px 14px;
+
+/* The dot that the public site's menu has too. */
+@media (width >= 700px) {
+  #links a {
+    position: relative;
   }
-  .bar .label {
+  #links a[aria-current]::after {
+    content: "";
+    position: absolute;
+    bottom: 2px;
+    left: calc(50% - 2.5px);
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--link);
+  }
+}
+
+/* On a phone, the links open from a button. Before someone signs in, there's only one to show. */
+@media (width < 700px) {
+  .bar #menu {
+    display: inline-flex;
+    min-height: 44px;
+    margin-right: auto;
+  }
+  #menu:not([hidden]) + #links {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: grid;
+    max-height: calc(100dvh - 60px);
+    margin: 0;
+    padding: 4px 24px 12px;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+    box-shadow: 0 16px 24px rgb(0 0 0 / 10%);
+  }
+  #menu[aria-expanded="false"]:not([hidden]) + #links {
     display: none;
   }
-  .bar .small-only {
-    display: block;
+  #menu:not([hidden]) + #links .pages {
+    display: grid;
+  }
+  #menu:not([hidden]) + #links a {
+    min-height: 48px;
+    border-bottom: 1px solid var(--line);
+    font-size: 17px;
+  }
+  #menu:not([hidden]) + #links > a:last-child {
+    border-bottom: 0;
+  }
+  .studio main {
+    padding-top: 36px;
+  }
+}
+/* The editor's bar swaps its longer labels for icons instead. */
+@media (width < 560px) {
+  .fills .bar {
+    gap: 6px;
+    padding: 8px 14px;
+  }
+  .fills .bar .label {
+    display: none;
   }
 }
 
@@ -93,11 +197,6 @@ body.studio {
   display: none !important;
 }
 
-/* What a page is doing, or what went wrong. */
-.studio .status:not(:empty) {
-  margin-top: 14px;
-  color: var(--quiet);
-}
 .studio select {
   min-height: 40px;
   padding: 0 10px;
@@ -142,7 +241,7 @@ body.studio {
   }
 }
 
-/* Lists of what visitors sent, each with a button to remove it. */
+/* Someone's picture, beside their name. */
 .face {
   width: 28px;
   height: 28px;
@@ -150,18 +249,22 @@ body.studio {
   border-radius: 50%;
   vertical-align: middle;
 }
+/* Lists of posts, and of what visitors sent. A row's quiet button lines up with its edge. */
 .rows {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 12px 0 0;
   padding: 0;
+}
+.rows:empty {
+  display: none;
 }
 .rows li {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
 }
 .rows div {
   min-width: 0;
@@ -177,95 +280,134 @@ body.studio {
 }
 .rows small {
   color: var(--quiet);
-  font-size: 15px;
+  font-size: 14px;
+}
+.rows li > small {
+  flex: none;
+}
+.studio li > button.quiet:last-child {
+  margin: -6px -10px;
 }
 
-/* The account and people pages: lists of who and what can get in, and forms to add more. */
-.lists h2 {
-  margin-top: 40px;
-  scroll-margin-top: 80px; /* clear of the top bar */
-  color: var(--quiet);
-  font: 500 15px/1.6 var(--sans);
-  letter-spacing: 0;
-}
-.lists .hint {
-  margin-top: 10px;
-  color: var(--quiet);
-}
-.lists code,
-.lists .hint strong {
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-.lists ul {
+/* Settings: each group's rows sit in one box, with what a row is on the left and its button on the right. */
+.box {
   list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
+  margin: 18px 0 0;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
 }
-.lists li {
+.box:empty {
+  display: none;
+}
+.box > li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
 }
-.lists li > div {
-  flex: 1 1 220px;
+.box > li + li {
+  border-top: 1px solid var(--line);
+}
+.box > li > div {
+  flex: 1 1 160px;
   min-width: 0;
+  color: var(--bright);
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
-.lists li li {
-  border-bottom: 0;
+.box small {
+  display: block;
+  margin-top: 2px;
+  color: var(--quiet);
+  font-size: 14px;
+  font-weight: 400;
+}
+.box ul {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.box ul li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   padding: 8px 0 0;
 }
-.lists small {
-  display: block;
-  color: var(--quiet);
-  font-size: 15px;
+.box code {
+  font-size: 14px;
 }
-.lists form,
-.lists .made,
-.lists .actions {
+
+/* Forms that sit in one line, where there's room. */
+.line {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 14px;
-  margin-top: 16px;
+  margin: 18px 0 0;
 }
-.lists .made {
+.line > label {
+  flex: 1 1 150px;
+}
+.line :is(input:not([type="checkbox"]), select, button) {
+  height: 46px;
+}
+.line select {
+  width: 100%;
+}
+.line fieldset {
+  flex-basis: 100%;
+}
+
+/* Something to copy, such as a link that was just made. */
+.made {
   align-items: center;
-  padding: 16px;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
   background: var(--panel);
 }
-.lists .made p {
+.made :is(p, ol) {
   flex-basis: 100%;
 }
-.lists .made input {
+.made input {
   flex: 1 1 240px;
+  width: auto;
 }
-.lists .made ol {
-  flex-basis: 100%;
+
+/* What's only needed now and then, folded away. */
+.fold {
+  margin-top: 14px;
+}
+.fold summary {
+  width: fit-content;
+  padding: 6px 0;
+  color: var(--link);
+  font-size: 15px;
+  list-style: none;
+  cursor: pointer;
+}
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+.fold summary::before {
+  content: "+" / "";
+  display: inline-block;
+  width: 18px;
+}
+.fold[open] summary::before {
+  content: "–" / "";
+}
+.fold summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.fold ol {
   display: grid;
   gap: 6px;
   margin: 0;
   padding-left: 22px;
-}
-.lists .made ol li {
-  display: list-item;
-  padding: 0;
-  border: 0;
-}
-.lists form fieldset {
-  flex-basis: 100%;
-}
-.lists form > label {
-  flex: 1 1 150px;
-}
-.lists label select {
-  display: block;
-  width: 100%;
-  min-height: 47px;
 }
