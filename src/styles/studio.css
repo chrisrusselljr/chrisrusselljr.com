@@ -17,7 +17,8 @@ body.studio {
 .studio h1 {
   font-size: 40px;
 }
-.studio h2 {
+/* Not a post's own headings, which look as they will for readers. */
+.studio h2:not(:where(.prose *)) {
   margin-top: 56px;
   scroll-margin-top: 84px; /* clear of the top bar */
   font-size: 18px;

@@ -221,6 +221,7 @@ renamePackage(new URL(answers.site).hostname.replace(/^www\./, ""));
 for (const path of [
   "docs",
   "LICENSE-CONTENT.md",
+  "SECURITY.md",
   ".github/workflows/copy.yml",
   ".github/workflows/watch.yml", // would open an issue every time, until the copy is online
   "scripts/check-jobs.ts",

@@ -14,13 +14,14 @@ flowchart LR
 ```
 
 - **Two places are read by themselves,** because both allow it without a key. On Hacker News it's every
-  story that links to this site or to a project's code. On GitHub it's issues, pull requests and comments
-  on my projects.
+  story that links to this site or to a project's code. On GitHub it's issues, pull requests and the comments
+  under them, on my projects. Remarks on a single line of code aren't read.
 - **My Claude adds the rest** with `add_comments`, from what I give it or from the notices that a place
   emails me. [Reddit is closing its public API](https://www.techrepublic.com/article/news-reddit-rss-public-api-shutdown/),
   so there's no other way in.
-- **Nothing is sent by itself.** Claude's tool only saves a suggestion. On this site I press Post, and
-  elsewhere the button copies my reply and opens the comment.
+- **Nothing is sent by itself.** `suggest_reply` only saves a suggestion. On this site I press Post, and
+  elsewhere the button copies my reply and opens the comment. If I let my Claude look after replies, it
+  can also post one here, but only with the exact words I approved.
 - **Some places don't take AI-written replies:**
   [Hacker News](https://news.ycombinator.com/newsguidelines.html),
   [Product Hunt](https://help.producthunt.com/en/articles/10030102-commenting-guidelines) and

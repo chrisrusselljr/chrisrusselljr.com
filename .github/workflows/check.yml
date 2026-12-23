@@ -8,20 +8,22 @@ on:
 permissions:
   contents: read
 
-# A newer push makes the run for the older one pointless.
+# A newer push makes the run for the older one pointless, except on main, where each merge gets its own.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - name: Formatting and types
@@ -62,9 +64,11 @@ jobs:
           - { browser: Safari, engine: webkit, projects: --project=safari --project=iphone }
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - name: Install the browser

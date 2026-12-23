@@ -39,6 +39,7 @@ If you add something to the site, add its journey here.
 |                                   | Plans a launch, copies its links and posts, and sees who came from each place and tried it | [launches](../launches.spec.ts)                                  |
 |                                   | Picks from a dropdown that opens beside its box, never over it                             | [dropdowns](../dropdowns.spec.ts)                                |
 |                                   | Looks up what one reader or AI agent did, and deletes a reader                             | [readers](../readers.spec.ts)                                    |
+|                                   | Finds who left an email address with a note or a reply                                     | [contacts](../contacts.spec.ts)                                  |
 |                                   | Signs in with the password, adds a passkey, and turns the password off, and back on        | [people](people.spec.ts)                                         |
 |                                   | Gets around the studio on a phone, from its menu                                           | [people](people.spec.ts)                                         |
 |                                   | Makes an access token for a script, uses it, and deletes it                                | [people](people.spec.ts)                                         |
