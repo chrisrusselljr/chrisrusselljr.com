@@ -53,6 +53,7 @@ import Studio from "../../layouts/Studio.astro";
 <script>
   import type { Activity } from "../../../netlify/lib/activity";
   import type { Role } from "../../../netlify/lib/accounts";
+  import { DOMAIN } from "../../config";
   import { showToast } from "../../scripts/toast";
   import { call, find, make, timeAgo } from "../../studio/api";
   import { type Connection, connectionRow, shortDate } from "../../studio/connections";
@@ -66,7 +67,7 @@ import Studio from "../../layouts/Studio.astro";
   function showLink({ url, name }: Link) {
     find("#made-for").textContent = name;
     find<HTMLInputElement>("#link").value = url;
-    const subject = encodeURIComponent("Your link to chrisrusselljr.com");
+    const subject = encodeURIComponent(`Your link to ${DOMAIN}`);
     const text = encodeURIComponent(`Here's your link. It works once, for three days:\n\n${url}`);
     find<HTMLAnchorElement>("#email-link").href = `mailto:?subject=${subject}&body=${text}`;
     find("#made").hidden = false;

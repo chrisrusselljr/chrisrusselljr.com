@@ -1,11 +1,10 @@
 ---
 // My resume for people. The facts come from public/resume.json, which AI agents read, so the two
 // always agree.
-import resume from "../../public/resume.json";
+import resume, { type Job } from "../resume";
+import { RESUME_DESCRIPTION, RESUME_TITLE } from "../config";
 import Base from "../layouts/Base.astro";
 import { curlQuotes } from "../lib/text";
-
-type Job = (typeof resume.work)[number];
 
 // "2026-11" becomes "Nov 2026".
 const month = (date: string) =>
@@ -14,18 +13,14 @@ const dates = ({ startDate, endDate }: Job) =>
   `${month(startDate)} to ${endDate ? month(endDate) : "now"}`;
 
 // Jobs are newest first, so roles at the same employer are already next to each other.
-const employers: { name: string; location: string; jobs: Job[] }[] = [];
+const employers: { name: string; location?: string; jobs: Job[] }[] = [];
 for (const job of resume.work) {
   if (employers.at(-1)?.name === job.name) employers.at(-1)!.jobs.push(job);
   else employers.push({ name: job.name, location: job.location, jobs: [job] });
 }
 ---
 
-<Base
-  title="Resume: supply chain to AI agents"
-  image="/cards/resume.png"
-  description="Buyer, supply chain analyst, then senior software engineer at SpaceX. What I’ve built in procurement systems and AI agents, role by role."
->
+<Base title={RESUME_TITLE} image="/cards/resume.png" description={RESUME_DESCRIPTION}>
   <h1>Resume</h1>
   <p class="intro">{resume.basics.summary}</p>
   <p class="contact">
@@ -35,7 +30,7 @@ for (const job of resume.work) {
   {employers.map(({ name, location, jobs }) => (
     <section>
       <h2>{name}</h2>
-      <p class="quiet">{location}</p>
+      {location && <p class="quiet">{location}</p>}
       {jobs.map((job) => (
         <article>
           <h3>{job.position}</h3>
