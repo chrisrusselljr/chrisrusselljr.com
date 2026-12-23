@@ -3,10 +3,20 @@
  *
  *   LinkedIn   only lets registered companies read a person's numbers. Zernio is one, so I let it read
  *              mine, and ask Zernio with ZERNIO_API_KEY. The site's link connects it to read, not to post.
+ *              Its v1 addresses, used here, are supported until March 7, 2027.
  *   X          sells its numbers by the piece, so they're read once a day, with X_API_TOKEN.
  */
-import { SITE, X } from "../../src/config.ts";
-import { type Days, type Found, openGrowth, Problem, type Share, type Source } from "./growth.ts";
+import { SITE, X_NAME } from "../../src/config.ts";
+import {
+  type Days,
+  type Found,
+  idOf,
+  openGrowth,
+  Problem,
+  readKey,
+  type Share,
+  type Source,
+} from "./growth.ts";
 import type { Site } from "./auth.ts";
 
 const TIMEOUT = 10_000;
@@ -23,7 +33,7 @@ const daysAgo = (days: number, from = Date.now()) =>
 
 async function askZernio<T>(path: string, query: Record<string, string> = {}): Promise<T> {
   const response = await fetch(`https://zernio.com/api/v1/${path}?${new URLSearchParams(query)}`, {
-    headers: { authorization: `Bearer ${process.env.ZERNIO_API_KEY}` },
+    headers: { authorization: `Bearer ${readKey("ZERNIO_API_KEY")}` },
     signal: AbortSignal.timeout(TIMEOUT),
   });
   if (response.ok) return response.json();
@@ -40,9 +50,13 @@ export async function linkedInConnectUrl() {
   if (!profiles.length) throw new Problem("Zernio has no profile yet. Make one there first.");
   const { authUrl } = await askZernio<{ authUrl: string }>("connect/linkedin", {
     profileId: profiles[0]._id,
-    scopes: "analytics", // never asks to post
+    scopes: "read", // Zernio then refuses to post, reply or send anything
     redirect_url: `${SITE}/studio/growth/`,
   });
+  const { protocol, hostname } = new URL(authUrl);
+  if (protocol !== "https:" || !/(^|\.)(linkedin|zernio)\.com$/.test(hostname)) {
+    throw new Problem("Zernio gave an address that isn’t LinkedIn’s, so I didn’t open it.");
+  }
   return authUrl;
 }
 
@@ -54,16 +68,19 @@ interface Account {
 }
 
 /** Null when it isn't set up. */
-export async function readLinkedIn({ numbers: known }: Source): Promise<Found | null> {
+export async function readLinkedIn({ numbers: known, isAutomatic }: Source): Promise<Found | null> {
   if (!process.env.ZERNIO_API_KEY) return null;
   const { accounts } = await askZernio<{ accounts: Account[] }>("accounts");
   const mine = accounts.find(({ platform }) => platform === "linkedin");
   if (!mine) throw new Problem("Connect LinkedIn, so its numbers can be read.");
   if (!mine.isActive || mine.needsReconnection) throw new Problem("Connect LinkedIn again.");
 
-  const last = Object.keys(known.impressions ?? {})
-    .sort()
-    .at(-1);
+  // Until a check has worked, what's there is from an export, and there may be more before it.
+  const last =
+    isAutomatic &&
+    Object.keys(known.impressions ?? {})
+      .sort()
+      .at(-1);
   const first = daysAgo(FIRST_DAYS);
   const again = last ? daysAgo(LATE_DAYS, Date.parse(last)) : first;
   const fromDate = again > first ? again : first;
@@ -93,15 +110,18 @@ export async function readLinkedIn({ numbers: known }: Source): Promise<Found | 
   for (const { reason } of failed as PromiseRejectedResult[]) {
     console.error("Couldn't read all of LinkedIn:", reason);
   }
+  if (!failed.length) return { numbers };
+  const { reason } = failed[0] as PromiseRejectedResult;
   const missing = followers.status === "rejected" ? "followers" : "impressions";
-  return {
-    numbers,
-    problem: failed.length ? `LinkedIn’s ${missing} didn’t arrive. I’ll try again.` : undefined,
-  };
+  const why = reason instanceof Problem ? reason.message : "I’ll try again.";
+  return { numbers, problem: `LinkedIn’s ${missing} didn’t arrive. ${why}` };
 }
 
 const byDay = (counts: [string, number][]): Days =>
   Object.fromEntries(counts.map(([date, count]) => [date.slice(0, 10), count]));
+
+/** X writes these signs this way. The last one has to be last, or "&amp;lt;" would change twice. */
+const ESCAPED = { "&lt;": "<", "&gt;": ">", "&amp;": "&" };
 
 interface Tweet {
   id: string;
@@ -115,10 +135,10 @@ interface Tweet {
 }
 
 /** Null when it isn't set up, or today's numbers are already paid for. My posts are saved as well. */
-export async function readX(site: Site, { numbers: known }: Source): Promise<Found | null> {
-  const token = process.env.X_API_TOKEN;
+export async function readX(site: Site, { readAt }: Source): Promise<Found | null> {
+  const token = readKey("X_API_TOKEN");
   const today = daysAgo(0);
-  if (!token || !X || known.followers?.[today] !== undefined) return null;
+  if (!token || !X_NAME || readAt?.startsWith(today)) return null;
 
   async function ask<T>(path: string, query: Record<string, string>): Promise<T> {
     const response = await fetch(
@@ -134,10 +154,9 @@ export async function readX(site: Site, { numbers: known }: Source): Promise<Fou
     throw new Error(`X answered ${response.status} for users/${path}`);
   }
 
-  const name = new URL(X).pathname.slice(1);
   const { data: me } = await ask<{
     data: { id: string; public_metrics: { followers_count: number } };
-  }>(`by/username/${name}`, { "user.fields": "public_metrics" });
+  }>(`by/username/${X_NAME}`, { "user.fields": "public_metrics" });
   const numbers = { followers: { [today]: me.public_metrics.followers_count } };
 
   try {
@@ -149,7 +168,7 @@ export async function readX(site: Site, { numbers: known }: Source): Promise<Fou
     });
     const growth = openGrowth(site);
     // What I wrote about a post myself stays.
-    const mine = new Set((await growth.listShares()).map(({ url }) => url));
+    const mine = new Set((await growth.listShares()).map(({ id }) => id));
     await growth.addShares(posts.map((post) => toShare(post, mine)));
     return { numbers };
   } catch (error) {
@@ -161,7 +180,7 @@ export async function readX(site: Site, { numbers: known }: Source): Promise<Fou
     { id, text, created_at, entities, public_metrics: count }: Tweet,
     mine: Set<string>,
   ) {
-    const url = `https://x.com/${name}/status/${id}`;
+    const url = `https://x.com/${X_NAME}/status/${id}`;
     const results = {
       impressions: count.impression_count,
       reactions: count.like_count,
@@ -169,8 +188,9 @@ export async function readX(site: Site, { numbers: known }: Source): Promise<Fou
       reposts: count.retweet_count + count.quote_count,
     };
     const share: Share = { url, day: created_at.slice(0, 10), results };
-    if (mine.has(url)) return share;
-    const about = text
+    if (mine.has(idOf(url))) return share;
+    const about = Object.entries(ESCAPED)
+      .reduce((words, [from, to]) => words.replaceAll(from, to), text)
       .replace(/https:\/\/t\.co\/\w+/g, "")
       .replace(/\s+/g, " ")
       .trim();

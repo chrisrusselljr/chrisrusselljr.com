@@ -21,10 +21,11 @@ flowchart LR
   that was counted from its start.
 - **LinkedIn comes through [Zernio](https://zernio.com).** LinkedIn only gives its numbers to
   [registered companies](https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review),
-  and Zernio is one. The site connects it to read my numbers, never to post. LinkedIn has no way to list
+  and Zernio is one. The site connects it as read-only, so Zernio refuses to post. LinkedIn has no way to list
   my posts, so how each one did still comes from its own export.
 - **X is read once a day,** because it [charges for each number](https://docs.x.com/x-api/getting-started/pricing):
   a cent for my followers and half a cent for each of my last ten posts.
+- **A number that's read replaces one that was typed in** for the same day.
 - **Without those keys,** the page asks me for the numbers, or for LinkedIn's export.
 - **GitHub forgets** a repository's views and clones after 14 days, so they're saved here.
 - **Coming back is a sample.** Only readers who said I can remember them can be recognized. The page shows

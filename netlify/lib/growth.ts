@@ -5,7 +5,8 @@
  *   shares            what I've posted elsewhere, and how it did
  *
  * These are checked by themselves (lib/collect.ts and lib/social.ts), once they're set up. Any of
- * LinkedIn's and X's can also be typed in, or come from LinkedIn's own export. A day without a number stays empty, because a guess would look just like a fact.
+ * LinkedIn's and X's can also be typed in, or come from LinkedIn's own export. A day without a number
+ * stays empty, because a guess would look just like a fact.
  */
 import { createHash } from "node:crypto";
 import { getStore } from "@netlify/blobs";
@@ -21,7 +22,9 @@ export type Days = Record<string, number>;
 export interface Source {
   /** The last time a check worked, or a number was entered. */
   checkedAt?: string;
-  /** It has been checked by itself, so it's set up. */
+  /** The last time a check read something. Typing a number in doesn't change it. */
+  readAt?: string;
+  /** A check by itself has read all of it, so it's set up. */
   isAutomatic?: boolean;
   /** Why the last check failed, in words for me. */
   problem?: string;
@@ -36,6 +39,18 @@ export interface Found {
 
 /** Something I can fix. The message is shown on the page. */
 export class Problem extends Error {}
+
+/**
+ * A key from the settings, if it's there. One with a line break pasted into it would make fetch fail with
+ * the whole key in its message, which would then be in the log.
+ */
+export function readKey(name: string) {
+  const key = process.env[name]?.trim();
+  if (key && !/^[\x21-\x7e]+$/.test(key)) {
+    throw new Problem(`${name} has a space or a line break inside it. Please paste it again.`);
+  }
+  return key || undefined;
+}
 
 const Count = z.number().int().min(0).max(1_000_000_000);
 const Day = z.iso.date().refine((day) => day <= today(), "That day hasn’t happened yet.");
@@ -122,7 +137,8 @@ export function openGrowth(site: Site) {
     async save(name: SourceName, numbers: Source["numbers"], problem?: string) {
       await change<Source>(`sources/${name}`, { numbers: {} }, (source) => ({
         checkedAt: new Date().toISOString(),
-        isAutomatic: true,
+        readAt: new Date().toISOString(),
+        isAutomatic: source.isAutomatic || !problem,
         ...(problem && { problem }),
         numbers: merge(source.numbers, numbers),
       }));
@@ -198,7 +214,7 @@ function merge(old: Source["numbers"], newer: Source["numbers"]) {
 }
 
 /** Links to one post can differ in what comes after the "?", which only says where they were copied. */
-function idOf(url: string) {
+export function idOf(url: string) {
   const { host, pathname, search } = new URL(url);
   const isPlain = /(^|\.)(linkedin|x|twitter)\.com$/.test(host);
   const address =

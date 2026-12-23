@@ -15,6 +15,7 @@ import {
   type Found,
   openGrowth,
   Problem,
+  readKey,
   type Source,
   type SourceName,
 } from "./growth.ts";
@@ -71,10 +72,15 @@ interface Repo {
 }
 
 async function readGitHub({ numbers: known }: Source): Promise<Found> {
-  let token = process.env.GITHUB_STATS_TOKEN;
   const user = new URL(GITHUB).pathname.slice(1);
   const today = daysAgo(0);
   let problem: string | undefined;
+  let token: string | undefined;
+  try {
+    token = readKey("GITHUB_STATS_TOKEN");
+  } catch (error) {
+    problem = (error as Problem).message; // the rest doesn't need it
+  }
 
   async function ask<T>(path: string, accept = "application/vnd.github+json"): Promise<T> {
     const used = token;
