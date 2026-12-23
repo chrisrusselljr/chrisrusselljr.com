@@ -34,6 +34,23 @@ test("the home page and the menu lead to a project, and it leads to the code", a
   if (project.video) await expect(main.getByLabel(project.video.about)).toBeVisible();
 });
 
+test("a project's picture leads to it, and every picture loads", async ({ page }) => {
+  test.skip(!project.pictures, "This copy's project has no pictures.");
+  for (const list of ["/", "/projects/"]) {
+    await page.goto(list);
+    const cover = page.locator(".stage").first();
+    await cover.scrollIntoViewIfNeeded();
+    const box = (await cover.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page).toHaveURL(`/projects/${project.slug}/`);
+  }
+  for (const { about, width } of [project.pictures!.chat, project.pictures!.work]) {
+    const picture = page.getByRole("img", { name: about });
+    await picture.scrollIntoViewIfNeeded();
+    await expect(picture).toHaveJSProperty("naturalWidth", width);
+  }
+});
+
 test("a project that isn't there says so", async ({ page, request }) => {
   expect((await page.goto("/projects/no-such-project/"))?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("That page isn’t here");

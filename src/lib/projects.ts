@@ -8,6 +8,14 @@ import { posterOf } from "../../netlify/lib/posts/images.ts";
 import { afterProject } from "./next-steps.ts";
 import type { PostSummary } from "./posts.ts";
 
+export interface Picture {
+  src: string;
+  width: number;
+  height: number;
+}
+/** `about` says what it shows, for people who can't see it. */
+type Figure = Picture & { about: string; caption: string };
+
 export interface Project {
   /** The end of its address. */
   slug: string;
@@ -31,6 +39,13 @@ export interface Project {
   app?: { file: string; system: string; requires: string };
   /** A video that's on this site already, with its poster beside it. It stays public even if no post uses it. */
   video?: { src: string; about: string; caption: string; seconds: number; addedAt: string };
+  /** Its icon, and what it looks like in use. The cover leads to its page, with the chat behind it. */
+  pictures?: {
+    icon: string;
+    cover: Picture;
+    chat: Figure;
+    work: Figure;
+  };
   /** Files, or folders with a slash at the end. */
   startReading: { path: string; why: string }[];
   /** The end of the first address its post had, which still finds the post after it moves. */
@@ -133,7 +148,7 @@ ${afterProject(project, post, origin)}
 
 /** For search engines (https://schema.org/SoftwareSourceCode). */
 export function structuredData(project: Project, { release, post }: Latest, author: object) {
-  const { name, description, repo, languages, app, video } = project;
+  const { name, description, repo, languages, app, video, pictures } = project;
   const url = new URL(pathOf(project), SITE).href;
   return {
     "@context": "https://schema.org",
@@ -141,6 +156,7 @@ export function structuredData(project: Project, { release, post }: Latest, auth
     name,
     description,
     url,
+    ...(pictures && { image: new URL(pictures.cover.src, SITE).href }),
     codeRepository: repo,
     programmingLanguage: languages,
     license: licenseOf(project),
