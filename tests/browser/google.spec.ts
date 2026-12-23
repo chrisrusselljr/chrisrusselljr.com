@@ -155,9 +155,8 @@ test.describe("someone new", () => {
     await page.goto("/guestbook/");
     await box(page).check();
     await page.getByRole("link", { name: "Continue with Google" }).click();
-    const answer = page.waitForResponse("**/api/reader");
     await page.getByRole("link", { name: "Cancel" }).click();
-    expect((await answer).status()).toBe(401);
+    await expect(page).toHaveURL("/guestbook/");
     await expect(box(page)).not.toBeChecked();
     await expect(page.getByText("remember you.", { exact: false })).toHaveCount(0);
     const cookies = (await context.cookies()).map(({ name }) => name);

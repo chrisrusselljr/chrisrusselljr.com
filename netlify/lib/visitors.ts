@@ -28,7 +28,8 @@ import {
 import { tidyLine } from "./moderation.ts";
 
 export interface Visitor {
-  /** Google's number for the account. It never changes, and nobody is shown it. */
+  /** Google's number for the account. It never changes. Only they can see it, in the copy
+   * of what's kept about them. */
   account: string;
   name: string;
   /** Only ever shown to them and to me. Missing if Google hasn't checked that it's theirs. */
@@ -50,6 +51,7 @@ const TRIP = "__Host-google";
 const VISITOR_SECONDS = 30 * 24 * 60 * 60;
 const TRIP_SECONDS = 10 * 60;
 const MAX_NAME = 60;
+const MAX_PICTURE_BYTES = 1_000_000;
 
 const KEYS = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 
@@ -152,11 +154,12 @@ async function askGoogle(code: string | null, trip: Trip, request: Request): Pro
   return { account: payload.sub!, name, email: email || undefined, picture };
 }
 
-/** A picture's address, if it's really on Google's server. */
+/** A picture's address, if it's on one of Google's servers for pictures. Others there can be rented. */
 function checkPicture(value: unknown) {
   const url = typeof value === "string" && value.length <= 500 ? URL.parse(value) : null;
-  const isGoogles = url?.protocol === "https:" && url.hostname.endsWith(".googleusercontent.com");
-  return isGoogles ? url.href : undefined;
+  const isGoogles = /^lh[3-6]\.googleusercontent\.com$/.test(url?.host ?? "");
+  const isPlain = url?.protocol === "https:" && !url.username && !url.password;
+  return url && isGoogles && isPlain ? url.href : undefined;
 }
 
 /** Who's signed in with Google, or null. Anything else in the browser's cookies is ignored. */
@@ -178,14 +181,28 @@ export async function fetchPicture(visitor: Visitor | null) {
   const signal = AbortSignal.timeout(5000);
   const picture = await fetch(address, { redirect: "error", signal }).catch(() => null);
   const type = picture?.headers.get("content-type") ?? "";
-  if (!picture?.ok || !/^image\/(jpeg|png|webp|gif)$/.test(type)) return null;
-  return new Response(picture.body, {
+  if (!picture?.ok || !picture.body || !/^image\/(jpeg|png|webp|gif)$/.test(type)) return null;
+  const bytes = await readUpTo(MAX_PICTURE_BYTES, picture.body).catch(() => null);
+  if (!bytes) return null;
+  return new Response(bytes, {
     headers: {
       "Content-Type": type,
       "Cache-Control": "private, max-age=86400",
       "X-Content-Type-Options": "nosniff",
     },
   });
+}
+
+/** Everything in `body`, or null as soon as there's more than `max` of it. */
+async function readUpTo(max: number, body: AsyncIterable<Uint8Array>) {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of body) {
+    size += chunk.length;
+    if (size > max) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 /** The same, for something they're posting. Another site's page can't post as them. */

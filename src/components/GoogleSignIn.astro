@@ -51,6 +51,7 @@ const { fills = false } = Astro.props;
 )}
 
 <script>
+  import { finishTick } from "../lib/remember-account";
   import {
     cameBack,
     followVisitor,
@@ -118,6 +119,7 @@ const { fills = false } = Astro.props;
     // The form shows this when a sign-in has run out, so offer it again.
     form.addEventListener("signed-out", forgetVisitor);
 
+    finishTick(cameBack === "signed-in");
     if (cameBack === "failed") {
       find(".problem").textContent = "Google didn’t sign you in. Try again, or type your name.";
     }

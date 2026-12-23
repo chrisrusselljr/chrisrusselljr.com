@@ -128,6 +128,20 @@ test("their picture comes by way of this site, and only from Google", async () =
   assert.equal(shown.picture, undefined);
 });
 
+test("a picture that's too big, or isn't one, isn't passed on", async () => {
+  const { cookie } = await signIn();
+  const answers = [
+    new Response(new Uint8Array(1_000_001), { headers: { "Content-Type": "image/png" } }),
+    new Response("<svg/>", { headers: { "Content-Type": "image/svg+xml" } }),
+  ];
+  for (const answer of answers) {
+    const google = mock.method(globalThis, "fetch", async () => answer);
+    const { status } = await get("/api/visitor/picture", cookie);
+    google.mock.restore();
+    assert.equal(status, 404);
+  }
+});
+
 test("someone can come back from Google to the message form", async () => {
   assert.equal((await signIn({ next: "/message/" })).to, "/message/#signed-in");
 });
@@ -347,4 +361,28 @@ test("without the settings it's off", async () => {
   assert.deepEqual(await (await get("/api/visitor", cookie)).json(), { visitor: null, wrote: [] });
   assert.equal((await sign({ asVisitor: "yes" }, cookie)).status, 401);
   assert.equal((await sign({ name: "Grace" })).status, 201);
+});
+
+test("a picture is only kept if it's on Google's server", async () => {
+  const good = "https://lh3.googleusercontent.com/a/ada=s96-c";
+  const pictureFor = async (picture: unknown) => {
+    claims = { aud: "our-id", ...ada, picture };
+    const { cookie } = await signIn();
+    return (await (await get("/api/visitor", cookie)).json()).visitor.picture;
+  };
+  assert.match(await pictureFor(good), /^\/api\/visitor\/picture\?v=/);
+  for (const bad of [
+    undefined,
+    7,
+    "not an address",
+    "http://lh3.googleusercontent.com/a",
+    "https://googleusercontent.com.evil.test/a",
+    "https://evilgoogleusercontent.com/a",
+    "https://me:secret@lh3.googleusercontent.com/a",
+    "https://lh3.googleusercontent.com:8080/a",
+    "https://8.8.8.8.bc.googleusercontent.com/a", // a server that anyone can rent
+    `${good}${"x".repeat(500)}`,
+  ]) {
+    assert.equal(await pictureFor(bad), undefined, String(bad).slice(0, 60));
+  }
 });
