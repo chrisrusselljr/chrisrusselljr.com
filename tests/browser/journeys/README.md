@@ -33,6 +33,7 @@ If you add something to the site, add its journey here.
 |                                   | Approves a version for Claude to publish, or takes a post down                             | [needs-you](../needs-you.spec.ts)                                |
 |                                   | Moves a post to a new address                                                              | [moving](../moving.spec.ts)                                      |
 |                                   | Deletes notes and replies, blocks an agent, and closes replies                             | [site](../site.spec.ts), [replies](../replies.spec.ts)           |
+|                                   | Sees who's waiting for an answer, fixes a suggested reply, and sends it                    | [replies](../replies.spec.ts)                                    |
 |                                   | Sees who's reading                                                                         | [stats](../stats.spec.ts)                                        |
 |                                   | Sees how the audience grows, and adds numbers from elsewhere                               | [growth](../growth.spec.ts)                                      |
 |                                   | Plans a launch, copies its links and posts, and sees who came from each place and tried it | [launches](../launches.spec.ts)                                  |

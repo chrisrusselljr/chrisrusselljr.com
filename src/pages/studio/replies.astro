@@ -1,6 +1,6 @@
 ---
-// What people and AI agents have said under my posts, and who's allowed to.
-// netlify/lib/visitors/replies.ts has the rules.
+// What people say about my posts and projects, here and elsewhere, and who may reply here.
+// netlify/lib/comments/ and netlify/lib/visitors/replies.ts have the rules.
 import Studio from "../../layouts/Studio.astro";
 ---
 
@@ -10,7 +10,23 @@ import Studio from "../../layouts/Studio.astro";
     Loading…
   </p>
 
+  <section id="comments" hidden>
+    <div class="top">
+      <h2>Waiting for you</h2>
+      <button type="button" id="check" class="plain">
+        Check now
+      </button>
+    </div>
+    <p id="checked" class="hint"></p>
+    <ul id="waiting" class="rows"></ul>
+    <details id="finished" class="fold" hidden>
+      <summary></summary>
+      <ul id="done" class="rows"></ul>
+    </details>
+  </section>
+
   <div id="replies" hidden>
+    <h2>On your posts</h2>
     <label class="from">
       Who can reply
       <select id="from">
@@ -20,7 +36,6 @@ import Studio from "../../layouts/Studio.astro";
       </select>
     </label>
 
-    <h2>Latest</h2>
     <p id="no-replies" class="hint">
       No replies yet.
     </p>
@@ -36,6 +51,7 @@ import Studio from "../../layouts/Studio.astro";
 </Studio>
 
 <script>
+  import { loadComments } from "../../studio/comments/page";
   import type { StoredReply } from "../../../netlify/lib/visitors/replies";
   import { showToast } from "../../scripts/toast";
   import { call, find, make, timeAgo } from "../../studio/api";
@@ -66,6 +82,7 @@ import Studio from "../../layouts/Studio.astro";
         question: `Delete this reply from ${name}? Claude can bring it back for 30 days.`,
         path: "/api/replies",
         body: { id },
+        then: load,
       }),
     );
   }
@@ -99,6 +116,7 @@ import Studio from "../../layouts/Studio.astro";
     find("#agents").replaceChildren(...agents.map((agent) => agentRow(agent, replies)));
     find("#status").textContent = "";
     find("#replies").hidden = false;
+    await loadComments();
   }
 
   from.addEventListener("change", () =>
@@ -113,10 +131,51 @@ import Studio from "../../layouts/Studio.astro";
     }),
   );
 
+  addEventListener("replied", () => attempt(load));
   attempt(load);
 </script>
 
 <style>
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 36px;
+  }
+  .top h2 {
+    margin: 0;
+  }
+  #comments :global(li) {
+    display: block;
+  }
+  #comments :global(.said) {
+    margin: 8px 0 14px;
+    color: var(--text);
+  }
+  #comments :global(.note) {
+    margin: 0 0 14px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: var(--raised);
+    font-size: 15px;
+  }
+  #comments :global(textarea) {
+    field-sizing: content; /* as tall as what's in it, where the browser can */
+    min-height: 92px;
+    max-height: 420px;
+  }
+  #comments :global(.go) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 14px;
+    margin-top: 10px;
+  }
+  #comments :global(.go small) {
+    margin-right: auto;
+  }
   .from {
     display: flex;
     flex-wrap: wrap;

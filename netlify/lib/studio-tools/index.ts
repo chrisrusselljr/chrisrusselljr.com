@@ -12,6 +12,7 @@ import type { Caller } from "../accounts/connections.ts";
 import { addDeletedTools } from "./deleted.ts";
 import { openDesk } from "./desk.ts";
 import { addPublishingTools, addReadingTools, addWritingTools } from "./drafts.ts";
+import { addCommentTools } from "./comments.ts";
 import { addLaunchTools } from "./launches.ts";
 import { addGrowthTools, addStatsTools } from "./numbers.ts";
 import { addImageTools, addLookingTools } from "./pictures.ts";
@@ -38,7 +39,7 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
         `check_links and see_share_card too. Then ask ${OWNER} to open its editUrl and ` +
         "press “Publish now”. To publish it yourself later, ask for “Approve for Claude to publish " +
         "later” in the menu there instead, because publish_post refuses anything else. Drafts, notes and replies you delete can be brought back " +
-        "for 30 days with restore_deleted. To launch a project, start with get_launches. You may not have every tool, because each app is given " +
+        "for 30 days with restore_deleted. To launch a project, start with get_launches. To help answer people, start with get_comments. You may not have every tool, because each app is given " +
         "its own rights.",
     },
   );
@@ -59,6 +60,7 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
   if (isMine) {
     addGrowthTools(server, desk);
     addLaunchTools(server, desk);
+    addCommentTools(server, desk);
   }
   addDeletedTools(server, desk); // checks the rights itself, because each kind needs its own
   return server;

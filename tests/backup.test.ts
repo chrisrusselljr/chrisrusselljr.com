@@ -240,6 +240,7 @@ test("a job that hasn't worked for more than a day is late, and the public isn't
   const store = openStore("jobs");
   await store.setJSON("close-stats", { workedAt: now });
   await store.setJSON("collect-growth", { workedAt: now });
+  await store.setJSON("collect-comments", { workedAt: now });
   await store.setJSON("back-up", { workedAt: now });
   assert.equal((await askJobs()).status, 200);
 
