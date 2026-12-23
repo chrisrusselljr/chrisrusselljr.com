@@ -644,9 +644,17 @@ test("only my own apps see how my audience grows, or add to it", async () => {
   const { me } = await owner();
   const growth = async (who: Browser, can?: string[]) =>
     (await tools((await connect(who, can)).token)).filter((name) =>
-      /_(growth|launches)$/.test(name),
+      /_(growth|launch(es|_post)?)$/.test(name),
     );
-  assert.deepEqual(await growth(me), ["get_growth", "get_launches", "check_growth", "log_growth"]);
+  assert.deepEqual(await growth(me), [
+    "get_growth",
+    "check_growth",
+    "log_growth",
+    "get_launches",
+    "plan_launch",
+    "remove_launch",
+    "prepare_launch_post",
+  ]);
   assert.deepEqual(await growth(me, []), ["get_growth", "get_launches"]);
   const sam = browser();
   await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "admin"));

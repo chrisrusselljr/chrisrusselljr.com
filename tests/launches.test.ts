@@ -2,11 +2,15 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, test } from "node:test";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import type { Context } from "@netlify/functions";
 import studioLaunches from "../netlify/functions/studio-launches.mts";
+import type { Person, Right } from "../netlify/lib/accounts/accounts.ts";
 import { openGrowth } from "../netlify/lib/growth/growth.ts";
 import { describeLaunches } from "../netlify/lib/launches/report.ts";
+import { openBlobs, openStudio } from "../netlify/lib/posts/posts.ts";
 import { openStats } from "../netlify/lib/stats/stats.ts";
+import { buildServer } from "../netlify/lib/studio-tools/index.ts";
 import { SITE } from "../src/config.ts";
 import { PLACES, placeOf } from "../src/lib/places.ts";
 import { pathOf } from "../src/lib/projects.ts";
@@ -150,4 +154,80 @@ test("every place can be told apart", () => {
     for (const source of [id, ...hosts]) assert.equal(placeOf(source)?.id, id);
   }
   assert.equal(placeOf("notreddit.com"), undefined);
+});
+
+/** Uses a tool of my private server, as my own Claude or one that can only read. */
+async function callMine(name: string, input = {}, can: Right[] = ["draft"]) {
+  const person = { id: "owner", name: "Me", role: "owner", passkeys: [] } as unknown as Person;
+  const [mine, its] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "test", version: "1.0.0" });
+  await buildServer(context, ORIGIN, { id: "x", person, app: "Claude", can }).connect(its);
+  await client.connect(mine);
+  const { content, isError } = await client.callTool({ name, arguments: input });
+  await client.close();
+  const [{ text }] = content as { text: string }[];
+  return isError ? { error: text } : JSON.parse(text);
+}
+
+test("my Claude can prepare a whole launch, change it, read it back and remove it", async () => {
+  const { places, projects } = await callMine("get_launches");
+  assert.equal(places.length, PLACES.length);
+  assert.equal(projects[0].page, SITE + page);
+  const asked = { project: project.slug, day: ago(0), places: ["product-hunt", "hacker-news"] };
+  const { id: launch } = await callMine("plan_launch", asked);
+  const to = { launch, place: "product-hunt" };
+  const pictures = ["/images/one.webp"];
+  const { savedAt } = await callMine("prepare_launch_post", { ...to, title: "One", pictures });
+  const next = { ...to, text: "Two", replaces: savedAt };
+  const saved = await callMine("prepare_launch_post", next);
+  await callMine("plan_launch", { ...asked, id: launch, day: ago(1) }); // its posts stay
+  const { launches } = await callMine("get_launches");
+  assert.deepEqual(launches[0].posts["product-hunt"], {
+    ...{ title: "One", text: "Two", notes: "", video: "", pictures },
+    savedAt: saved.savedAt,
+  });
+  assert.equal(launches[0].day, ago(1));
+  await callMine("remove_launch", { id: launch });
+  assert.deepEqual((await callMine("get_launches")).launches, []);
+  assert.match((await callMine("plan_launch", { ...asked, id: launch })).error, /no launch/);
+  assert.match((await callMine("plan_launch", asked, [])).error, /not found/i);
+});
+
+test("a prepared post keeps to its place's rules, and says why when it doesn't", async () => {
+  const places = ["hacker-news", "product-hunt", "x"];
+  const { id: launch } = await (await plan(ago(0), places)).json();
+  const refused = async (place: string, change: object) =>
+    (await callMine("prepare_launch_post", { launch, place, ...change })).error;
+  assert.match(await refused("hacker-news", { text: "Hi" }), /doesn't allow AI-written posts/);
+  assert.match(await refused("hacker-news", { title: "Hi" }), /doesn't allow AI-written posts/);
+  assert.equal(await refused("hacker-news", { notes: "It's free." }), undefined);
+  assert.match(await refused("product-hunt", { title: "a".repeat(61) }), /60 characters.*61/);
+  assert.match(await refused("x", { title: "Hi" }), /no title/);
+  assert.match(await refused("x", { text: `See ${SITE}${page}` }), /utm_source=x/);
+  const link = `${SITE}${page}?utm_source=x&more=${"a".repeat(300)}`;
+  assert.equal(await refused("x", { text: `See ${link}` }), undefined, "X shortens links");
+  assert.match(await refused("youtube", { text: "Hi" }), /isn't planned/);
+  assert.match(await refused("x", { pictures: ["https://elsewhere.test/a.png"] }), /on this site/);
+});
+
+test("I can write where Claude can't, and neither of us overwrites the other", async () => {
+  const { id: launch } = await (await plan(ago(0))).json();
+  const mine = { launch, place: "hacker-news", text: "My own words." };
+  assert.equal((await studio("PUT", mine)).status, 200);
+  const answer = await studio("PUT", { ...mine, text: "From an old tab." });
+  assert.equal(answer.status, 409);
+  assert.match((await answer.json()).error, /changed since/);
+  const { launches } = await describeLaunches(context);
+  assert.equal(launches[0].posts["hacker-news"].text, "My own words.");
+  assert.equal((await studio("PUT", mine, "admin")).status, 403);
+});
+
+test("a picture that a launch uses isn't unused", async () => {
+  const name = `${randomUUID()}-10x10.webp`;
+  await openBlobs(context).set(`images/${name}`, "a picture");
+  const studio = openStudio(context, "Claude");
+  assert.deepEqual(await studio.unusedImages(), [name]);
+  const { id: launch } = await (await plan(ago(0), ["x"])).json();
+  await callMine("prepare_launch_post", { launch, place: "x", pictures: [`/media/${name}`] });
+  assert.deepEqual(await studio.unusedImages(), []);
 });

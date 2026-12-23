@@ -1,19 +1,18 @@
 /** Runs the launches page: plans launches, hands out their links, and shows how each did. */
 import type { LaunchReport, Launches } from "../../../netlify/lib/launches/report";
-import { PLACES } from "../../lib/places";
-import { showToast } from "../../scripts/toast";
 import { call, find, make } from "../api";
 import { shortDay } from "../chart";
 import { number, plus } from "../growth/format";
 import { attempt } from "../rows";
 import { fill } from "../table";
+import { postRow } from "./post";
 
 const which = find<HTMLSelectElement>("#which");
 const span = find<HTMLSelectElement>("#span");
 const dialog = find<HTMLDialogElement>("#planning");
 const form = find<HTMLFormElement>("form", dialog);
 /** Picked for a new launch. These are where people go to find new things. */
-const USUAL = ["hacker-news", "product-hunt", "r-localllama"];
+const USUAL = ["hacker-news", "product-hunt", "r-sideproject"];
 
 let launches: LaunchReport[] = [];
 /** The launch that's being changed, or none for a new one. */
@@ -60,7 +59,9 @@ function show() {
     ),
     total("New stars", stars === null ? "–" : plus(stars), "on GitHub"),
   );
-  find("#posting").replaceChildren(...launch.links.map(linkRow));
+  find("#posting").replaceChildren(
+    ...launch.links.map(({ place, url }) => postRow(launch, place, url)),
+  );
   fill(
     "#places",
     ["Place", "Views", "Tried it", "Per 100"],
@@ -98,30 +99,6 @@ const total = (name: string, value: string, about: string) =>
     make("dt", {}, name),
     make("dd", {}, make("strong", {}, value), make("small", {}, about)),
   );
-
-function linkRow({ place, url }: LaunchReport["links"][number]) {
-  const { name, rule, post } = PLACES.find(({ id }) => id === place)!;
-  const copy = make("button", { type: "button", ariaLabel: `Copy link for ${name}` }, "Copy link");
-  copy.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast(`Copied the link for ${name}.`);
-    } catch {
-      showToast(url, { isProblem: true }); // it can still be copied by hand
-    }
-  });
-  const open = make(
-    "a",
-    { className: "button plain", href: post, target: "_blank", ariaLabel: `Open ${name}` },
-    "Open",
-  );
-  return make(
-    "li",
-    {},
-    make("div", {}, make("strong", {}, name), make("small", {}, rule)),
-    make("div", { className: "go" }, copy, open),
-  );
-}
 
 function plan(launch?: LaunchReport) {
   changing = launch?.id;
@@ -165,7 +142,11 @@ find("#close").addEventListener("click", () => dialog.close());
 find("#remove").addEventListener("click", () =>
   attempt(async () => {
     const launch = shown();
-    if (!confirm(`Remove ${titleOf(launch)}? Its links keep working, and visits stay counted.`))
+    if (
+      !confirm(
+        `Remove ${titleOf(launch)}? Its posts go too. Its links keep working, and visits stay counted.`,
+      )
+    )
       return;
     await call("DELETE", "launches", { id: launch.id });
     await load();

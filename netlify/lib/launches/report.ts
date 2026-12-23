@@ -41,7 +41,7 @@ export interface LaunchReport extends Launch {
 
 export interface Launches {
   launches: LaunchReport[];
-  projects: { slug: string; name: string }[];
+  projects: { slug: string; name: string; page: string; video?: string; pictures: string[] }[];
 }
 
 const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
@@ -49,7 +49,17 @@ const addDays = (day: string, count: number) => dayOf(Date.parse(day) + count * 
 
 export async function describeLaunches(context: Context): Promise<Launches> {
   const launches = await openLaunches(context).list();
-  const projects = PROJECTS.map(({ slug, name }) => ({ slug, name }));
+  const projects = PROJECTS.map((project) => {
+    const { slug, name, video, pictures } = project;
+    const { cover, chat, work } = pictures ?? {};
+    return {
+      slug,
+      name,
+      page: new URL(pathOf(project), SITE).href,
+      video: video?.src,
+      pictures: [cover, chat, work].flatMap((picture) => picture?.src ?? []),
+    };
+  });
   const today = dayOf(Date.now());
   const oldest = launches.at(-1)?.day ?? today;
   const age = Math.max(0, (Date.parse(today) - Date.parse(oldest)) / DAY);

@@ -20,6 +20,7 @@ import { OWNER } from "../../../src/config.ts";
 import { isLive } from "../accounts/auth.ts";
 import { refreshCache } from "../http/cache.ts";
 import { PROJECTS } from "../../../src/projects.ts";
+import { openLaunches } from "../launches/launches.ts";
 import { type Fields, findBlockers } from "./check.ts";
 import { imagesIn, isVideoName, posterOf } from "./images.ts";
 import { openTrash } from "../storage/trash.ts";
@@ -248,7 +249,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
   }
 
   /**
-   * Pictures that no post uses. Earlier copies, deleted drafts and published posts count too,
+   * Pictures that no post or launch uses. Earlier copies, deleted drafts and published posts count too,
    * because each of those can come back or is on the site now. So does what a publish replaced, for
    * as long as it can be undone. A video stands for its poster too, and
    * a post that only shows the poster still needs both.
@@ -261,6 +262,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     const used = new Set([
       ...onProjects,
       ...posts.flat().flatMap((post) => imagesIn(JSON.stringify(post))),
+      ...imagesIn(JSON.stringify(await openLaunches(context).list())),
     ]);
     const videos = names.filter(isVideoName);
     const posters = new Set(videos.map(posterOf));
@@ -285,7 +287,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
       }
       if (!(await unusedImages()).includes(name)) {
         throw new PostError(
-          "A post, an earlier copy or a deleted draft still uses that image, so it's kept.",
+          "A post, a launch, an earlier copy or a deleted draft still uses that image, so it's kept.",
         );
       }
       await blobs.delete(`images/${name}`);

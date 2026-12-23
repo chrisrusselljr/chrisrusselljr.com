@@ -49,7 +49,10 @@ import { PLACES } from "../../lib/places";
     <div class="halves">
       <section>
         <h2>Where to post it</h2>
-        <p class="hint">Use each place’s own link, so its visits are counted as its own.</p>
+        <p class="hint">
+          Use each place’s own link, so its visits are counted as its own. Nothing is posted for
+          you: copy what’s here, or change it first.
+        </p>
         <ul id="posting" class="rows"></ul>
         <p class="actions">
           <button type="button" id="change" class="plain">
@@ -200,6 +203,61 @@ import { PLACES } from "../../lib/places";
     padding: 0 14px;
     border-radius: 8px;
     font-size: 15px;
+  }
+  #posting :global(.fold) {
+    flex: 1 0 100%;
+    min-width: 0;
+    margin-top: -8px;
+  }
+  #posting :global(textarea) {
+    field-sizing: content; /* as tall as what's in it, where the browser can */
+    max-height: 520px;
+  }
+  #posting :global(.notes) {
+    margin: 4px 0 14px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: var(--raised);
+    font-size: 15px;
+  }
+  #posting :global(.part) {
+    margin-top: 12px;
+  }
+  #posting :global(.part > div) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 8px;
+  }
+  #posting :global(.part button) {
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 8px;
+  }
+  #posting :global(.over) {
+    color: var(--warning);
+  }
+  #posting :global(.media) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 14px;
+    margin: 18px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  #posting :global(.media li) {
+    display: grid;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    font-size: 15px;
+  }
+  #posting :global(.media :is(img, video)) {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border-radius: 8px;
+    object-fit: cover;
   }
 
   table {
