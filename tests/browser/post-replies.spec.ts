@@ -1,9 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { signIn } from "./fixtures.ts";
+import { LONG_POST } from "../posts.ts";
 
-const POST = "/blog/five-tips-for-effective-team-members/";
-const slug = POST.split("/")[2];
+const slug = LONG_POST;
+const POST = `/blog/${slug}/`;
 
 const reply = (page: Page, text: string) => page.getByRole("listitem").filter({ hasText: text });
 

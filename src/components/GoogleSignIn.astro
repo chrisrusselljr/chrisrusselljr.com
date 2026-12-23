@@ -1,0 +1,176 @@
+---
+// Lets someone sign in with Google instead of typing their name and email. It goes at the top of a
+// form that has both. Without the settings in netlify/lib/visitors.ts it isn't there at all.
+import { isGoogleOn } from "../../netlify/lib/visitors.ts";
+---
+
+{isGoogleOn() && (
+  <div class="google">
+    <div class="offer">
+      <a href="/api/visitor/google" rel="nofollow" data-count="google-sign-in">
+        <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+          <path
+            fill="#EA4335"
+            d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+          />
+          <path
+            fill="#4285F4"
+            d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+          />
+          <path
+            fill="#FBBC05"
+            d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+          />
+          <path
+            fill="#34A853"
+            d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+          />
+        </svg>
+        Continue with Google
+      </a>
+      <small>Or type your name. You don’t need an account.</small>
+    </div>
+    <p class="who" hidden>
+      Posting as <strong />
+      <span />.{" "}
+      <button type="button" class="link">
+        Sign out
+      </button>
+    </p>
+    <p class="problem" role="alert" />
+  </div>
+)}
+
+<script>
+  import { forgetSignIn, hasSignedIn, keepText, restoreText } from "../lib/visitor";
+
+  type Visitor = { name: string; email?: string };
+
+  const google = document.querySelector<HTMLElement>(".google");
+  const form = google?.closest("form");
+  if (google && form) start(google, form);
+
+  function start(google: HTMLElement, form: HTMLFormElement) {
+    const find = <T extends HTMLElement>(selector: string) => google.querySelector<T>(selector)!;
+    const text = form.querySelector("textarea")!;
+    const outcome = location.hash;
+    if (/^#sign/.test(outcome)) history.replaceState(null, "", location.pathname);
+
+    // Says that the note is from the account. What's in it, the server reads from a cookie.
+    const asVisitor = Object.assign(document.createElement("input"), {
+      type: "hidden",
+      name: "asVisitor",
+      value: "yes",
+      disabled: true,
+    });
+    form.append(asVisitor);
+
+    function show(visitor: Visitor | null) {
+      find(".offer").hidden = visitor !== null;
+      find(".who").hidden = visitor === null;
+      find(".who strong").textContent = visitor?.name ?? "";
+      find(".who span").textContent = visitor?.email
+        ? ` (${visitor.email}). Your name will show, but only I can see your email`
+        : "";
+      asVisitor.disabled = visitor === null;
+      for (const name of ["name", "email"]) {
+        const input = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+        if (!input) continue;
+        input.disabled = visitor !== null; // so it isn't required, or sent
+        input.closest("label")!.hidden = visitor !== null;
+      }
+    }
+
+    async function check() {
+      const res = await fetch("/api/visitor").catch(() => null);
+      if (!res?.ok) return;
+      const { visitor }: { visitor: Visitor | null } = await res.json();
+      if (!visitor) forgetSignIn();
+      show(visitor);
+    }
+
+    const link = find<HTMLAnchorElement>("a");
+    link.search = String(new URLSearchParams({ next: location.pathname }));
+    link.addEventListener("click", () => keepText(text.value));
+    text.value ||= restoreText();
+
+    find("button").addEventListener("click", async () => {
+      const res = await fetch("/api/visitor", { method: "DELETE" }).catch(() => null);
+      if (!res?.ok) {
+        find(".problem").textContent = "That didn’t work. Please try again.";
+        return;
+      }
+      find(".problem").textContent = "";
+      forgetSignIn();
+      show(null);
+      link.focus();
+    });
+
+    // The form shows this when a sign-in has run out, so offer it again.
+    form.addEventListener("signed-out", () => {
+      forgetSignIn();
+      show(null);
+    });
+
+    if (outcome === "#sign-in-failed") {
+      find(".problem").textContent = "Google didn’t sign you in. Try again, or type your name.";
+    }
+    if (outcome.startsWith("#sign")) form.scrollIntoView({ block: "center" });
+    if (hasSignedIn(outcome === "#signed-in")) {
+      check().then(() => {
+        if (outcome === "#signed-in") text.focus();
+      });
+    }
+  }
+</script>
+
+<style>
+  /* Google's own colors and spacing, which its branding rules ask for in light and dark alike. */
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 0 16px 0 12px;
+    border: 1px solid #747775;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #1f1f1f;
+    font: 500 15px/20px var(--sans);
+  }
+  a:hover {
+    background: #f2f2f2;
+    text-decoration: none;
+  }
+  .offer:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+  }
+  small,
+  p {
+    color: var(--quiet);
+    font: 15px/1.65 var(--sans);
+  }
+  strong {
+    color: var(--bright);
+    font-weight: 500;
+  }
+  .problem {
+    color: var(--warning);
+  }
+  .problem:empty {
+    display: none;
+  }
+  .link {
+    display: inline;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--link);
+    font: inherit;
+    text-decoration: underline;
+  }
+</style>

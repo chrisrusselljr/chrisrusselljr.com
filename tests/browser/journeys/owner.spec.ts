@@ -8,6 +8,7 @@ test.skip(({ browserName }) => browserName === "webkit", "Safari can't sign in t
 test.beforeEach(forgetLimits);
 
 test("signing in says what went wrong", async ({ page, context }) => {
+  test.slow(); // the local server prepares the studio the first time it's opened
   await signIn(page); // so that my passkey exists
   await context.clearCookies();
   await page.goto("/studio/");
