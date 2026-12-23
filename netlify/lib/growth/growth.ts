@@ -3,6 +3,7 @@
  *
  *   sources/<name>    one source's numbers, by day, and how its last check went
  *   shares            what I've posted elsewhere, and how it did
+ *   search            what lets the site read my Search Console, locked by search.ts
  *
  * These are checked by themselves (collect.ts and social.ts), once they're set up. Any of LinkedIn's
  * and X's can also be typed in, or come from LinkedIn's own export. A day without a number stays
@@ -151,6 +152,9 @@ export function openGrowth(site: Site) {
         problem,
       }));
     },
+
+    readSearchLock: (): Promise<string | null> => store.get("search", { type: "text" }),
+    saveSearchLock: (locked: string) => store.set("search", locked),
 
     async enter(entries: Entry[]) {
       const byNetwork = Map.groupBy(entries, ({ network }) => network);

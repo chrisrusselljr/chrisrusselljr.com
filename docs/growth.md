@@ -23,6 +23,9 @@ flowchart LR
   [registered companies](https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review),
   and Zernio is one. The site connects it as read-only, so Zernio refuses to post. LinkedIn has no way to list
   my posts, so how each one did still comes from its own export.
+- **Google Search is only ever read.** I allow that with my own Google account, and what Google gives the site for
+  it is kept locked with a key that isn't in the store. Visitors who sign in are never asked for it. To take it
+  back, remove the site from [my Google Account](https://myaccount.google.com/connections).
 - **My Claude can check them all right away,** without waiting for the next of the four checks.
 - **X is read once a day,** because it [charges for each number](https://docs.x.com/x-api/getting-started/pricing):
   a cent for my followers and half a cent for each of my last ten posts.
@@ -42,8 +45,13 @@ For LinkedIn, make a [Zernio](https://zernio.com) account, and put an API key in
 For X, make an app in the [X developer console](https://console.x.com), add some credit, and put the app's bearer
 token in `X_API_TOKEN`. With auto-recharge off, it can't cost more than that.
 
-For Google Search, make a service account in [Google Cloud](https://console.cloud.google.com/iam-admin/serviceaccounts)
-with the Search Console API enabled, and make a JSON key for it. Add its email address as a restricted user in
-[Search Console](https://search.google.com/search-console), and put the whole file in `GOOGLE_SEARCH_KEY`.
+For Google Search, set up [signing in with Google](google.md) if it isn't yet. In the same Google Cloud project,
+turn on the [Search Console API](https://console.cloud.google.com/apis/library/searchconsole.googleapis.com), and
+add the site's address followed by `/studio/growth/` to the client's authorized redirect URIs. Then choose
+**Connect Google Search** on the growth page, with the account that has the site in
+[Search Console](https://search.google.com/search-console). Google warns that it hasn't checked the app, because
+the app is only mine. A service account's key in `GOOGLE_SEARCH_KEY` works too, once Search Console has its
+address as a restricted user.
+
 For repository views, make a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for my
 own repositories with only **Administration: read**, and put it in `GITHUB_STATS_TOKEN`.

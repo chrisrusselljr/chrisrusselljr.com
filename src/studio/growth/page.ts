@@ -1,6 +1,6 @@
 /** Runs the growth page: loads its numbers, and draws them again when a filter changes. */
 import type { Growth } from "../../../netlify/lib/growth/report";
-import { call, find, make } from "../api";
+import { call, find, make, SignedOut } from "../api";
 import { attempt } from "../rows";
 import { showFlight, showTrends } from "./charts";
 import { listenToForms } from "./forms";
@@ -80,12 +80,25 @@ find("#check").addEventListener("click", ({ currentTarget }) => {
 });
 for (const filter of [range, pagePicker]) filter.addEventListener("change", () => attempt(load));
 
-// LinkedIn sends me back here, with how it went in the address.
+// LinkedIn and Google send me back here, with how it went in the address. Only Google adds a state.
 const cameBackWith = new URLSearchParams(location.search);
-const isConnected = cameBackWith.has("connected");
-if (isConnected || cameBackWith.has("error")) history.replaceState(null, "", location.pathname);
+const [code, state] = [cameBackWith.get("code"), cameBackWith.get("state")];
+const hasFailed = cameBackWith.has("error");
+const isConnected = cameBackWith.has("connected") || Boolean(code && state);
+if (isConnected || hasFailed) history.replaceState(null, "", location.pathname);
 attempt(async () => {
-  if (isConnected) await call("POST", "growth", { check: true });
+  let problem = hasFailed
+    ? `${state ? "Google Search" : "LinkedIn"} wasn’t connected. Please try again.`
+    : "";
+  if (isConnected) {
+    try {
+      if (code && state) await call("POST", "growth", { allowed: { code, state } });
+      await call("POST", "growth", { check: true });
+    } catch (error) {
+      if (error instanceof SignedOut) throw error;
+      problem = (error as Error).message;
+    }
+  }
   await load();
-  if (cameBackWith.has("error")) throw new Error("LinkedIn wasn’t connected. Please try again.");
+  if (problem) throw new Error(problem);
 });

@@ -55,8 +55,8 @@ const MAX_PICTURE_BYTES = 1_000_000;
 
 const KEYS = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 
-/** The settings, or null if signing in with Google is off. */
-function settings() {
+/** The settings, or null if signing in with Google is off. lib/growth/search.ts uses them too. */
+export function settings() {
   const { GOOGLE_SIGN_IN_ID: id, GOOGLE_SIGN_IN_SECRET: secret } = process.env;
   return id && secret && ownerKey() ? { id, secret } : null;
 }
