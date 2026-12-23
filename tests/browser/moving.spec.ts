@@ -121,6 +121,7 @@ test("I approve a version in the studio, and typing takes that back", async ({ p
   const title = page.getByRole("textbox", { name: "Title" });
   await title.fill("Approve me");
   await title.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Post" })).toBeFocused();
   await page.keyboard.type("Words.");
   await page.getByRole("button", { name: "Publish…" }).click(SLOW);
   const dialog = page.getByRole("dialog", { name: "Publish" });
