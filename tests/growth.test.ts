@@ -436,8 +436,16 @@ test("a LinkedIn connection that could post is pointed out, and a new one's coun
   for (const areas of [undefined, ["read"], ["analytics", "comments_read", "messaging_read"]]) {
     assert.equal(await problemWith(areas), null, String(areas));
   }
-  const [{ now, asOf }] = (await describe()).audience;
-  assert.deepEqual([now, asOf], [88, ago(1)]);
+  const followers = async () => {
+    const [{ now, asOf }] = (await describe()).audience;
+    return [now, asOf];
+  };
+  assert.deepEqual(await followers(), [88, ago(1)]);
+
+  // Zernio hasn't counted yet, so its 0 isn't a number of followers.
+  more = { scopeAreas: ["read"], followersCount: 0 };
+  await collect(context);
+  assert.deepEqual(await followers(), [88, ago(1)]);
 });
 
 test("LinkedIn is connected only to read, never to post", async () => {

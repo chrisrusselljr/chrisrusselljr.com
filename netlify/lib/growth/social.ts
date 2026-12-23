@@ -114,8 +114,8 @@ export async function readLinkedIn({ numbers: known, isAutomatic }: Source): Pro
     numbers.followers = byDay(history.map(({ date, followers }) => [date, followers]));
     const { followersCount, followersLastUpdated } = mine;
     // A new connection can have a count before it has a history.
-    if (!history.length && followersCount !== undefined) {
-      numbers.followers = byDay([[followersLastUpdated ?? daysAgo(0), followersCount]]);
+    if (!history.length && followersCount !== undefined && followersLastUpdated) {
+      numbers.followers = byDay([[followersLastUpdated, followersCount]]);
     }
   }
   if (impressions.status === "fulfilled") {
@@ -127,10 +127,14 @@ export async function readLinkedIn({ numbers: known, isAutomatic }: Source): Pro
   for (const { reason } of failed as PromiseRejectedResult[]) {
     console.error("Couldn't read all of LinkedIn:", reason);
   }
+  if (mine.scopeAreas === undefined) {
+    console.warn("Zernio didn't say what LinkedIn was connected for.");
+  }
   if (!canOnlyRead(mine)) {
     return {
       numbers,
-      problem: "This connection can also post for you. Connect it again to stop that.",
+      problem:
+        "This connection can also post for you. To stop that, disconnect LinkedIn in Zernio, then connect it here again.",
     };
   }
   if (!failed.length) return { numbers };
