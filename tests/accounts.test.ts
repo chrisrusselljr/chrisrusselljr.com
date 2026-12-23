@@ -644,11 +644,31 @@ test("only my own apps see how my audience grows, or add to it", async () => {
   const { me } = await owner();
   const growth = async (who: Browser, can?: string[]) =>
     (await tools((await connect(who, can)).token)).filter((name) => name.endsWith("_growth"));
-  assert.deepEqual(await growth(me), ["get_growth", "log_growth"]);
+  assert.deepEqual(await growth(me), ["get_growth", "check_growth", "log_growth"]);
   assert.deepEqual(await growth(me, []), ["get_growth"]);
   const sam = browser();
   await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "admin"));
   assert.deepEqual(await growth(sam), []);
+});
+
+test("my own app can ask every source for new numbers, and hears what went wrong", async () => {
+  const { me } = await owner();
+  const { token } = await connect(me);
+  const realFetch = globalThis.fetch;
+  mock.method(console, "error", () => {});
+  mock.method(globalThis, "fetch", async (input: string | URL | Request, options?: RequestInit) => {
+    const { hostname } = new URL(input instanceof Request ? input.url : input);
+    if (hostname === "localhost") return realFetch(input, options);
+    return new Response("{}", { status: 503 });
+  });
+
+  const { content, isError } = await askMcp(token, "tools/call", { name: "check_growth" });
+  assert.ok(!isError, content[0].text);
+  const { sources } = JSON.parse(content[0].text);
+  const problemOf = (name: string) =>
+    sources.find((source: { name: string }) => source.name === name).problem;
+  assert.match(problemOf("github"), /didn’t answer/);
+  assert.equal(problemOf("email"), null);
 });
 
 test("only an app I let can see who has access, and it learns nothing that lets anyone in", async () => {
