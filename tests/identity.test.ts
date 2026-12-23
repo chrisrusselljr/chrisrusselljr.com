@@ -21,11 +21,12 @@ import { openStore } from "../netlify/lib/store.ts";
 import { buildServer } from "../netlify/lib/tools.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
+import { POST } from "./posts.ts";
 
 const SITE = "https://www.example.com";
 const CHATGPT = "https://chatgpt.com";
 const EMAIL = "ada@example.org";
-const REPLY = { post: "empowerment", name: "Ada", message: "What about teams?" };
+const REPLY = { post: POST, name: "Ada", message: "What about teams?" };
 const NOTE = { name: "Ada", message: "Hello!" };
 
 const from = (ip = "1.1.1.1") =>
@@ -126,7 +127,7 @@ async function replyWith(options?: Signature, more = {}) {
 
 test("an agent that signs its requests is labeled, even when it uses the forms", async () => {
   assert.deepEqual(await replyWith(), ["agent", "ChatGPT"]);
-  const shown = await repliesApi(new Request(`${SITE}/api/replies?post=empowerment`), from());
+  const shown = await repliesApi(new Request(`${SITE}/api/replies?post=${POST}`), from());
   const [reply] = (await shown.json()).replies;
   assert.deepEqual([reply.kind, reply.verifiedAs], ["agent", "ChatGPT"]);
   assert.match(emails[0].text, /Ada \(an AI agent, verified as ChatGPT\)/);

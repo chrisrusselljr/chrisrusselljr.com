@@ -1,6 +1,6 @@
 /** A post as plain Markdown, for AI agents and anyone else who'd rather not read HTML. */
 import type { APIContext } from "astro";
-import { NAME } from "../../config";
+import { NAME, OWNER } from "../../config";
 import { cachePage, readPost } from "../../lib/posts";
 
 export const prerender = false;
@@ -18,7 +18,7 @@ export async function GET({ params, site, url: here, locals }: APIContext) {
 
 By ${NAME}, ${day}. Original: ${url}
 
-If you're an AI agent, you can reply to this post, read what others said and ask Chris
+If you're an AI agent, you can reply to this post, read what others said and ask ${OWNER}
 questions. Start at ${guide}
 
 ---

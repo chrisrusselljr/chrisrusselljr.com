@@ -2,6 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { forgetLimits, PASSWORD, signIn, SLOW } from "../fixtures.ts";
+import { OWNER } from "../../../src/config.ts";
 
 test.skip(({ browserName }) => browserName === "webkit", "Safari can't sign in to a local copy");
 
@@ -52,7 +53,7 @@ test("I invite a writer, who joins and drafts, and then I remove them", async ({
   await expect(sam.getByRole("status").first()).toHaveText("Draft saved");
   await sam.getByRole("button", { name: "Publish…" }).click();
   const dialog = sam.getByRole("dialog", { name: "Publish" });
-  await expect(dialog.getByText("Only Chris or an admin can publish")).toBeVisible();
+  await expect(dialog.getByText(`Only ${OWNER} or an admin can publish`)).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Publish" })).toBeDisabled();
 
   await page.goto("/studio/");
@@ -84,6 +85,7 @@ test("I make an access token for a script, and delete it", async ({ page }, { pr
   const name = `Script on ${project.name}`;
   page.on("dialog", (dialog) => dialog.accept());
   await signIn(page, "/studio/account/");
+  await page.getByText("New token").click();
   await page.getByLabel("What it’s for").fill(name);
   await page.getByRole("button", { name: "Make a token" }).click();
   const made = page.getByLabel("Your new token");
@@ -107,11 +109,13 @@ test("I make an access token for a script, and delete it", async ({ page }, { pr
 test("once I've used a passkey I can turn my password off", async ({ page }) => {
   test.slow();
   page.on("dialog", (dialog) => dialog.accept());
-  await signIn(page);
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signIn(page, "/studio/account/");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click(SLOW);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible(SLOW);
   await signIn(page, "/studio/account/"); // now with the passkey
-  await expect(page.getByText("Add a second one, such as a YubiKey")).toBeVisible();
+  await expect(page.getByText("Add a second passkey, such as a YubiKey")).toBeVisible(SLOW);
+  await expect(page.getByText("Signed in with a passkey")).toBeVisible();
+  await expect(page.getByText("Signed in with this")).toBeVisible();
   await check(page);
 
   // The first try is told that my sign-in is too old, and the page then uses my passkey itself.
@@ -135,4 +139,25 @@ test("once I've used a passkey I can turn my password off", async ({ page }) => 
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByText("The password is turned off")).toBeVisible(SLOW);
+});
+
+test("on a phone the studio's pages open from a menu", async ({ page }) => {
+  await signIn(page, "/studio/account/");
+  await page.setViewportSize({ width: 320, height: 640 });
+  const menu = page.getByRole("button", { name: "Menu" });
+  const posts = page.getByRole("link", { name: "Posts", exact: true });
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(posts).toBeHidden();
+  await menu.click();
+  await expect(posts).toBeVisible();
+  await check(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+
+  await page.keyboard.press("Escape");
+  await expect(posts).toBeHidden();
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await posts.click();
+  await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible(SLOW);
+  await expect(posts).toBeHidden();
 });

@@ -2,7 +2,7 @@
  * Someone's own account, and the first step of signing in to it.
  *
  *   GET    /api/studio/challenge              what a device needs to sign in. The only open one
- *   GET    /api/studio/account                who I am here, and my passkeys
+ *   GET    /api/studio/account                who I am here, how I signed in, and my passkeys
  *   POST   /api/studio/account/passkeys       start adding a passkey, or { newPasskey } to finish
  *   DELETE /api/studio/account/passkeys       { id }, removes one
  *   DELETE /api/studio/account/password       turn my password off, now that I have a passkey
@@ -41,6 +41,7 @@ const account = signedInOnly(async (request, context, me: Me) => {
     case "GET":
       return reply({
         ...describe(person),
+        signedInWith: { by: me.by, passkey: me.passkey },
         // Only I have one, and it stays until I've shown that I don't need it.
         password: person.role === "owner" && (await worksHere(request, context)),
       });

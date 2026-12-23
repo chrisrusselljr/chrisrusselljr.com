@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { ada } from "../google.ts";
+import { POST } from "../posts.ts";
 import { caughtEmails, forgetLimits, NEW_HERE, signIn as openStudio, SLOW } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -76,9 +77,9 @@ test("a guest signs in with Google, keeps what they wrote, and signs out", async
 
 test("a reader replies with Google", async ({ page }, { project }) => {
   const text = `Replying from ${project.name}`;
-  await page.goto("/blog/empowerment/");
+  await page.goto(`/blog/${POST}/`);
   await signIn(page);
-  await expect(page).toHaveURL("/blog/empowerment/");
+  await expect(page).toHaveURL(`/blog/${POST}/`);
   await checkLook(page);
   await page.getByLabel("Your reply").fill(text);
   await page.getByRole("button", { name: "Reply", exact: true }).click();

@@ -5,19 +5,19 @@ import Studio from "../../layouts/Studio.astro";
 
 <Studio title="People">
   <h1>People</h1>
-  <p id="status" role="status">
+  <p id="status" class="status" role="status">
     Loading…
   </p>
 
-  <div id="people" class="lists" hidden>
+  <div id="people" hidden>
     <p class="hint">
       Nobody can sign up by themselves. Admins can publish, and delete notes and replies. Writers
       can only write drafts. Everything goes out under your name, and only you can change this page.
     </p>
-    <ul id="everyone"></ul>
+    <ul id="everyone" class="box"></ul>
 
     <h2>Invite someone</h2>
-    <form id="invite">
+    <form id="invite" class="line">
       <label>
         Name <input id="invite-name" maxlength="60" required autocomplete="off" />
       </label>
@@ -30,7 +30,7 @@ import Studio from "../../layouts/Studio.astro";
       </label>
       <button>Make an invite link</button>
     </form>
-    <div id="made" class="made" hidden>
+    <div id="made" class="line made" hidden>
       <p>
         Send this to <strong id="made-for"></strong> and nobody else. It works once, for three days.
       </p>
@@ -40,19 +40,20 @@ import Studio from "../../layouts/Studio.astro";
       </button>
       <a id="email-link">Email it</a>
     </div>
-    <ul id="invites"></ul>
+    <ul id="invites" class="box"></ul>
 
     <h2>Activity</h2>
     <p id="no-activity" class="hint">
       Nothing yet.
     </p>
-    <ul id="activity"></ul>
+    <ul id="activity" class="rows"></ul>
   </div>
 </Studio>
 
 <script>
   import type { Activity } from "../../../netlify/lib/activity";
   import type { Role } from "../../../netlify/lib/accounts";
+  import { DOMAIN } from "../../config";
   import { showToast } from "../../scripts/toast";
   import { call, find, make, timeAgo } from "../../studio/api";
   import { type Connection, connectionRow, shortDate } from "../../studio/connections";
@@ -66,7 +67,7 @@ import Studio from "../../layouts/Studio.astro";
   function showLink({ url, name }: Link) {
     find("#made-for").textContent = name;
     find<HTMLInputElement>("#link").value = url;
-    const subject = encodeURIComponent("Your link to chrisrusselljr.com");
+    const subject = encodeURIComponent(`Your link to ${DOMAIN}`);
     const text = encodeURIComponent(`Here's your link. It works once, for three days:\n\n${url}`);
     find<HTMLAnchorElement>("#email-link").href = `mailto:?subject=${subject}&body=${text}`;
     find("#made").hidden = false;
@@ -140,7 +141,7 @@ import Studio from "../../layouts/Studio.astro";
 
   function activityRow({ at, who, via, did }: Activity) {
     const by = via ? `${who}, using ${via},` : who;
-    return make("li", {}, make("div", {}, `${by} ${did}`, make("small", {}, timeAgo(at))));
+    return make("li", {}, make("div", {}, `${by} ${did}`), make("small", {}, timeAgo(at)));
   }
 
   async function load() {

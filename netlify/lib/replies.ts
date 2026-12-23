@@ -17,12 +17,12 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
+import { FILE_POSTS } from "../../src/file-posts.ts";
 import { z } from "zod";
 import { NAME } from "../../src/config.ts";
 import { openAddresses } from "./addresses.ts";
 import { isLive } from "./auth.ts";
 import { refreshCache } from "./cache.ts";
-import { FILE_POSTS } from "./check.ts";
 import { emailMe } from "./email.ts";
 import { findProblem, tidy, tidyLine } from "./moderation.ts";
 import { openBlog } from "./posts.ts";
@@ -77,7 +77,7 @@ type WhoMayReply = z.infer<typeof WhoMayReply>;
 export const PostAddress = z
   .string()
   .max(300)
-  .describe('The post\'s address, or just the end of it, such as "empowerment". See list_posts.')
+  .describe('The post\'s address, or just the end of it, such as "my-first-post". See list_posts.')
   .transform((address) => address.match(/([a-z0-9-]+)(\.md)?\/?([?#].*)?$/)?.[1] ?? "");
 
 /** Marks cached replies, so a new one can clear them. */

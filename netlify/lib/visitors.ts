@@ -13,7 +13,7 @@
  */
 import { createHash } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { EMAIL } from "../../src/config.ts";
+import { EMAIL, FIRST_NAMES, LAST_NAME } from "../../src/config.ts";
 import {
   cookie,
   isSameOrigin,
@@ -213,32 +213,62 @@ export const forgetVisitor = () => cookie(VISITOR, "", 0);
 
 /** A Google account can have any name, so one with mine has to have my address too. */
 export const isPosingAsMe = ({ name, email }: Pick<Visitor, "name" | "email">) =>
-  looksLikeMyName(name) && email?.toLowerCase() !== EMAIL.toLowerCase();
+  looksLikeName(name, FIRST_NAMES, LAST_NAME) && email?.toLowerCase() !== EMAIL.toLowerCase();
 
-/** Letters from other alphabets, and digits, that pass for the ones in my name. */
+/** Letters from other alphabets, and digits, that pass for plain ones. */
 const LOOKALIKES: Record<string, string> = Object.fromEntries(
-  ["cсϲ", "hһнη", "rгʀ", "iіιıl1|ӏ!", "sѕꜱ5$", "tтτ", "oоοσ0", "pрρ", "eеєε3", "uυս"].flatMap(
-    ([letter, ...others]) => others.map((other) => [other, letter]),
-  ),
+  [
+    "aаα4",
+    "cсϲ",
+    "eеєε3",
+    "hһнη",
+    "iіιıl1|ӏ!",
+    "kкκ",
+    "mм",
+    "oоοσ0",
+    "pрρ",
+    "rгʀ",
+    "sѕꜱ5$",
+    "tтτ",
+    "uυս",
+    "xхχ",
+    "yуγ",
+  ].flatMap(([letter, ...others]) => others.map((other) => [other, letter])),
 );
 
 /**
- * Whether a name could be read as mine, with accents, middle names and lookalike letters ignored.
- * An "l" counts as an "i", because a capital "I" looks the same.
+ * Text with only its letters, digits and spaces, all in one plain form. An "l" becomes an "i", because
+ * a capital "I" looks the same. `gap` replaces invisible characters.
  */
-function looksLikeMyName(name: string) {
-  const letters = [...name.normalize("NFKD").toLowerCase()]
+const plain = (text: string, gap = "") =>
+  [...text.normalize("NFKD").toLowerCase()]
     .map((letter) => LOOKALIKES[letter] ?? letter)
-    .join("");
+    .join("")
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, gap)
+    .replace(/[\p{M}\p{Cf}]/gu, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/**
+ * Whether text could be read as someone's name, with accents, middle names and lookalike letters
+ * ignored. `last` is empty for someone who goes by one name.
+ */
+export function looksLikeName(text: string, firsts: string[], last: string) {
+  // One letter of a double at the end is easy to miss, as in Cottrel for Cottrell.
+  const end = plain(last).replace(/(.)\1$/u, "$1$1?");
   // An invisible character can split a word, or stand in for the space between two.
   return ["", " "].some((gap) => {
-    const plain = letters
-      .replace(/\p{Default_Ignorable_Code_Point}/gu, gap)
-      .replace(/[\p{M}\p{Cf}]/gu, "")
-      .replace(/[^\p{L}\p{N}]+/gu, " ");
-    return (
-      /\bchris(topher)?( .+)? russeii?\b|\brusseii?( .+)? chris(topher)?\b/.test(plain) ||
-      plain.replaceAll(" ", "").includes("chrisrusseii")
-    );
+    const words = plain(text, gap);
+    return firsts
+      .map((first) => plain(first))
+      .some((start) => {
+        if (!start) return false;
+        const either = end ? `${start}( .+)? ${end}|${end}( .+)? ${start}` : start;
+        if (new RegExp(`(?<![\\p{L}\\p{N}])(${either})(?![\\p{L}\\p{N}])`, "u").test(words))
+          return true;
+        // Run together, a short name can sit inside someone else's, like Ann Lee in Joann Leeds.
+        const together = `${start}${plain(last)}`.replaceAll(" ", "");
+        return together.length >= 10 && words.replaceAll(" ", "").includes(together);
+      });
   });
 }
