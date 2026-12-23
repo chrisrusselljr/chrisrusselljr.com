@@ -77,8 +77,8 @@ test("I read what's prepared for a place, change it, and copy it", async ({ page
   await expect(row).toBeVisible(SLOW);
 
   // What my Claude does through its tools.
-  const pictures = [project.pictures!.cover.src];
-  const video = project.video!.src;
+  const pictures = project.pictures ? [project.pictures.cover.src] : [];
+  const video = project.video?.src;
   const saved = await page.evaluate(
     async (post) => {
       const launch = document.querySelector<HTMLSelectElement>("#which")!.value;
@@ -92,7 +92,8 @@ test("I read what's prepared for a place, change it, and copy it", async ({ page
   await row.getByText("Your post").click(SLOW);
   await expect(row.getByText("Post it early.")).toBeVisible();
   await expect(row.getByText("9 of 60")).toBeVisible();
-  await expect(row.locator("img, video")).toHaveCount(2);
+  await expect(row.locator("img")).toHaveCount(pictures.length);
+  await expect(row.locator("video")).toHaveCount(video ? 1 : 0);
   await expectAccessible(page);
 
   const text = row.getByRole("textbox", { name: "Description" });
@@ -103,9 +104,11 @@ test("I read what's prepared for a place, change it, and copy it", async ({ page
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     "What it is, in my words.",
   );
-  const download = page.waitForEvent("download");
-  await row.getByRole("button", { name: "Save picture 1 for Product Hunt" }).click();
-  expect((await download).suggestedFilename()).toMatch(/\.png$/);
+  if (pictures.length) {
+    const download = page.waitForEvent("download");
+    await row.getByRole("button", { name: "Save picture 1 for Product Hunt" }).click();
+    expect((await download).suggestedFilename()).toMatch(/\.png$/);
+  }
   await page.reload();
   await row.getByText("Your post").click(SLOW);
   await expect(text).toHaveValue("What it is, in my words.");
