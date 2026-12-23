@@ -39,6 +39,7 @@ async function connect(page: Page, canPublish: boolean) {
   await signIn(page, `${pathname}?${asked}`);
   await expect(page.getByText("You’ll be sent back to localhost:4398")).toBeVisible(SLOW);
   await page.getByLabel("Publish and unpublish").setChecked(canPublish);
+  await expect(page.getByLabel("See who and what can get in")).not.toBeChecked();
   await page.getByLabel("Look after the guestbook").setChecked(canPublish);
   await page.getByRole("button", { name: "Allow" }).click();
   await expect(page.getByText("Back in Claude")).toBeVisible();

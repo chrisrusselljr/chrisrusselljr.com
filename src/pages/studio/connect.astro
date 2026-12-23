@@ -61,7 +61,8 @@ import Studio from "../../layouts/Studio.astro";
     for (const box of form.querySelectorAll<HTMLInputElement>("[name=can]")) {
       const isMine = asking.rights.includes(box.value);
       box.disabled = !isMine; // nobody can give away what they don't have
-      box.checked = isMine && (asking.isClaude || box.value === "draft");
+      const isUsual = box.value === "draft" || (asking.isClaude && box.value !== "security");
+      box.checked = isMine && isUsual;
     }
     status.textContent = "";
     form.hidden = false;
