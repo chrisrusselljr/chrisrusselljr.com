@@ -230,7 +230,12 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
       answer(async () => {
         const { post } = await studio.get(id);
         const older = from ?? (post.live ? "published" : (await studio.history(id))[0]?.at);
-        if (!older) throw new PostError("This draft has no earlier copy to compare with yet.");
+        if (!older) {
+          throw new PostError(
+            "This draft has no earlier copy yet. Edits by the same writer within 10 minutes are kept " +
+              "as one, so compare it again after a later edit.",
+          );
+        }
         const readPublished = async () => {
           const published = post.live && (await openBlog(context).get(post.live.slug));
           if (!published) throw new PostError("That post isn't published.");
