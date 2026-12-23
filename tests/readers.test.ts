@@ -1,0 +1,230 @@
+/** Readers who said they can be remembered, and signups for new posts, against a local store. */
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { afterEach, beforeEach, mock, test } from "node:test";
+import { getStore } from "@netlify/blobs";
+import type { Context } from "@netlify/functions";
+import count from "../netlify/functions/count.mts";
+import reader from "../netlify/functions/reader.mts";
+import studioContacts from "../netlify/functions/studio-contacts.mts";
+import studioReaders from "../netlify/functions/studio-readers.mts";
+import submit from "../netlify/functions/submit.mts";
+import { openRemembered } from "../netlify/lib/remembered.ts";
+import { summarize } from "../netlify/lib/report.ts";
+import { startBlobs } from "./blobs.ts";
+import { signInAs } from "./passkey.ts";
+
+const ORIGIN = "https://site.test";
+const DAY = 86_400_000;
+const context = {
+  deploy: { context: "deploy-preview" },
+  ip: "1.1.1.1",
+  geo: { city: "Brest", subdivision: { name: "Brittany" }, country: { name: "France" } },
+  waitUntil: () => {},
+} as unknown as Context;
+
+let stopBlobs: () => Promise<void>;
+
+beforeEach(async () => {
+  stopBlobs = await startBlobs();
+  process.env.GUESTBOOK_KEY = "only-used-in-these-tests";
+  process.env.RESEND_API_KEY = "test";
+  mock.method(console, "warn", () => {}); // There's no cache to clear here.
+  const realFetch = globalThis.fetch;
+  mock.method(globalThis, "fetch", (url: string | URL, options?: RequestInit) =>
+    String(url).startsWith("https://api.resend.com/")
+      ? Promise.resolve(new Response("{}"))
+      : realFetch(url, options),
+  );
+});
+
+afterEach(async () => {
+  mock.timers.reset();
+  mock.restoreAll();
+  await stopBlobs();
+});
+
+type Headers = Record<string, string>;
+const request = (method: string, path: string, body?: object, headers: Headers = {}) =>
+  new Request(ORIGIN + path, {
+    method,
+    headers: { origin: ORIGIN, "content-type": "application/json", ...headers },
+    body: body && JSON.stringify(body),
+  });
+
+/** Says yes, and returns the cookie a browser would send back. */
+async function sayYes(headers: Headers = {}) {
+  const response = await reader(request("POST", "/api/reader", undefined, headers), context);
+  assert.equal(response.status, 201);
+  const cookie = response.headers.get("set-cookie")!;
+  assert.match(cookie, /^__Host-reader=[\da-f-]{36}; .*Max-Age=15552000; HttpOnly; Secure/);
+  return cookie.split(";")[0];
+}
+
+const view = (changes: object = {}) => ({
+  id: randomUUID(),
+  day: new Date().toISOString().slice(0, 10),
+  path: "/",
+  source: "direct",
+  clicks: [],
+  ...changes,
+});
+const open = (body: object, headers: Headers = {}) =>
+  count(request("POST", "/api/count", body, headers), context);
+const send = async (path: string, body: object, headers: Headers = {}) =>
+  (await submit(request("POST", path, body, headers), context)).status;
+
+const keys = async () => {
+  const { blobs } = await getStore("remembered-preview").list();
+  return blobs.map(({ key }) => key).filter((key) => !key.startsWith("daily/"));
+};
+const kept = async (cookie: string) =>
+  (await (await reader(request("GET", "/api/reader", undefined, { cookie }), context)).json()).kept;
+
+async function studio(method: "GET" | "DELETE", what: "readers" | "contacts", body?: object) {
+  const cookie = await signInAs("owner", context);
+  const handler = what === "readers" ? studioReaders : studioContacts;
+  return handler(request(method, `/api/studio/${what}`, body, { cookie }), context);
+}
+
+test("nobody is remembered without a yes", async () => {
+  await open(view());
+  await open(view(), { cookie: `__Host-reader=${randomUUID()}` }); // made up
+  await send("/api/guestbook/sign", { name: "Ada", message: "Hi", email: "ada@example.com" });
+  assert.deepEqual(await keys(), []);
+  assert.equal((await summarize(context, 1)).views, 2);
+});
+
+test("someone who said yes has a history, and still counts once", async () => {
+  const cookie = await sayYes();
+  const first = view();
+  await open(first, { cookie });
+  await open({ ...first, clicks: ["/blog/"] }, { cookie });
+  await open(view({ path: "/blog/", source: undefined }), { cookie });
+
+  const { city, place, visits } = await kept(cookie);
+  assert.deepEqual([city, place], ["Brest", "Brittany, France"]);
+  assert.deepEqual(visits.map(({ path }: { path: string }) => path).sort(), ["/", "/blog/"]);
+  const home = visits.find(({ path }: { path: string }) => path === "/");
+  assert.deepEqual(home.clicks, ["/blog/"]);
+  assert.equal((await summarize(context, 1)).views, 2);
+});
+
+test("saying yes again keeps the history", async () => {
+  const cookie = await sayYes();
+  assert.equal(await sayYes({ cookie }), cookie);
+});
+
+test("a browser that says no is never remembered, whatever was clicked before", async () => {
+  const headers = { "sec-gpc": "1" };
+  const response = await reader(request("POST", "/api/reader", undefined, headers), context);
+  assert.equal(response.status, 409);
+  const cookie = await sayYes();
+  await open(view(), { cookie, ...headers });
+  assert.deepEqual((await kept(cookie)).visits, []);
+});
+
+test("other sites can't answer for someone, and my own visits aren't remembered", async () => {
+  const elsewhere = { origin: "https://evil.test" };
+  for (const method of ["POST", "DELETE"]) {
+    const answer = request(method, "/api/reader", undefined, elsewhere);
+    assert.equal((await reader(answer, context)).status, 403);
+  }
+  const cookie = await signInAs("owner", context);
+  const mine = await reader(request("POST", "/api/reader", undefined, { cookie }), context);
+  assert.equal(mine.status, 409);
+});
+
+test("an address is linked to a history, and forgetting deletes both cookie and history", async () => {
+  const cookie = await sayYes();
+  const from = { name: "Ada", email: "ada@example.com", message: "Hello!" };
+  assert.equal(await send("/api/message", from, { cookie }), 201);
+  assert.equal((await kept(cookie)).emails[0].from, "a message");
+
+  const { contacts } = await (await studio("GET", "contacts")).json();
+  assert.equal(contacts[0].email, "ada@example.com");
+  assert.equal(contacts[0].reader, cookie.split("=")[1]);
+
+  await open(view(), { cookie });
+  const answer = await reader(request("DELETE", "/api/reader", undefined, { cookie }), context);
+  assert.match(answer.headers.get("set-cookie")!, /Max-Age=0/);
+  assert.deepEqual(await keys(), []);
+  await open(view(), { cookie }); // a page that was still open
+  assert.deepEqual(await keys(), []);
+});
+
+test("nothing is left of someone who's forgotten while pages are still being counted", async () => {
+  for (let round = 0; round < 5; round++) {
+    const cookie = await sayYes();
+    const views = Array.from({ length: 5 }, () => open(view(), { cookie }));
+    await reader(request("DELETE", "/api/reader", undefined, { cookie }), context);
+    await Promise.all(views);
+    assert.deepEqual(await keys(), []);
+  }
+});
+
+test("the nightly tidying removes anything whose person is gone", async () => {
+  const store = getStore("remembered-preview");
+  const day = new Date().toISOString().slice(0, 10);
+  await store.setJSON(`visits/${randomUUID()}/${day}_x`, {});
+  await store.setJSON(`linked/${randomUUID()}/x`, {});
+  await openRemembered(context).clearOld();
+  assert.deepEqual(await keys(), []);
+});
+
+test("signing up saves an address once, and never says it was there already", async () => {
+  const sign = (email: string, more = {}) =>
+    send("/api/subscribe", { email, page: "/blog/", ...more });
+  assert.equal(await sign("ada@example.com"), 201);
+  assert.equal(await sign("Ada@Example.com"), 201);
+  assert.equal(await sign("not an address"), 400);
+  assert.equal(await sign(""), 400);
+  assert.equal(await sign("bot@example.com", { website: "x" }), 201);
+  const { contacts } = await (await studio("GET", "contacts")).json();
+  assert.deepEqual(
+    contacts.map(({ source, email }: { source: string; email: string }) => [source, email]),
+    [["subscribers", "ada@example.com"]],
+  );
+
+  const [{ source, id }] = contacts;
+  assert.equal((await studio("DELETE", "contacts", { source, id })).status, 200);
+  assert.deepEqual(await keys(), []);
+});
+
+test("I can delete a person with every address they gave", async () => {
+  const cookie = await sayYes();
+  const email = "ada@example.com";
+  await send("/api/guestbook/sign", { name: "Ada", message: "Hi", email }, { cookie });
+  await send("/api/subscribe", { email }, { cookie });
+  const { readers } = await (await studio("GET", "readers")).json();
+  assert.deepEqual(readers[0].emails, [email]);
+
+  assert.equal((await studio("DELETE", "readers", { id: readers[0].id })).status, 200);
+  assert.deepEqual(await keys(), []);
+  assert.deepEqual((await (await studio("GET", "contacts")).json()).contacts, []);
+  assert.equal((await studio("DELETE", "readers", { id: readers[0].id })).status, 404);
+});
+
+test("only I can see readers, not even an admin", async () => {
+  const get = (cookie = "") =>
+    studioReaders(request("GET", "/api/studio/readers", undefined, { cookie }), context);
+  assert.equal((await get()).status, 401);
+  assert.equal((await get(await signInAs("admin", context))).status, 403);
+});
+
+test("a person is deleted a year after their last visit", async () => {
+  const cookie = await sayYes();
+  await open(view(), { cookie });
+  const now = Date.now();
+  mock.timers.enable({ apis: ["Date"], now: now + 300 * DAY });
+  await open(view(), { cookie });
+  const visits = async () => (await kept(cookie))?.visits.length;
+
+  mock.timers.setTime(now + 400 * DAY);
+  await openRemembered(context).clearOld();
+  assert.equal(await visits(), 1);
+
+  mock.timers.setTime(now + 700 * DAY);
+  await openRemembered(context).clearOld();
+  assert.deepEqual(await keys(), []);
+});

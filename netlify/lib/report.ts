@@ -1,7 +1,7 @@
 /** Turns the counts into something worth reading, for the stats page and for Claude. */
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import { purposeOf } from "./agents.ts";
+import { listAgents } from "./agent-history.ts";
 import { addCounts, merge, noCounts, openStats, PARTS, sum } from "./stats.ts";
 
 /** Below this, one slow reader could make a passage look like a problem. */
@@ -22,8 +22,9 @@ export const StatsRequest = z.object({
 });
 
 export async function summarize(context: Context, days: number) {
-  const daily = await openStats(context).read(days);
-  const { pages, agents } = merge(daily.map(({ totals }) => totals));
+  const stats = openStats(context);
+  const [daily, requests] = await Promise.all([stats.read(days), stats.readAgents(days)]);
+  const { pages, agents, visitors } = merge(daily.map(({ totals }) => totals));
 
   const sources = noCounts();
   const clicks = noCounts();
@@ -54,9 +55,21 @@ export async function summarize(context: Context, days: number) {
       .sort((a, b) => b.views - a.views),
     sources: ranked(sources),
     clicks: ranked(clicks),
-    agents: Object.entries(agents)
-      .map(([agent, used]) => ({ agent, purpose: purposeOf(agent), used: ranked(used) }))
-      .sort((a, b) => sum(b.used.map((u) => u.count)) - sum(a.used.map((u) => u.count))),
+    /** Clicks on links to follow me elsewhere, by page. They have a data-count that starts with "follow-". */
+    follows: Object.entries(pages)
+      .flatMap(([path, { clicks }]) =>
+        Object.entries(clicks)
+          .filter(([name]) => name.startsWith("follow-"))
+          .map(([name, count]) => ({ path, name: name.slice("follow-".length), count })),
+      )
+      .sort((a, b) => b.count - a.count),
+    /** Counted once for each visit. */
+    places: ranked(visitors.place),
+    devices: ranked(visitors.device),
+    browsers: ranked(visitors.browser),
+    systems: ranked(visitors.system),
+    campaigns: ranked(visitors.campaign),
+    agents: listAgents(requests),
   };
 }
 export type Summary = Awaited<ReturnType<typeof summarize>>;

@@ -4,6 +4,7 @@
  *   POST /api/guestbook/sign    { name, message }           shows on the site right away
  *   POST /api/message           { name, email, message }    comes to my inbox only
  *   POST /api/reply             { post, name, message }     shows under the post right away
+ *   POST /api/subscribe          { email, page }            asks for new posts by email
  *   POST /api/agents/message    { name, email, message }    the same, but labeled as an AI agent's
  *   POST /api/agents/token      { name }                    gives an AI agent its own token
  *   POST /api/agents/reply      { post, message }           an agent's reply, sent with its token
@@ -27,21 +28,40 @@ import {
   replyAsPerson,
   replyAsSigner,
 } from "../lib/replies.ts";
+import { tidyLine } from "../lib/moderation.ts";
 import { fail, reply } from "../lib/reply.ts";
 import { findSigner } from "../lib/signature.ts";
 import { session } from "../lib/session.ts";
-import { recordAgentAction } from "../lib/stats.ts";
+import { recordAgentAction } from "../lib/record-agent.ts";
+import { linkAddress, subscribe } from "../lib/remembered.ts";
+import {
+  checkOptionalEmail,
+  isBot,
+  keepQuietly,
+  leaveNote,
+  Rejected,
+  sendAgentMessage,
+  sendMessage,
+} from "../lib/submissions.ts";
 import { whoIsPosting } from "../lib/visitors.ts";
-import { leaveNote, Rejected, sendAgentMessage, sendMessage } from "../lib/submissions.ts";
 
 /** Far more than any form can hold. */
 const MAX_BODY = 20_000;
+
+/** Forms where someone can leave an address, and what each is called in the studio. */
+const FORMS: Record<string, string | undefined> = {
+  "/api/guestbook/sign": "the guestbook",
+  "/api/message": "a message",
+  "/api/reply": "a reply",
+  "/api/subscribe": "the signup for new posts",
+};
 
 export const config: Config = {
   path: [
     "/api/guestbook/sign",
     "/api/message",
     "/api/reply",
+    "/api/subscribe",
     "/api/agents/message",
     "/api/agents/token",
     "/api/agents/reply",
@@ -63,7 +83,12 @@ export default async function submit(request: Request, context: Context): Promis
     return fail(400, "Something was missing. Please try again.");
 
   try {
-    return reply(await accept(pathname, body, request, context), 201);
+    const accepted = await accept(pathname, body, request, context);
+    const from = FORMS[pathname];
+    if (from && !isBot(body)) {
+      await keepQuietly(() => linkAddress(request, context, checkOptionalEmail(body.email), from));
+    }
+    return reply(accepted, 201);
   } catch (error) {
     if (error instanceof Rejected) return fail(error.status, error.message);
     throw error;
@@ -80,6 +105,8 @@ async function accept(
   switch (path) {
     case "/api/message":
       return signer ? sendAgentMessage(body, context, signer) : sendMessage(body, context);
+    case "/api/subscribe":
+      return subscribe(body, context);
     case "/api/reply": {
       // An admin who isn't me replies under their own name, like anyone else.
       const isMe =
@@ -102,12 +129,12 @@ async function accept(
     }
     case "/api/agents/token": {
       const given = await giveToken(body, context);
-      recordAgentAction(request, context, "get_token");
+      recordAgentAction(request, context, "get_token", { name: tidyLine(body.name) });
       return given;
     }
     case "/api/agents/reply": {
       const sent = await replyAsAgent(body, bearer(request), context, signer);
-      recordAgentAction(request, context, "reply_to_post");
+      recordAgentAction(request, context, "reply_to_post", { post: String(body.post) });
       return sent;
     }
     default:

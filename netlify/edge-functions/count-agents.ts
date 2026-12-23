@@ -6,7 +6,9 @@
  */
 import type { Config, Context } from "@netlify/edge-functions";
 import { nameAgent } from "../lib/agents.ts";
-import { openStats } from "../lib/stats.ts";
+import { findSigner } from "../lib/signature.ts";
+import { openStats, TEST } from "../lib/stats.ts";
+import { countryOf } from "../lib/visitor.ts";
 
 export const config: Config = {
   path: "/*",
@@ -32,11 +34,28 @@ export default function countAgents(request: Request, context: Context) {
   const agent = nameAgent(request.headers.get("user-agent")) ?? (isAi ? "Other" : null);
   if (!agent) return; // an ordinary search engine
 
-  const path = new URL(request.url).pathname.replace(/[^\w./-]/g, "").slice(0, 100);
+  const { pathname, searchParams } = new URL(request.url);
+  if (searchParams.get("utm_source") === TEST) return;
+  const path = pathname.replace(/[^\w./-]/g, "").slice(0, 100);
   const asMarkdown = path === "/" && request.headers.get("accept")?.includes("text/markdown");
   context.waitUntil(
-    openStats(context)
-      .addAgentRequest({ agent, used: asMarkdown ? "/ (as Markdown)" : path })
+    findSigner(request)
+      .then((verifiedAs) =>
+        openStats(context).addAgentRequest({
+          agent,
+          used: asMarkdown ? "/ (as Markdown)" : path,
+          verifiedAs,
+          userAgent: request.headers.get("user-agent")?.slice(0, 300),
+          country: countryOf(context),
+          from: withoutQuery(request.headers.get("referer")),
+        }),
+      )
       .catch((error: Error) => console.warn("Couldn't count an agent:", error.message)),
   );
+}
+
+/** The site and page an agent came from. The rest of the address can hold what someone searched for. */
+function withoutQuery(referer: string | null) {
+  const url = referer && URL.canParse(referer) ? new URL(referer) : null;
+  return url ? (url.host + url.pathname).slice(0, 200) : undefined;
 }
