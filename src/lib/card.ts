@@ -31,7 +31,7 @@ export async function drawCard(title: string) {
       boxSizing: "border-box",
       width: "100%",
       height: "100%",
-      padding: "84px 88px 76px",
+      padding: "84px 88px 132px", // X puts the title along the bottom
       background: "#fbfbfa",
       color: "#1a1c1e",
     },

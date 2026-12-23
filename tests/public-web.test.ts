@@ -1,11 +1,14 @@
-/** Copying an image from the web, without ever reaching this server's own network. */
+/** Opening web addresses for Claude, without ever reaching this server's own network. */
 import assert from "node:assert/strict";
 import dns from "node:dns";
+import http from "node:http";
 import https from "node:https";
 import { syncBuiltinESMExports } from "node:module";
 import { Readable } from "node:stream";
 import { afterEach, mock, test } from "node:test";
-import { fetchImage, isPublicAddress } from "../netlify/lib/fetch-image.ts";
+import { compare } from "../netlify/lib/compare.ts";
+import { checkLinks, linksIn } from "../netlify/lib/links.ts";
+import { fetchImage, isPublicAddress } from "../netlify/lib/public-web.ts";
 
 afterEach(() => {
   mock.restoreAll();
@@ -36,6 +39,28 @@ function answerWith(answers: Answer[], addressOf: (name: string) => string) {
     });
     return request;
   });
+  syncBuiltinESMExports();
+  return asked;
+}
+
+/** Answers each site with its own status, by the first part of its name. */
+function answerByName(statuses: Record<string, number>) {
+  const asked: string[] = [];
+  mock.method(dns, "lookup", (name: string, _options: object, done: Function) =>
+    done(null, [{ address: name === "inside.test" ? "10.0.0.1" : "8.8.8.8", family: 4 }]),
+  );
+  const get = (url: URL, options: { lookup: Lookup }, respond: Function) => {
+    const request = Readable.from([]);
+    options.lookup(url.hostname, {}, (error) => {
+      if (error) return setImmediate(() => request.emit("error", error));
+      asked.push(url.hostname);
+      const statusCode = statuses[url.hostname.split(".")[0]];
+      respond(Object.assign(Readable.from([]), { statusCode, headers: {} }));
+    });
+    return request;
+  };
+  mock.method(https, "get", get);
+  mock.method(http, "get", get);
   syncBuiltinESMExports();
   return asked;
 }
@@ -96,6 +121,9 @@ test("a redirect can't lead inside, and can't go on for ever", async () => {
   await assert.rejects(fetchImage("https://photos.test/"), /public web/);
   assert.equal(asked.length, 1);
   mock.restoreAll();
+  answerWith([{ status: 302, location: "https://[nowhere" }], inside);
+  await assert.rejects(fetchImage("https://photos.test/"), /starts with https/);
+  mock.restoreAll();
   const loop = Array(9).fill({ status: 302, location: "https://photos.test/" });
   assert.equal(answerWith(loop, inside).length, 0);
   await assert.rejects(fetchImage("https://photos.test/"), /too many times/);
@@ -106,4 +134,69 @@ test("a huge file is dropped partway, and an error page isn't an image", async (
   answerWith([{ chunks }, { status: 404 }], () => "8.8.8.8");
   await assert.rejects(fetchImage("https://photos.test/"), /over 10 MB/);
   await assert.rejects(fetchImage("https://photos.test/"), /404/);
+});
+
+test("links are found however they're written, once each", () => {
+  const body =
+    "[a](/a) [b][b] <https://b.test/x> ![c](/media/c.webp) [a](/a) [mail](mailto:me@a.test)\n\n" +
+    "`[no](/code)` https://bare.test/\n\n[b]: https://b.test/ref";
+  assert.deepEqual(linksIn(body).sort(), [
+    "/a",
+    "/media/c.webp",
+    "https://b.test/ref",
+    "https://b.test/x",
+    "https://bare.test/",
+  ]);
+});
+
+test("a link check says which links are broken, and which sites wouldn't say", async () => {
+  const statuses: Record<string, number> = { gone: 404, shy: 403, fine: 200 };
+  mock.method(globalThis, "fetch", async (url: URL) =>
+    url.pathname === "/old"
+      ? new Response(null, { status: 301, headers: { location: "/old/" } })
+      : new Response(null, { status: url.pathname === "/blog/" ? 200 : 404 }),
+  );
+  const asked = answerByName(statuses);
+  const blobs = { getMetadata: async () => null } as never;
+  const body = [
+    "## Some heading",
+    "[1](#some-heading) [2](#nowhere) [3](/blog/) [4](/old) [5](/media/x.webp)",
+    "[6](https://fine.test/) [7](https://gone.test/) [8](http://shy.test/)",
+    "[9](https://inside.test/) [10](http://169.254.169.254/) [11](//fine.test/other) [12](https://fine.test:8443/)",
+  ].join("\n\n");
+  const report = await checkLinks(body, "https://site.test", blobs);
+  const names = (links: { link: string }[]) => links.map(({ link }) => link).sort();
+  assert.equal(report.checked, 12);
+  assert.deepEqual(names(report.broken), [
+    "#nowhere",
+    "/media/x.webp",
+    "/old",
+    "http://169.254.169.254/",
+    "https://gone.test/",
+    "https://inside.test/",
+  ]);
+  assert.deepEqual(names(report.unsure), ["http://shy.test/", "https://fine.test:8443/"]);
+  assert.ok(
+    asked.every((host) => host !== "inside.test"),
+    "nothing private was opened",
+  );
+});
+
+test("a link check stops at 50, and says what's left", async () => {
+  mock.method(globalThis, "fetch", async () => new Response());
+  const body = Array.from({ length: 53 }, (_, index) => `[x](/${index})`).join(" ");
+  const report = await checkLinks(body, "https://site.test", {} as never);
+  assert.deepEqual([report.checked, report.notChecked.length], [50, 3]);
+});
+
+test("two long posts with nothing in common don't take for ever to compare", () => {
+  const post = (word: string) => ({
+    title: "",
+    slug: "",
+    description: "",
+    body: Array.from({ length: 20_000 }, (_, line) => `${word}${line}`).join("\n"),
+  });
+  const started = Date.now();
+  assert.match(String(compare(post("a"), post("b")).body), /Too different/);
+  assert.ok(Date.now() - started < 10_000);
 });
