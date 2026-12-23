@@ -3,33 +3,30 @@
  * same `@id`, so that my posts, this site, LinkedIn and GitHub are all matched to one person, and
  * not to someone else with my name.
  */
-import resume from "../../public/resume.json";
-import { GITHUB, LINKEDIN, NAME } from "../config";
-
-/** What search results say about me. They have room for more than the line under my name. */
-export const SUMMARY =
-  "Senior software engineer at SpaceX. I was a buyer and a supply chain analyst. Now I build procurement software and put AI agents to work.";
+import resume from "../resume";
+import { ALSO_KNOWN_AS, GITHUB, JOB, LINKEDIN, NAME, OWNER, SUMMARY, TOPICS } from "../config";
+import { slugify } from "./text";
 
 /** Just enough to say who wrote something. */
 export const author = (site: URL) => ({
   "@type": "Person",
-  "@id": new URL("/#chris", site).href,
+  "@id": new URL(`/#${slugify(OWNER)}`, site).href,
   name: NAME,
   url: site.href,
 });
 
 export const person = (site: URL) => ({
   ...author(site),
-  alternateName: "Chris Russell",
+  alternateName: ALSO_KNOWN_AS,
   description: SUMMARY,
   image: resume.basics.image,
   jobTitle: resume.basics.label,
-  worksFor: { "@type": "Organization", name: "SpaceX", url: "https://www.spacex.com/" },
+  worksFor: { "@type": "Organization", name: JOB.company, url: JOB.url },
   alumniOf: resume.education.map(({ institution, url }) => ({
     "@type": "CollegeOrUniversity",
     name: institution,
     url,
   })),
-  knowsAbout: ["Procurement", "Supply chain management", "AI agents", "Model Context Protocol"],
+  knowsAbout: TOPICS,
   sameAs: [LINKEDIN, GITHUB],
 });

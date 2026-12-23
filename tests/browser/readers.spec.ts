@@ -51,6 +51,15 @@ test("a browser that asks not to be tracked is never asked", async ({ page }) =>
   await expect(notice(page)).toBeHidden();
 });
 
+test("such a browser has nothing to choose on the privacy page", async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "globalPrivacyControl", { value: true }),
+  );
+  await page.goto("/privacy/");
+  await expect(page.getByText("so you aren’t counted or remembered")).toBeVisible(SLOW);
+  await expect(page.locator("#choices").getByRole("button")).toHaveCount(0);
+});
+
 test("I see what someone who said yes did, and they can undo it", async ({
   page,
   browser,

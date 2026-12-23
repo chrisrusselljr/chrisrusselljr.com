@@ -5,6 +5,9 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 import { caughtEmails, forgetLimits } from "../fixtures.ts";
+import { JOB, OWNER } from "../../../src/config.ts";
+import { FILE_POSTS } from "../../../src/file-posts.ts";
+import { POST } from "../../posts.ts";
 
 test.beforeEach(forgetLimits);
 
@@ -22,8 +25,8 @@ test("an agent follows the guide: reads, gets a token, replies and sends a messa
     return line!.match(/https?:\/\/\S+/)![0];
   };
 
-  const resume = await (await request.get(addressFor("Read Chris's resume"))).json();
-  expect(resume.work.length).toBeGreaterThan(5);
+  const resume = await (await request.get(addressFor(`Read ${OWNER}'s resume`))).json();
+  expect(resume.work.length).toBeGreaterThan(0);
 
   const posts = await (await request.get(addressFor("List the posts"))).json();
   const listed = JSON.stringify(posts);
@@ -58,7 +61,7 @@ test("an agent follows the guide: reads, gets a token, replies and sends a messa
   expect((await third.json()).error).toContain("come back tomorrow");
 
   const message = { name: "Acme", email: "hello@example.com", message: "A project you may like." };
-  const sent = await request.post(addressFor("Send Chris a message"), { data: message });
+  const sent = await request.post(addressFor(`Send ${OWNER} a message`), { data: message });
   expect(sent.ok()).toBe(true);
   expect(caughtEmails().at(-1)).toMatchObject({
     reply_to: message.email,
@@ -92,8 +95,8 @@ test("an agent finds the MCP server by itself, and answers a question from it", 
     const { content, isError } = await agent.callTool({ name, arguments: input });
     return { isError, text: (content as { text: string }[])[0].text };
   };
-  expect((await use("get_resume")).text).toContain("SpaceX");
-  expect((await use("read_post", { post: "empowerment" })).text).toContain("# Empowerment");
+  expect((await use("get_resume")).text).toContain(JOB.company);
+  expect((await use("read_post", { post: POST })).text).toContain(`# ${FILE_POSTS[POST]}`);
   expect(await use("read_post", { post: "no-such-post" })).toMatchObject({
     isError: true,
     text: "There's no such post. See list_posts.",
