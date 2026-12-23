@@ -207,7 +207,11 @@ import { PLACES } from "../../lib/places";
   #posting :global(.fold) {
     flex: 1 0 100%;
     min-width: 0;
-    margin-top: 0;
+    margin-top: -8px;
+  }
+  #posting :global(textarea) {
+    field-sizing: content; /* as tall as what's in it, where the browser can */
+    max-height: 520px;
   }
   #posting :global(.notes) {
     margin: 4px 0 14px;
@@ -216,16 +220,16 @@ import { PLACES } from "../../lib/places";
     background: var(--raised);
     font-size: 15px;
   }
-  #posting :global(.box) {
+  #posting :global(.part) {
     margin-top: 12px;
   }
-  #posting :global(.box > div) {
+  #posting :global(.part > div) {
     display: flex;
     align-items: center;
     justify-content: space-between;
     margin-top: 8px;
   }
-  #posting :global(.box button) {
+  #posting :global(.part button) {
     min-height: 38px;
     padding: 0 14px;
     border-radius: 8px;

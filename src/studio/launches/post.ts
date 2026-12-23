@@ -106,7 +106,7 @@ function box(
   const copy = copyButton("Copy", `${name.toLowerCase()} for ${place.name}`, () => field.value);
   return make(
     "div",
-    { className: "box" },
+    { className: "part" },
     make("label", {}, name, field),
     make("div", {}, count, copy),
   );
