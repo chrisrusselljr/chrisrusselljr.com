@@ -9,6 +9,7 @@
   },
   "scripts": {
     "setup": "node scripts/setup.ts",
+    "backup": "node --env-file-if-exists=.env scripts/backup.ts",
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
@@ -22,6 +23,7 @@
     "@astrojs/netlify": "^8.3.0",
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.8",
+    "@aws-sdk/client-s3": "^3.1196.0",
     "@floating-ui/dom": "^1.8.1",
     "@lucide/astro": "^1.95.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
@@ -40,6 +42,7 @@
     "@tiptap/pm": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/suggestion": "^3.35.3",
+    "age-encryption": "^0.4.0",
     "astro": "^7.5.3",
     "diff": "^9.0.0",
     "jose": "^6.3.1",

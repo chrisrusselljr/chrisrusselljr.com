@@ -205,7 +205,16 @@ drawPictures(answers.name, `${answers.job} at ${answers.company}`);
 renamePackage(new URL(answers.site).hostname.replace(/^www\./, ""));
 
 // What only makes sense in the original. The code's own license has to stay.
-for (const path of ["docs", "LICENSE-CONTENT.md", ".github/workflows/copy.yml", "scripts"]) {
+for (const path of [
+  "docs",
+  "LICENSE-CONTENT.md",
+  ".github/workflows/copy.yml",
+  ".github/workflows/watch.yml", // would open an issue every time, until the copy is online
+  "scripts/check-jobs.ts",
+  "scripts/pictures.ts",
+  "scripts/setup.ts",
+  STARTER,
+]) {
   rmSync(path, { recursive: true, force: true });
 }
 execFileSync(

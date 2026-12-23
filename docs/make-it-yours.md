@@ -69,6 +69,9 @@ image". Netlify's local tools read every upload as text, which breaks the file. 
 - **Growth numbers.** GitHub's followers and stars need nothing. Google Search and repository views each
   need [a key](growth.md#turn-on-the-optional-numbers).
 - **Claude.** The studio works without it. To connect it, follow the steps at `/studio/account/`.
+- **Backups.** Nothing is copied anywhere until you [turn them on](backups.md#turn-it-on). Setup removes the
+  morning check on scheduled jobs, because it would fail until your site is online. To have it, bring back
+  `.github/workflows/watch.yml` and `scripts/check-jobs.ts` from this repository afterwards.
 - **Everything else** is in the [list of settings](settings.md).
 - **AI agents.** They use the same pages and data as everyone else, so there's nothing to set up.
 

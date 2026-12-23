@@ -21,6 +21,7 @@ run.
 | [AI agents](docs/agents.md)                           | Agents can read the site, message me and reply to posts, by MCP or plain HTTP.               |
 | [Reader stats](docs/stats.md)                         | Which posts get read, where people stop, and who comes back, if they said yes to that.       |
 | [Growth](docs/growth.md)                              | Followers, stars, posts elsewhere, people and AI agents, day by day.                         |
+| [Backups](docs/backups.md)                            | A locked copy every night with another company, and an email when a scheduled job fails.     |
 
 ```mermaid
 flowchart LR
@@ -109,6 +110,7 @@ netlify/
   lib/                      the rules behind the API
     accounts/                 passkeys, sessions, roles, and the apps people connect
     agents/                   what visiting AI agents can do, and how they're recognized
+    backup/                   the nightly copy, and putting it back
     growth/                   followers, stars and posts elsewhere
     http/                     requests, replies, caching, and opening other sites safely
     posts/                    drafts, publishing, Markdown, images and videos
@@ -117,7 +119,7 @@ netlify/
     studio-tools/             what Claude can do in the studio
     visitors/                 the guestbook, replies, messages and Google sign-in
 public/                   files served as they are, with my resume in resume.json
-scripts/                  the setup command, and the starters it puts in place
+scripts/                  the setup command and its starters, and looking after backups
 tests/                    API tests, browser tests in browser/, and page speed in speed/
 docs/                     how each part works, and why
 ```

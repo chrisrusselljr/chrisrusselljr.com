@@ -51,10 +51,11 @@ To sign in to the studio on your computer, start it with a password of at least 
 4. Make sure `SITE` in `src/config.ts` is the address people will use. You can only sign in there.
 5. Open `/studio/`, sign in with your password and add a passkey.
 
-| Variable         | What it does                                                                                      |
-| ---------------- | ------------------------------------------------------------------------------------------------- |
-| `GUESTBOOK_KEY`  | Your password for the studio, at least 12 characters. Without it, nobody can sign in.             |
-| `RESEND_API_KEY` | Optional. Lets the site email you. Without it, notes still post, but the message form can't send. |
+| Variable         | What it does                                                                                                                                                                                   |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GUESTBOOK_KEY`  | Your password for the studio, at least 12 characters. Without it, nobody can sign in.                                                                                                          |
+| `RESEND_API_KEY` | Optional. Lets the site email you. Without it, notes still post, but the message form can't send.                                                                                              |
+| `BACKUP_…`       | Optional. A locked copy of the site's data every night, with another company. The [backup guide](https://github.com/chrisrusselljr/chrisrusselljr.com/blob/main/docs/backups.md) has all five. |
 
 For email, make a free [Resend](https://resend.com) account with the same address as `EMAIL` in
 `src/config.ts`. Its free sender only writes to the account's owner.
