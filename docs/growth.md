@@ -23,8 +23,9 @@ flowchart LR
   [registered companies](https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review),
   and Zernio is one. The site connects it as read-only, so Zernio refuses to post. LinkedIn has no way to list
   my posts, so how each one did still comes from its own export.
-- **Google Search is only ever read.** I allow that with my own Google account, and what Google gives the site for
-  it is kept locked with a key that isn't in the store. Visitors who sign in are never asked for it. To take it
+- **Google Search is read, and sent my sitemap when I publish.** Google only allows the second with access to
+  manage Search Console, so that's what I give it, and the site does nothing else with it. I allow it with my own
+  Google account, and what Google gives the site for it is kept locked with a key that isn't in the store. Visitors who sign in are never asked for it. To take it
   back, remove the site from [my Google Account](https://myaccount.google.com/connections).
 - **My Claude can check them all right away,** without waiting for the next of the four checks.
 - **X is read once a day,** because it [charges for each number](https://docs.x.com/x-api/getting-started/pricing):

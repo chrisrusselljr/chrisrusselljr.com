@@ -96,7 +96,7 @@ test("I connect Google Search, after changing my mind once", async ({ page }) =>
   // Stands in for Google's own page, with its two ways back.
   await page.route("https://accounts.google.com/**", async (route) => {
     const asked = new URL(route.request().url()).searchParams;
-    expect(asked.get("scope")).toBe("https://www.googleapis.com/auth/webmasters.readonly");
+    expect(asked.get("scope")).toBe("https://www.googleapis.com/auth/webmasters");
     const link = (text: string, answer: Record<string, string>) => {
       const back = new URLSearchParams({ state: asked.get("state")!, ...answer });
       return `<a href="${asked.get("redirect_uri")}?${back}">${text}</a> `;

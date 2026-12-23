@@ -138,9 +138,14 @@ export function showSources(growth: Growth) {
       ? "Followers, stars, forks, views and clones, four times a day."
       : "Followers, stars and forks, four times a day. To add views and clones, set GITHUB_STATS_TOKEN in Netlify.",
     search: search
-      ? "How often Google shows each page, four times a day. Google is two or three days behind."
+      ? "How often Google shows each page, four times a day. Google is two or three days behind. " +
+        (growth.canSubmitSitemap
+          ? "It’s also sent your sitemap when you publish."
+          : growth.canConnectSearch
+            ? "Connect it again to also send Google your sitemap when you publish."
+            : "")
       : growth.canConnectSearch
-        ? "How often Google shows each page. Connect it with the Google account that has your Search Console. The site can only read it."
+        ? "How often Google shows each page. Connect it with the Google account that has your Search Console. The site reads the numbers, and sends your sitemap when you publish."
         : "Off. To turn it on, set up signing in with Google first.",
     email: "People who asked for new posts by email.",
   };
@@ -157,7 +162,10 @@ export function showSources(growth: Growth) {
       const needsMe =
         (name === "linkedin" || name === "search") &&
         canConnect[name] &&
-        (problem || !isAutomatic || !growth.canSee[name]);
+        (problem ||
+          !isAutomatic ||
+          !growth.canSee[name] ||
+          (name === "search" && !growth.canSubmitSitemap));
       return make(
         "li",
         {},

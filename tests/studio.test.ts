@@ -178,6 +178,13 @@ test("the studio needs a sign-in, and ignores other sites", async () => {
   }
 });
 
+test("an agent that guesses my private server is sent to the public one", async () => {
+  const { status, headers, data } = await call(mcp, "POST", "/mcp", { body: {} });
+  assert.equal(status, 401);
+  assert.ok(data.error.includes(`${ORIGIN}/agents/mcp`), data.error);
+  assert.match(headers.get("www-authenticate")!, /resource_metadata=/, "my own apps need this");
+});
+
 test("a sign-in stops working when changed or reused on the live site", async () => {
   const cookie = await signIn();
   assert.equal((await call(posts, "GET", "/", { cookie })).status, 200);

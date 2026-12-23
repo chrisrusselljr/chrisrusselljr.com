@@ -13,6 +13,7 @@ import guestbook from "../netlify/functions/guestbook.mts";
 import repliesApi from "../netlify/functions/replies.mts";
 import studioContacts from "../netlify/functions/studio-contacts.mts";
 import studioReplies from "../netlify/functions/studio-replies.mts";
+import agentsSend from "../netlify/functions/agents-send.mts";
 import submit from "../netlify/functions/submit.mts";
 import { openAccounts, OWNER_ID } from "../netlify/lib/accounts/accounts.ts";
 import { openReplies } from "../netlify/lib/visitors/replies.ts";
@@ -114,7 +115,8 @@ async function send(path: string, body: object, headers = {}, ip?: string) {
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
-  const response = await submit(request, from(ip));
+  const handler = path.startsWith("/api/agents/") ? agentsSend : submit;
+  const response = await handler(request, from(ip));
   return { status: response.status, ...(await response.json()) };
 }
 

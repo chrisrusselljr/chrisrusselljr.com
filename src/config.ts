@@ -7,6 +7,8 @@
 /** The site's own address, with www if it uses it. Signing in only works there. */
 export const SITE = "https://www.chrisrusselljr.com";
 export const HOST = new URL(SITE).host;
+/** Says that a new post's address really came from this site. Anyone can read it at /indexnow.txt. */
+export const INDEXNOW_KEY = "52598a6becfe48548329b67a939d24bd";
 export const DOMAIN = HOST.replace(/^www\./, "");
 
 export const NAME = "Chris Russell Jr.";

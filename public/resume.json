@@ -17,6 +17,11 @@
         "network": "GitHub",
         "username": "chrisrusselljr",
         "url": "https://github.com/chrisrusselljr"
+      },
+      {
+        "network": "X",
+        "username": "chrisrusselljr",
+        "url": "https://x.com/chrisrusselljr"
       }
     ]
   },
@@ -206,6 +211,6 @@
   "meta": {
     "canonical": "https://www.chrisrusselljr.com/resume.json",
     "version": "v1.0.0",
-    "lastModified": "2026-12-22"
+    "lastModified": "2026-12-23"
   }
 }
