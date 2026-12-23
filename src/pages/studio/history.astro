@@ -1,19 +1,22 @@
 ---
 // Everything one reader or one AI agent did here. Readers are only here if they said I can remember
 // them, and only I can see those.
+import ArrowLeft from "@lucide/astro/icons/arrow-left";
 import Studio from "../../layouts/Studio.astro";
 ---
 
-<Studio title="History">
-  <p>
-    <a href="/studio/stats/">Readers</a>
-  </p>
+<Studio title="History" under="/studio/stats/">
+  <a class="back" href="/studio/stats/">
+    <ArrowLeft size={16} aria-hidden="true" />
+    Readers
+  </a>
   <h1 id="who">History</h1>
   <p id="status" class="status" role="status">
     Loading…
   </p>
   <div id="history" hidden>
     <dl></dl>
+    <h2>What happened</h2>
     <ol class="rows"></ol>
   </div>
   <button type="button" class="plain" id="forget" hidden></button>
@@ -103,7 +106,7 @@ import Studio from "../../layouts/Studio.astro";
     show(
       account?.name ?? emails[0]?.email ?? "A reader",
       [
-        ["Email", emails.map(({ email, from }) => `${email} (from ${from})`).join(", ")],
+        ["Email", emails.map(({ email, from }) => `${email} (from ${from})`).join("\n")],
         ["Where", list(city, place)],
         ["Uses", list(device, browser, system)],
         [
@@ -163,18 +166,37 @@ import Studio from "../../layouts/Studio.astro";
 </script>
 
 <style>
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+    color: var(--quiet);
+    font-size: 15px;
+  }
+  .back:hover {
+    color: var(--bright);
+    text-decoration: none;
+  }
   h1 {
-    margin-top: 8px;
+    margin-top: 6px;
     overflow-wrap: anywhere;
   }
+  h1 :global(.face) {
+    width: 40px;
+    height: 40px;
+    margin: -6px 14px 0 0;
+  }
   dl {
-    margin: 24px 0 32px;
+    margin: 28px 0 0;
+    border-bottom: 1px solid var(--line);
   }
   dl :global(div) {
     display: grid;
-    grid-template-columns: 150px minmax(0, 1fr);
+    grid-template-columns: clamp(112px, 30%, 160px) minmax(0, 1fr);
     gap: 16px;
-    padding: 8px 0;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
   }
   dl :global(dt) {
     color: var(--quiet);
@@ -182,6 +204,7 @@ import Studio from "../../layouts/Studio.astro";
   dl :global(dd) {
     margin: 0;
     overflow-wrap: anywhere;
+    white-space: pre-line;
   }
   ol :global(p) {
     color: var(--quiet);
