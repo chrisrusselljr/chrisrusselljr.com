@@ -3,7 +3,7 @@ import Craft from "../components/Craft.astro";
 import ProjectCover from "../components/ProjectCover.astro";
 import Base from "../layouts/Base.astro";
 import { cachePage, listPosts } from "../lib/posts";
-import { curlQuotes } from "../lib/text";
+import { curlQuotes, jsonLd } from "../lib/text";
 import { person } from "../lib/person";
 import { JOB, NAME, SUMMARY } from "../config";
 import { pathOf } from "../lib/projects";
@@ -40,12 +40,7 @@ const website = {
 ---
 
 <Base description={SUMMARY}>
-  <script
-    slot="head"
-    type="application/ld+json"
-    is:inline
-    set:html={JSON.stringify([profile, website])}
-  />
+  <script slot="head" type="application/ld+json" is:inline set:html={jsonLd([profile, website])} />
   <header>
     <div>
       <h1>{NAME}</h1>

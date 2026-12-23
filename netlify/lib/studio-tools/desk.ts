@@ -4,12 +4,11 @@ import { z } from "zod";
 import { record } from "../accounts/activity.ts";
 import { type Caller, openConnections } from "../accounts/connections.ts";
 import { Refused } from "../accounts/studio.ts";
-import { CommentError } from "../comments/comments.ts";
-import { LaunchError } from "../launches/launches.ts";
+import { Fixable } from "../fixable.ts";
 import { countWaiting } from "../posts/changes.ts";
 import { findBlockers, findSuggestions } from "../posts/check.ts";
-import { openStudio, PostError, type Versioned } from "../posts/posts.ts";
-import { openStore } from "../visitors/notes.ts";
+import { openStudio, type Versioned } from "../posts/posts.ts";
+import { openGuestbook } from "../visitors/guestbook.ts";
 import { openReplies } from "../visitors/replies.ts";
 import { Rejected } from "../visitors/submissions.ts";
 
@@ -52,7 +51,7 @@ export function openDesk(context: Context, origin: string, caller: Caller) {
       mustFixBeforePublishing: findBlockers(post),
       suggestions: findSuggestions(post),
     }),
-    notes: openStore(context),
+    notes: openGuestbook(context),
     replies: openReplies(context),
     connections: openConnections(context),
     /** Adds a line to the record of who did what. */
@@ -65,12 +64,9 @@ export async function answer(action: () => Promise<object>) {
   try {
     return { content: [{ type: "text" as const, text: JSON.stringify(await action()) }] };
   } catch (error) {
-    if (
-      [CommentError, LaunchError, PostError, Rejected, Refused].some(
-        (kind) => error instanceof kind,
-      )
-    )
+    if ([Fixable, Rejected, Refused].some((kind) => error instanceof kind)) {
       return problem((error as Error).message);
+    }
     throw error;
   }
 }

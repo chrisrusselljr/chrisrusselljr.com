@@ -1,6 +1,6 @@
 /**
  * Counts pages and files opened by AI agents. They don't run scripts, so the counter in
- * src/lib/count.ts never sees them, and cached pages never reach a function.
+ * src/scripts/count.ts never sees them, and cached pages never reach a function.
  *
  * Netlify only runs this when it recognizes an agent or crawler, so people never wait for it.
  */

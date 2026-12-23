@@ -23,9 +23,10 @@ import {
   readCookie,
   sameText,
   seal,
-  type Site,
   unseal,
 } from "../accounts/auth.ts";
+import { readUpTo } from "../http/body.ts";
+import type { Site } from "../storage/store.ts";
 import { tidyLine } from "./moderation.ts";
 
 export interface Visitor {
@@ -50,7 +51,7 @@ interface Trip {
 }
 
 const VISITOR = "__Host-visitor";
-/** Tells the page's scripts that there's a sign-in to ask about. Must match src/lib/visitor.ts. */
+/** Tells the page's scripts that there's a sign-in to ask about. Must match src/scripts/visitor.ts. */
 const SIGNED_IN = "__Host-signed-in";
 const TRIP = "__Host-google";
 /** Counted from their last visit, give or take a week. Browsers don't keep a cookie much longer. */
@@ -207,7 +208,7 @@ export async function fetchPicture(visitor: Visitor | null) {
   const picture = await fetch(address, { redirect: "error", signal }).catch(() => null);
   const type = picture?.headers.get("content-type") ?? "";
   if (!picture?.ok || !picture.body || !/^image\/(jpeg|png|webp|gif)$/.test(type)) return null;
-  const bytes = await readUpTo(MAX_PICTURE_BYTES, picture.body).catch(() => null);
+  const bytes = await readUpTo(picture.body, MAX_PICTURE_BYTES).catch(() => null);
   if (!bytes) return null;
   return new Response(bytes, {
     headers: {
@@ -216,18 +217,6 @@ export async function fetchPicture(visitor: Visitor | null) {
       "X-Content-Type-Options": "nosniff",
     },
   });
-}
-
-/** Everything in `body`, or null as soon as there's more than `max` of it. */
-async function readUpTo(max: number, body: AsyncIterable<Uint8Array>) {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of body) {
-    size += chunk.length;
-    if (size > max) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
 }
 
 /** The same, for something they're posting. Another site's page can't post as them. */

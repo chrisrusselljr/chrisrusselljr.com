@@ -4,9 +4,7 @@
  * Each is kept under emails/<id>, apart from the note or reply with that id. So nothing that reads
  * notes and replies, for the site or for an AI agent, can show an address by mistake.
  */
-import type { getStore } from "@netlify/blobs";
-
-type Store = ReturnType<typeof getStore>;
+import type { Store } from "../storage/store.ts";
 
 const PREFIX = "emails/";
 

@@ -1,7 +1,7 @@
 /** Marks what changed inside the preview: new words are underlined, and words that went are struck out. */
 import { diffWordsWithSpace } from "diff";
-import { areAlike, isChanged, type Row } from "../../netlify/lib/posts/changes";
-import { make } from "./api";
+import { areAlike, isChanged, type Row } from "../../../netlify/lib/posts/changes";
+import { make } from "../api";
 
 /** Turns compared paragraphs into the page's HTML. What went stays in its place. */
 export function highlight(rows: Row[]) {

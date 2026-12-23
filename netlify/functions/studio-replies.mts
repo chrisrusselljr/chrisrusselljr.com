@@ -9,11 +9,10 @@ import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
 import { record } from "../lib/accounts/activity.ts";
 import type { Me } from "../lib/accounts/auth.ts";
-import { FILE_POSTS } from "../../src/file-posts.ts";
-import { openBlog } from "../lib/posts/posts.ts";
-import { openReplies, WhoMayReply } from "../lib/visitors/replies.ts";
-import { fail, reply } from "../lib/http/reply.ts";
 import { mustHave, signedInOnly } from "../lib/accounts/studio.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { openBlog, titlesOf } from "../lib/posts/posts.ts";
+import { openReplies, WhoMayReply } from "../lib/visitors/replies.ts";
 
 export const config: Config = {
   path: ["/api/studio/replies", "/api/studio/replies/agents/:agent"],
@@ -32,8 +31,7 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
       store.whoMayReply(),
       openBlog(context).list(),
     ]);
-    const titles = new Map(Object.entries(FILE_POSTS));
-    for (const { slug, firstSlug, title } of posts) titles.set(firstSlug ?? slug, title);
+    const titles = titlesOf(posts);
     return reply({
       from,
       agents,

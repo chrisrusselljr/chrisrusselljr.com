@@ -1,9 +1,10 @@
 /** The part of the replies page with what people say everywhere, and what I'll answer. Only for me. */
 import type { Comments, Listed } from "../../../netlify/lib/comments/comments";
-import { isOwner } from "../../lib/owner";
+import { isOwner } from "../../scripts/owner";
 import { showToast } from "../../scripts/toast";
 import { call, find, make, timeAgo } from "../api";
 import { attempt } from "../rows";
+import { saveInOrder } from "../save-in-order";
 
 /** The ones that are read by themselves. */
 const NAMES = { "hacker-news": "Hacker News", github: "GitHub" };
@@ -59,22 +60,11 @@ function waitingRow(comment: Listed) {
 
   let savedAt = answer?.savedAt;
   let saving = Promise.resolve();
-  const save = () => {
-    // One at a time, because each one has to name the save before it.
-    saving = saving.then(async () => {
-      state.textContent = "Saving…";
-      try {
-        const body = { id, reply: field.value.trim(), replaces: savedAt };
-        ({ savedAt } = await call<{ savedAt: string }>("PUT", "comments", body));
-        state.textContent = "Saved";
-      } catch (error) {
-        state.textContent = "Not saved";
-        showToast((error as Error).message, { isProblem: true });
-      }
-    });
-    return saving;
-  };
-  field.addEventListener("change", save);
+  const save = saveInOrder(state, async () => {
+    const body = { id, reply: field.value.trim(), replaces: savedAt };
+    ({ savedAt } = await call<{ savedAt: string }>("PUT", "comments", body));
+  });
+  field.addEventListener("change", () => (saving = save()));
 
   const done = make("button", { type: "button", className: "quiet" }, "Done");
   done.ariaLabel = `Done with ${author}`;

@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 import { caughtEmails, forgetLimits } from "../fixtures.ts";
 import { JOB, OWNER } from "../../../src/config.ts";
 import { FILE_POSTS } from "../../../src/file-posts.ts";
-import { POST } from "../../posts.ts";
+import { POST } from "../../helpers/posts.ts";
 
 test.beforeEach(forgetLimits);
 

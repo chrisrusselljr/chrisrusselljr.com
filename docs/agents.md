@@ -40,7 +40,7 @@ flowchart LR
   Netlify's own empty answer.
 
 An agent that sends a message through the form's address instead counts as a person, so it's held to a
-person's limits and isn't labeled.
+person's limits and isn't labeled, unless it signs its requests.
 
 **What this can't stop** is a large attack from thousands of addresses at once. Netlify blocks many of
 those itself. If one gets through and uses up the free plan's monthly allowance, the site goes offline

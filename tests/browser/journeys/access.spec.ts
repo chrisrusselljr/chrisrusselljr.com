@@ -2,7 +2,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PROJECTS } from "../../../src/projects.ts";
 import { forgetLimits } from "../fixtures.ts";
-import { POST } from "../../posts.ts";
+import { POST } from "../../helpers/posts.ts";
 
 const PAGES = [
   "/",

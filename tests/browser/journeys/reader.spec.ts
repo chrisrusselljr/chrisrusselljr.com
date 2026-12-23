@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { NAME } from "../../../src/config.ts";
 import { FILE_POSTS } from "../../../src/file-posts.ts";
 import { curlQuotes } from "../../../src/lib/text.ts";
-import { FIRST_POST, LONG_POST } from "../../posts.ts";
+import { FIRST_POST, LONG_POST } from "../../helpers/posts.ts";
 
 const POST = `/blog/${LONG_POST}/`;
 

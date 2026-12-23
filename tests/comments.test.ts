@@ -12,9 +12,9 @@ import { openReplies } from "../netlify/lib/visitors/replies.ts";
 import { DOMAIN, GITHUB } from "../src/config.ts";
 import { placeAt } from "../src/lib/places.ts";
 import { PROJECTS } from "../src/projects.ts";
-import { startBlobs } from "./blobs.ts";
-import { signInAs } from "./passkey.ts";
-import { POST } from "./posts.ts";
+import { startBlobs } from "./helpers/blobs.ts";
+import { signInAs } from "./helpers/passkey.ts";
+import { POST } from "./helpers/posts.ts";
 
 const ORIGIN = "https://site.test";
 const me = new URL(GITHUB).pathname.slice(1);

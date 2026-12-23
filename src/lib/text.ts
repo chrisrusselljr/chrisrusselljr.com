@@ -23,3 +23,6 @@ export const slugify = (text: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .slice(0, 80)
     .replace(/^-|-$/g, "");
+
+/** Facts about a page for search engines. "<" is escaped, so no title can close the script tag early. */
+export const jsonLd = (facts: object) => JSON.stringify(facts).replaceAll("<", "\\u003c");

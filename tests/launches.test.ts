@@ -15,8 +15,8 @@ import { SITE } from "../src/config.ts";
 import { PLACES, placeOf } from "../src/lib/places.ts";
 import { pathOf } from "../src/lib/projects.ts";
 import { PROJECTS } from "../src/projects.ts";
-import { startBlobs } from "./blobs.ts";
-import { signInAs } from "./passkey.ts";
+import { startBlobs } from "./helpers/blobs.ts";
+import { signInAs } from "./helpers/passkey.ts";
 import { getStore } from "@netlify/blobs";
 
 const ORIGIN = "https://site.test";

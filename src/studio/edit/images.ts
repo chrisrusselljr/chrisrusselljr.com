@@ -1,6 +1,6 @@
 /** Prepares a picture or a video in the browser, then uploads it. */
-import { isAnimated } from "../../netlify/lib/posts/images";
-import { call } from "./api";
+import { isAnimated } from "../../../netlify/lib/posts/images";
+import { call } from "../api";
 
 const MAX_SIDE = 2000;
 /** The same as in netlify/lib/posts/videos.ts, which only runs on the server. */

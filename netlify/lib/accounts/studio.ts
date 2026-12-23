@@ -1,14 +1,12 @@
 /** Shared by the studio's functions: who may do what, and turning mistakes into replies. */
 import type { Context } from "@netlify/functions";
-import { OWNER } from "../../../src/config.ts";
 import { ZodError } from "zod";
+import { OWNER } from "../../../src/config.ts";
+import { Fixable } from "../fixable.ts";
+import { fail, reply } from "../http/reply.ts";
+import { Rejected } from "../visitors/submissions.ts";
 import { type Right, rightsOf } from "./accounts.ts";
 import { isSameOrigin, type Me, whoIs } from "./auth.ts";
-import { CommentError } from "../comments/comments.ts";
-import { LaunchError } from "../launches/launches.ts";
-import { PostError } from "../posts/posts.ts";
-import { Rejected } from "../visitors/submissions.ts";
-import { fail, reply } from "../http/reply.ts";
 
 type Handler = (request: Request, context: Context) => Promise<Response>;
 type SignedInHandler = (request: Request, context: Context, me: Me) => Promise<Response>;
@@ -36,8 +34,7 @@ export function refusals(handler: Handler): Handler {
         const { message, status, confirm } = error;
         return reply(confirm ? { error: message, confirm } : { error: message }, status);
       }
-      if ([CommentError, LaunchError, PostError].some((kind) => error instanceof kind))
-        return fail(409, (error as Error).message);
+      if (error instanceof Fixable) return fail(409, error.message);
       if (error instanceof Rejected) return fail(error.status, error.message);
       if (error instanceof ZodError) return fail(400, error.issues[0].message);
       throw error;

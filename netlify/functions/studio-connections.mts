@@ -10,7 +10,7 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { type Right, rightsOf } from "../lib/accounts/accounts.ts";
-import { record } from "../lib/accounts/activity.ts";
+import { record, warnMe } from "../lib/accounts/activity.ts";
 import { findApp } from "../lib/accounts/apps.ts";
 import type { Me } from "../lib/accounts/auth.ts";
 import {
@@ -19,9 +19,8 @@ import {
   openConnections,
   TokenRequest,
 } from "../lib/accounts/connections.ts";
-import { warnMe } from "../lib/accounts/passkeys.ts";
-import { fail, reply } from "../lib/http/reply.ts";
 import { mustBeFresh, signedInOnly } from "../lib/accounts/studio.ts";
+import { fail, reply } from "../lib/http/reply.ts";
 
 export const config: Config = {
   path: ["/api/studio/connections", "/api/studio/connections/:id"],

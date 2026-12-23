@@ -41,4 +41,7 @@ if (!report) {
 } else {
   console.log("Every scheduled job has worked in the last day.");
 }
-if (!report || late.length) process.exitCode = 1;
+if (!report || late.length) {
+  console.log("\ndocs/runbook.md says what to do.");
+  process.exitCode = 1;
+}

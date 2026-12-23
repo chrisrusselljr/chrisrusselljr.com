@@ -10,7 +10,7 @@
   "scripts": {
     "setup": "node scripts/setup.ts",
     "backup": "node --env-file-if-exists=.env scripts/backup.ts",
-    "dev": "astro dev",
+    "dev": "node --env-file-if-exists=.env node_modules/astro/bin/astro.mjs dev",
     "build": "astro build",
     "preview": "astro preview",
     "check": "prettier --check . && astro check",

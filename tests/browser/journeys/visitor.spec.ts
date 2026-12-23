@@ -2,7 +2,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { JOB, LINKEDIN } from "../../../src/config.ts";
 import { caughtEmails, forgetLimits } from "../fixtures.ts";
-import { POST } from "../../posts.ts";
+import { POST } from "../../helpers/posts.ts";
 
 const toast = (page: Page) => page.locator("#toast");
 

@@ -175,8 +175,8 @@ import Base from "../layouts/Base.astro";
 </Base>
 
 <script>
-  import { browserSaysNo, hasOptedOut, setOptedOut } from "../lib/privacy";
-  import { isRemembered, sendAnswer } from "../lib/remember";
+  import { browserSaysNo, hasOptedOut, setOptedOut } from "../scripts/privacy";
+  import { isRemembered, sendAnswer } from "../scripts/remember";
 
   const find = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
   const count = find<HTMLButtonElement>("choice");

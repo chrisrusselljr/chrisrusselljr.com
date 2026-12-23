@@ -6,12 +6,12 @@
 import type { Config, Context } from "@netlify/functions";
 import { openAccounts } from "../lib/accounts/accounts.ts";
 import { runJob } from "../lib/jobs.ts";
-import { clearOldUploads } from "../lib/posts/videos.ts";
 import { openStudio } from "../lib/posts/posts.ts";
+import { clearOldUploads } from "../lib/posts/videos.ts";
 import { openRemembered } from "../lib/stats/remembered.ts";
-import { openReplies } from "../lib/visitors/replies.ts";
 import { openStats } from "../lib/stats/stats.ts";
-import { openStore } from "../lib/visitors/notes.ts";
+import { openGuestbook } from "../lib/visitors/guestbook.ts";
+import { openReplies } from "../lib/visitors/replies.ts";
 
 export const config: Config = { schedule: "20 3 * * *" }; // 3:20 AM UTC
 
@@ -21,14 +21,14 @@ export default async function closeStats(_request: Request, context: Context) {
     const results = await Promise.allSettled([
       openStats(context).closeDays(),
       openReplies(context).clearOldDays(),
-      openStore(context).clearOldDays(),
+      openGuestbook(context).clearOldDays(),
       openAccounts(context).clearOld(),
       openRemembered(context).clearOldDays(),
       openRemembered(context).clearOld(),
       openStudio(context, "").emptyTrash(),
       clearOldUploads(context),
       openReplies(context).emptyTrash(),
-      openStore(context).emptyTrash(),
+      openGuestbook(context).emptyTrash(),
     ]);
     const problems = results.flatMap((result) =>
       result.status === "rejected" ? [String(result.reason?.message ?? result.reason)] : [],

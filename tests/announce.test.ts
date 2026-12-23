@@ -5,7 +5,7 @@ import type { Context } from "@netlify/functions";
 import { announce } from "../netlify/lib/posts/announce.ts";
 import type { Post } from "../netlify/lib/posts/posts.ts";
 import { HOST, INDEXNOW_KEY, SITE } from "../src/config.ts";
-import { startBlobs } from "./blobs.ts";
+import { startBlobs } from "./helpers/blobs.ts";
 
 const post = { live: { slug: "hi" } } as Post;
 let background: Promise<unknown>[];

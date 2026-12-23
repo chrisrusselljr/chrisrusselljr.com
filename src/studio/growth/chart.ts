@@ -2,7 +2,8 @@
  * The growth page's small charts. Each shows one thing in one color, so none needs a legend. Pointing at
  * a day, or moving through them with the arrow keys, shows its number and what I published then.
  */
-import { make } from "./api";
+import { make } from "../api";
+import { shortDay } from "../format";
 
 export interface Event {
   day: string;
@@ -29,9 +30,6 @@ interface Chart {
 const SVG = "http://www.w3.org/2000/svg";
 /** With more days than this, bars are a week each, or they'd be too thin to see. */
 const MOST_BARS = 92;
-
-export const shortDay = (day: string) =>
-  new Date(day).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 
 interface Slot {
   from: string;

@@ -152,7 +152,7 @@ const isHome = Astro.url.pathname === "/";
       }
     </script>
     <script>
-      import { canSignIn } from "../lib/owner";
+      import { canSignIn } from "../scripts/owner";
 
       // Links for people who can sign in. They stay out of the studio's preview, which shows what readers see.
       if (canSignIn() && window === top) {
@@ -163,7 +163,7 @@ const isHome = Astro.url.pathname === "/";
       }
     </script>
     {!noindex && <script>
-      import "../lib/count";
+      import "../scripts/count";
     </script>}
   </body>
 </html>

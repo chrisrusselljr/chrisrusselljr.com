@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   copy:
@@ -21,9 +21,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - name: Set it up as someone else
@@ -33,7 +35,7 @@ jobs:
           --job "Software engineer" --company "Compilers" --company-site example.org
           --linkedin linkedin.com/in/example --x x.com/example --github github.com/example
       - name: Nothing of mine is left
-        run: "! grep -rnIiE 'chris|russell|spacex|procure|supply chain' src public netlify tests package.json"
+        run: "! grep -rnIiE 'chris|russell|spacex|procure|supply chain' src public netlify tests package.json AGENTS.md"
       - name: Formatting and types
         run: npm run check
       - name: Tests

@@ -13,8 +13,8 @@ import { openStats } from "../netlify/lib/stats/stats.ts";
 import { sendAgentMessage } from "../netlify/lib/visitors/submissions.ts";
 import resume from "../public/resume.json" with { type: "json" };
 import { PROJECTS } from "../src/projects.ts";
-import { startBlobs } from "./blobs.ts";
-import { POST } from "./posts.ts";
+import { startBlobs } from "./helpers/blobs.ts";
+import { POST } from "./helpers/posts.ts";
 
 const SITE = "http://localhost";
 const SLUG = PROJECTS[0].slug;

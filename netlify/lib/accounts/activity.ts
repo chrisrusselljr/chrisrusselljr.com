@@ -1,6 +1,11 @@
-/** A record of who changed what, which I can read at /studio/people/. Kept for 180 days. */
+/**
+ * A record of who changed what, which I can read at /studio/people/. Kept for 180 days. A change to who
+ * can get in is also emailed to me.
+ */
 import { randomUUID } from "node:crypto";
-import type { Site } from "./auth.ts";
+import type { Context } from "@netlify/functions";
+import { emailMe } from "../email.ts";
+import type { Site } from "../storage/store.ts";
 import { openAccountBlobs } from "./accounts.ts";
 
 const PREFIX = "activity/";
@@ -37,4 +42,14 @@ export async function listActivity(site: Site) {
     keys.map((key): Promise<Activity | null> => blobs.get(key, { type: "json" })),
   );
   return found.filter((entry) => entry !== null);
+}
+
+/** Tells me by email, so that I'd hear about it if it wasn't me. */
+export async function warnMe(what: string, context: Context) {
+  const text =
+    `${what}\n\nIf you didn't expect this, sign in and remove any passkey, token or person you ` +
+    "don't know. If you can't get in, set a new GUESTBOOK_KEY in Netlify, deploy again, and sign in with it.";
+  await emailMe({ subject: "A change to who can sign in", text }, context).catch((error) =>
+    console.error("Couldn't email about an account:", error.message),
+  );
 }

@@ -12,18 +12,12 @@ import { NAME, OWNER } from "../../../src/config.ts";
 import { MCP_SERVER } from "../../../src/public-mcp.ts";
 import { bearer } from "../accounts/auth.ts";
 import { tidyLine } from "../visitors/moderation.ts";
-import {
-  endOfAddress,
-  findThread,
-  giveToken,
-  openReplies,
-  PostAddress,
-  replyAsAgent,
-} from "../visitors/replies.ts";
+import { endOfAddress, openReplies, PostAddress } from "../visitors/replies.ts";
+import { findThread, giveToken, replyAsAgent } from "../visitors/send-reply.ts";
+import { explainToAgent, Rejected, sendAgentMessage } from "../visitors/submissions.ts";
 import { NEXT_STEPS } from "./next-steps.ts";
 import { recordAgentAction } from "./record.ts";
 import { findSigner } from "./signature.ts";
-import { explainToAgent, Rejected, sendAgentMessage } from "../visitors/submissions.ts";
 
 const NO_SUCH_POST = "There's no such post. See list_posts.";
 const NO_SUCH_PROJECT = "There's no such project. See list_projects.";

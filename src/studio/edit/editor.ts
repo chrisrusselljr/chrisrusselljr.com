@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
-import { find } from "./api";
+import { find } from "../api";
 import { BLOCKS } from "./blocks";
 import { FORMATS } from "./formats";
 import { slashMenu } from "./slash-menu";

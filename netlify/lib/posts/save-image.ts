@@ -4,8 +4,9 @@
  * details such as where a photo was taken. A picture that moves keeps moving.
  */
 import type { Context } from "@netlify/functions";
+import { Fixable } from "../fixable.ts";
 import { detectExtension, isAnimated, MAX_BYTES, newImageName, pngChunks } from "./images.ts";
-import { openBlobs, PostError, storeImage } from "./posts.ts";
+import { openBlobs, storeImage } from "./posts.ts";
 
 const MAX_SIDE = 2000;
 /** A small file can unpack into a huge picture and use up the function's memory. */
@@ -24,7 +25,7 @@ interface Prepared {
 export async function saveImage(bytes: Buffer, context: Context) {
   const extension = detectExtension(bytes);
   if (!extension) {
-    throw new PostError("That isn't a JPEG, PNG, WebP or GIF image. Convert an SVG to PNG first.");
+    throw new Fixable("That isn't a JPEG, PNG, WebP or GIF image. Convert an SVG to PNG first.");
   }
   const animated = isAnimated(bytes);
   // These two are kept as they are, so they have to be small enough to send already.
@@ -34,7 +35,7 @@ export async function saveImage(bytes: Buffer, context: Context) {
   const work = isKept ? keep(bytes, extension) : animated ? shrinkMoving(bytes) : shrink(bytes);
   const image = await work.catch(() => null);
   if (!image) {
-    throw new PostError(
+    throw new Fixable(
       animated
         ? "That animation couldn't be read. It may be damaged, or have too many or too large " +
             "frames. Make it smaller, or send it as an MP4 video."
@@ -49,7 +50,7 @@ export async function saveImage(bytes: Buffer, context: Context) {
 }
 
 const tooLarge = (extension: string) =>
-  new PostError(
+  new Fixable(
     extension === "gif"
       ? "That GIF is over 4 MB."
       : "That animation is over 4 MB. Make it smaller, or send it as an MP4 video.",

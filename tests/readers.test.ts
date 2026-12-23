@@ -13,9 +13,9 @@ import visitorPage from "../netlify/functions/visitor.mts";
 import { openRemembered } from "../netlify/lib/stats/remembered.ts";
 import { summarize } from "../netlify/lib/stats/report.ts";
 import { seal } from "../netlify/lib/accounts/auth.ts";
-import { startBlobs } from "./blobs.ts";
-import { ada as adaAtGoogle, answerAsGoogle, idToken } from "./google.ts";
-import { signInAs } from "./passkey.ts";
+import { startBlobs } from "./helpers/blobs.ts";
+import { ada as adaAtGoogle, answerAsGoogle, idToken } from "./helpers/google.ts";
+import { signInAs } from "./helpers/passkey.ts";
 
 const ORIGIN = "https://site.test";
 const DAY = 86_400_000;

@@ -1,13 +1,13 @@
 /** Puts the site's own counts beside the numbers from elsewhere, for the growth page and for Claude. */
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import { type Days, openGrowth, type SavedShare, type SourceName } from "./growth.ts";
-import { canConnectSearch, isSearchOn } from "./search.ts";
+import { DAY, dayOf } from "../days.ts";
 import { openBlog } from "../posts/posts.ts";
 import { openRemembered } from "../stats/remembered.ts";
 import { type AgentRequest, openStats, sum, type Totals } from "../stats/stats.ts";
+import { type Days, openGrowth, type SavedShare, type SourceName } from "./growth.ts";
+import { canConnectSearch, isSearchOn } from "./search.ts";
 
-const DAY = 86_400_000;
 /** How many weeks of newcomers are followed, and for how long. */
 const WEEKS = 8;
 /** With fewer readers than this, a count could give away what one of them did. */
@@ -61,23 +61,47 @@ function sumKnown(numbers: (number | null | undefined)[]) {
   return known.length ? sum(known) : null;
 }
 
-const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
+/** What each source said when it was last asked, and which of them are set up. */
+export async function describeSources(
+  context: Context,
+  sources: Awaited<ReturnType<ReturnType<typeof openGrowth>["readSources"]>>,
+) {
+  const [hasSearch, canSubmitSitemap] = await Promise.all([
+    isSearchOn(context),
+    openGrowth(context).canSubmitSitemap(),
+  ]);
+  return {
+    sources: (Object.keys(sources) as SourceName[]).map((name) => ({
+      name,
+      checkedAt: sources[name].checkedAt ?? null,
+      problem: sources[name].problem ?? null,
+      isAutomatic: sources[name].isAutomatic ?? false,
+    })),
+    canSee: {
+      linkedin: Boolean(process.env.ZERNIO_API_KEY),
+      x: Boolean(process.env.X_API_TOKEN),
+      traffic: Boolean(process.env.GITHUB_STATS_TOKEN),
+      search: hasSearch,
+    },
+    /** Whether the page can offer to connect Google Search. */
+    canConnectSearch: canConnectSearch(),
+    /** Whether that connection also sends Google the sitemap when I publish. */
+    canSubmitSitemap,
+  };
+}
 
 export async function describeGrowth(context: Context, { days: length, page }: GrowthRequest) {
   const growth = openGrowth(context);
   const stats = openStats(context);
   const requestDays = Math.min(length * 2, 365);
-  const [daily, requests, sources, shares, visitors, posts, hasSearch, canSubmitSitemap] =
-    await Promise.all([
-      stats.read(length * 2),
-      stats.readAgents(requestDays),
-      growth.readSources(),
-      growth.listShares(),
-      openRemembered(context).listDays(page),
-      openBlog(context).list(),
-      isSearchOn(context),
-      growth.canSubmitSitemap(),
-    ]);
+  const [daily, requests, sources, shares, visitors, posts] = await Promise.all([
+    stats.read(length * 2),
+    stats.readAgents(requestDays),
+    growth.readSources(),
+    growth.listShares(),
+    openRemembered(context).listDays(page),
+    openBlog(context).list(),
+  ]);
   const every = daily.map(({ day }) => day);
   const days = every.slice(length);
   const isInRange = (day: string) => day >= days[0];
@@ -200,7 +224,7 @@ export async function describeGrowth(context: Context, { days: length, page }: G
     /** What might explain a jump: new posts here, and posts elsewhere. */
     events: [
       ...posts
-        .filter(({ id: _id, slug }) => !page || page === `/blog/${slug}/`)
+        .filter(({ slug }) => !page || page === `/blog/${slug}/`)
         .map(({ title, publishedAt }) => ({
           day: publishedAt.slice(0, 10),
           what: `Published “${title}”`,
@@ -230,22 +254,7 @@ export async function describeGrowth(context: Context, { days: length, page }: G
           (b.views.total ?? 0) - (a.views.total ?? 0) ||
           (b.agents.total ?? 0) - (a.agents.total ?? 0),
       ),
-    sources: (Object.keys(sources) as SourceName[]).map((name) => ({
-      name,
-      checkedAt: sources[name].checkedAt ?? null,
-      problem: sources[name].problem ?? null,
-      isAutomatic: sources[name].isAutomatic ?? false,
-    })),
-    canSee: {
-      linkedin: Boolean(process.env.ZERNIO_API_KEY),
-      x: Boolean(process.env.X_API_TOKEN),
-      traffic: Boolean(process.env.GITHUB_STATS_TOKEN),
-      search: hasSearch,
-    },
-    /** Whether the page can offer to connect Google Search. */
-    canConnectSearch: canConnectSearch(),
-    /** Whether that connection also sends Google the sitemap when I publish. */
-    canSubmitSitemap,
+    ...(await describeSources(context, sources)),
   };
 }
 export type Growth = Awaited<ReturnType<typeof describeGrowth>>;

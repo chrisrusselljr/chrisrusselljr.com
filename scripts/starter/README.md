@@ -29,19 +29,20 @@ posts, so they need three files there.
 
 ## Run it
 
-Needs Node 22.23 or later.
+Needs Node 22.23 or later. `nvm use` picks the one that Netlify uses.
 
 ```sh
 npm install
-npm run dev            # the whole site, with local storage
+cp .env.example .env   # a password for the studio on this computer
+npm run dev            # the whole site, at http://localhost:4321
 npm run check          # formatting and types
 npm test               # the API
 npm run test:browser   # the main flows, after a one-time `npx playwright install`
 npm run build          # output in dist/
 ```
 
-To sign in to the studio on your computer, start it with a password of at least 12 characters:
-`GUESTBOOK_KEY="any long password" npm run dev`, then open `/studio/`.
+To sign in to the studio on your computer, open `/studio/` and use the password from `.env`.
+[AGENTS.md](AGENTS.md) has the rules for changing the code, which Claude reads too.
 
 ## Put it online
 

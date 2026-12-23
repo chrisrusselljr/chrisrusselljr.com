@@ -3,8 +3,8 @@
  * use it: an admin, or the visitor who wrote it and is signed in with Google. The server decides
  * again when it's pressed.
  */
-import { canModerate } from "../lib/owner";
-import { followVisitor } from "../lib/visitor";
+import { canModerate } from "./owner";
+import { followVisitor } from "./visitor";
 import { showToast } from "./toast";
 
 /** What the visitor who's signed in wrote. */

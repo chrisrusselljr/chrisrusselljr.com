@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { ada } from "../google.ts";
-import { POST } from "../posts.ts";
+import { ada } from "../helpers/google.ts";
+import { POST } from "../helpers/posts.ts";
 import { caughtEmails, forgetLimits, NEW_HERE, signIn as openStudio, SLOW } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => {

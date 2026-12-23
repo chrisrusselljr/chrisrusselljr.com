@@ -22,7 +22,8 @@ flowchart LR
 - **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can
   read drafts, the guestbook, replies and visitor numbers. I tick what else it may do when it
   connects: write drafts, publish, or look after notes and replies. With all three it can do
-  everything I do in the studio, except approve a post or decide who gets in. If I tick it, my own
+  everything I do in the studio, except approve a post, decide who gets in, or see people's email
+  addresses and what each reader did. If I tick it, my own
   can see who and what can get in, but not change it.
 - **Claude can build a whole post.** It can use all the formatting that the editor has, and copy
   pictures and videos to the site from a file or a web address. Then it can look at the draft as

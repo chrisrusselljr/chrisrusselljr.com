@@ -2,7 +2,7 @@
 import TiptapImage from "@tiptap/extension-image";
 import { TableKit } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
-import { posterOf } from "../../netlify/lib/posts/images.ts";
+import { posterOf } from "../../../netlify/lib/posts/images.ts";
 
 /** In Markdown a video is written like an image. While writing, its poster stands in for it. */
 const Image = TiptapImage.extend({

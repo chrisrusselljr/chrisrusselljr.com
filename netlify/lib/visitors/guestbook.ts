@@ -8,13 +8,12 @@
  *   daily/<day>/...      what has been used of each daily limit. lib/storage/slots.ts explains it
  */
 import { randomUUID } from "node:crypto";
-import { getStore } from "@netlify/blobs";
-import type { Context } from "@netlify/functions";
-import { openAddresses } from "./addresses.ts";
 import { refreshCache } from "../http/cache.ts";
 import { openLimits } from "../storage/slots.ts";
-import { openOwners } from "./owners.ts";
+import { openStore, type Site } from "../storage/store.ts";
 import { openTrash } from "../storage/trash.ts";
+import { openAddresses } from "./addresses.ts";
+import { openOwners } from "./owners.ts";
 
 export interface Note {
   name: string;
@@ -32,12 +31,8 @@ export const GUESTBOOK_TAG = "guestbook";
 const PREFIX = "notes/";
 
 /** Previews get their own store, so testing never touches the live notes. */
-export function openStore(context: Context) {
-  const isLive = context.deploy?.context === "production";
-  const store = getStore({
-    name: isLive ? "guestbook" : "guestbook-preview",
-    consistency: "strong",
-  });
+export function openGuestbook(context: Site) {
+  const store = openStore(context, "guestbook");
   const trash = openTrash(store, PREFIX);
   const owners = openOwners(store);
 

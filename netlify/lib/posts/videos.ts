@@ -10,27 +10,27 @@
  */
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
+import { DAY } from "../days.ts";
+import { Fixable } from "../fixable.ts";
 import { isImageName, newImageName, posterOf } from "./images.ts";
 import { prepareVideo } from "./mp4.ts";
-import { openBlobs, PostError, storeImage } from "./posts.ts";
+import { openBlobs, storeImage } from "./posts.ts";
 import { shrink } from "./save-image.ts";
 
 export const PART_BYTES = 4_000_000;
 export const MAX_VIDEO_BYTES = 20_000_000;
 export const MAX_PARTS = MAX_VIDEO_BYTES / PART_BYTES;
 export const VideoPart = z.coerce.number().int().min(0).max(99);
-const DAY = 24 * 60 * 60 * 1000;
 
 type Blobs = ReturnType<typeof openBlobs>;
 
-const tooLarge = () => new PostError("That video is over 20 MB. Make it shorter or smaller.");
+const tooLarge = () => new Fixable("That video is over 20 MB. Make it shorter or smaller.");
 
 /** Keeps one part of a video. An empty one clears what an earlier try left there. */
 export async function storePart(blobs: Blobs, upload: string, part: number, bytes: ArrayBuffer) {
   const key = `uploads/${upload}/${part}`;
   if (part >= MAX_PARTS && bytes.byteLength) throw tooLarge();
-  if (bytes.byteLength > PART_BYTES)
-    throw new PostError("Each part can be 4,000,000 bytes at most.");
+  if (bytes.byteLength > PART_BYTES) throw new Fixable("Each part can be 4,000,000 bytes at most.");
   if (!bytes.byteLength) await blobs.delete(key);
   else await blobs.set(key, bytes, { metadata: { addedAt: Date.now() } });
 }
@@ -43,9 +43,9 @@ export async function readUpload(blobs: Blobs, upload: string) {
     if (!bytes) break;
     parts.push(Buffer.from(bytes));
   }
-  if (!parts.length) throw new PostError("No video has been uploaded with that link yet.");
+  if (!parts.length) throw new Fixable("No video has been uploaded with that link yet.");
   if (parts.slice(0, -1).some((part) => part.length !== PART_BYTES)) {
-    throw new PostError("Part of that video is missing. Upload all of it again.");
+    throw new Fixable("Part of that video is missing. Upload all of it again.");
   }
   return Buffer.concat(parts);
 }
@@ -69,8 +69,7 @@ export async function clearOldUploads(context: Pick<Context, "deploy">) {
 export async function readPoster(blobs: Blobs, address: string) {
   const name = address.split("/").pop()!;
   const bytes = isImageName(name) && (await blobs.get(`images/${name}`, { type: "arrayBuffer" }));
-  if (!bytes)
-    throw new PostError("There's no picture at the poster's address. Use add_image first.");
+  if (!bytes) throw new Fixable("There's no picture at the poster's address. Use add_image first.");
   return Buffer.from(bytes);
 }
 
@@ -79,8 +78,7 @@ export async function saveVideo(video: Buffer, poster: Buffer, context: Context)
   if (video.length > MAX_VIDEO_BYTES) throw tooLarge();
   const { width, height } = prepareVideo(video);
   const picture = await shrink(poster).catch(() => null);
-  if (!picture)
-    throw new PostError("That poster couldn't be read. Use a JPEG, PNG or WebP picture.");
+  if (!picture) throw new Fixable("That poster couldn't be read. Use a JPEG, PNG or WebP picture.");
 
   const blobs = openBlobs(context);
   const name = newImageName(width, height, "mp4");

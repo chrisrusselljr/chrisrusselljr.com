@@ -1,6 +1,6 @@
 /** Loaded into the local server by Playwright, so that no test can send a real email or reach Google. */
 import { appendFileSync } from "node:fs";
-import { ada, answerAsGoogle, answerAsSearchConsole, idToken } from "../google.ts";
+import { ada, answerAsGoogle, answerAsSearchConsole, idToken } from "../helpers/google.ts";
 
 /** What the tests come back from Google with, after letting the site read Search Console. */
 const SEARCH_CODE = "search-console";

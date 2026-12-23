@@ -17,7 +17,8 @@ body.studio {
 .studio h1 {
   font-size: 40px;
 }
-.studio h2 {
+/* Not a post's own headings, which look as they will for readers. */
+.studio h2:not(:where(.prose *)) {
   margin-top: 56px;
   scroll-margin-top: 84px; /* clear of the top bar */
   font-size: 18px;
@@ -476,9 +477,6 @@ body.studio {
   justify-content: space-between;
   gap: 16px;
   padding: 8px 0 0;
-}
-.box code {
-  font-size: 14px;
 }
 
 /* Forms that sit in one line, where there's room. */

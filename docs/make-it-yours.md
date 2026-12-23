@@ -57,6 +57,9 @@ open them, so keep three there if you want to run the tests. New posts are easie
 
 ## On your own computer
 
+`cp .env.example .env` gives you a password for the studio there. `npm run dev` reads that file, and
+Netlify never sees it.
+
 Uploading an image or a video always fails on a local copy, such as with "Use a JPEG, PNG, WebP or GIF
 image". Netlify's local tools read every upload as text, which breaks the file. It works on the site.
 

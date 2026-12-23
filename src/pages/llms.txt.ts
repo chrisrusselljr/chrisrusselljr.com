@@ -6,6 +6,7 @@ import type { APIContext } from "astro";
 import resume from "../resume.ts";
 import { MCP_PATH } from "../public-mcp.ts";
 import { DESCRIPTION, EMAIL, GITHUB, LINKEDIN, NAME, OWNER, X } from "../config.ts";
+import { markdownOf } from "../lib/addresses.ts";
 import { cachePage, listPosts } from "../lib/posts.ts";
 import { PROJECTS } from "../projects.ts";
 
@@ -34,7 +35,7 @@ export async function GET({ url, locals }: APIContext) {
   const example = all[0]?.url.split("/")[2] ?? "my-first-post";
   const posts = all
     .map((post) => {
-      return `- [${post.title}](${link(post.url.replace(/\/$/, ".md"))}): ${post.description}`;
+      return `- [${post.title}](${link(markdownOf(post.url))}): ${post.description}`;
     })
     .join("\n");
 

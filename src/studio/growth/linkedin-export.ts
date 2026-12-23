@@ -2,7 +2,7 @@
  * Reads the file that LinkedIn gives me under Analytics, Export. LinkedIn moves things around in it now
  * and then, so this looks for headings by their words, not their place, and skips what it can't find.
  */
-import type { Entry, Share } from "../../netlify/lib/growth/growth.ts";
+import type { Entry, Share } from "../../../netlify/lib/growth/growth.ts";
 import { readSpreadsheet } from "./spreadsheet.ts";
 
 type NewShare = Pick<Share, "url" | "day" | "results">;

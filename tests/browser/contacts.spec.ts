@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { caughtEmails, forgetLimits, signIn } from "./fixtures.ts";
-import { POST } from "../posts.ts";
+import { POST } from "../helpers/posts.ts";
 
 test.beforeEach(forgetLimits);
 

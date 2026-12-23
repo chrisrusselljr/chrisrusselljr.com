@@ -11,6 +11,7 @@
  * "when" is a time that list shows, or the start of one, such as 2026-12-24. Without it, it's the newest.
  * Settings come from .env, which Git ignores: the five BACKUP_ ones that Netlify has, and for restore,
  * NETLIFY_SITE_ID and NETLIFY_AUTH_TOKEN. It asks for the private key, which belongs in no file here.
+ * A script can give it as BACKUP_PRIVATE_KEY instead.
  */
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
@@ -26,7 +27,7 @@ import { readSettings } from "../netlify/lib/backup/settings.ts";
 import type { Snapshot } from "../netlify/lib/backup/snapshot.ts";
 import { openVault, type Vault } from "../netlify/lib/backup/vault.ts";
 import { SITE } from "../src/config.ts";
-import { startBlobs } from "../tests/blobs.ts";
+import { startBlobs } from "../tests/helpers/blobs.ts";
 
 /** Something I can fix. Shown without the lines of code that led to it. */
 class Problem extends Error {}

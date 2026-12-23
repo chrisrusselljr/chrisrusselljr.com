@@ -3,11 +3,11 @@
  * It uses the same Markdown code as the site, so what I see is what readers will get.
  */
 import type { Editor } from "@tiptap/core";
-import { compareText } from "../../netlify/lib/posts/changes";
-import type { Fields } from "../../netlify/lib/posts/check";
-import { renderMarkdown } from "../../netlify/lib/posts/markdown";
-import { curlQuotes, readingTime } from "../lib/text";
-import { find } from "./api";
+import { compareText } from "../../../netlify/lib/posts/changes";
+import type { Fields } from "../../../netlify/lib/posts/check";
+import { renderMarkdown } from "../../../netlify/lib/posts/markdown";
+import { curlQuotes, readingTime } from "../../lib/text";
+import { find } from "../api";
 import { highlight, markWords } from "./highlight";
 
 /** How wide the page thinks its window is, at least. It's scaled down when there's less room. */

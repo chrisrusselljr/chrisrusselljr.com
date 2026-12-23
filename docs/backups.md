@@ -93,7 +93,7 @@ long it took. The live site isn't touched.
 6. Look at the studio's **People** page. Anyone removed since that night is back, so remove them
    again. Do the same for readers who asked to be forgotten.
 7. After losing everything: sign in again, reconnect Claude and other apps, and reconnect Google Search.
-8. Delete the Netlify token, and `.env`.
+8. Delete the Netlify token, and take these settings out of `.env`.
 
 If this code is ever gone too, [age](https://age-encryption.org) 1.3 or later opens a file from the bucket:
 `age --decrypt -i key.txt <file> | gunzip`.

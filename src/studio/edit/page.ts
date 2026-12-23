@@ -1,14 +1,16 @@
 /** Runs the edit page: loads a post, saves it as I type, and publishes it. */
 import type { Editor } from "@tiptap/core";
-import { countChanges } from "../../netlify/lib/posts/changes";
-import { DOMAIN, OWNER } from "../config";
-import { showToast } from "../scripts/toast";
-import { countWords, readingTime, slugify } from "../lib/text";
-import { askClaude, call, type Draft, find, make, type PostState, timeAgo } from "./api";
+import { countChanges } from "../../../netlify/lib/posts/changes";
+import { DOMAIN } from "../../config";
+import { countWords, readingTime, slugify } from "../../lib/text";
+import { showToast } from "../../scripts/toast";
+import { askClaude, call, type Draft, find, make, type PostState } from "../api";
+import type { SignedIn } from "../passkeys";
 import { createEditor } from "./editor";
+import { historyDialog, openHistory } from "./history";
 import { uploadImage, uploadVideo } from "./images";
-import type { SignedIn } from "./passkeys";
 import { createPreview, type Device } from "./preview";
+import { describe, isOut } from "./status";
 
 const SAVE_DELAY = 800;
 /** How often to look for changes Claude has made while this page is open. */
@@ -28,7 +30,6 @@ const approve = find<HTMLButtonElement>("#approve");
 const settings = find<HTMLDialogElement>("#settings");
 const more = find("#more");
 const bar = find("#state");
-const history = find<HTMLDialogElement>("#history");
 
 type Text = Pick<Draft, "title" | "slug" | "description" | "body">;
 
@@ -157,7 +158,7 @@ function show(next: PostState) {
   say("Saved");
   showState();
   const { live, note, approvedAt } = state.post;
-  approve.hidden = !isMine || isOut();
+  approve.hidden = !isMine || isPublished();
   approve.disabled = Boolean(approvedAt) || !state.isReady;
   approve.textContent = approvedAt
     ? "Approved for Claude to publish"
@@ -175,44 +176,16 @@ function show(next: PostState) {
   showSearchResult();
 }
 
-/** Whether readers already see all of it. */
-const isOut = () => state.post.live !== null && !state.changes;
-
-type Look = "waiting" | "live" | "approved" | "draft";
-
-/** What the status bar says: how it looks, what's true, and what that means or what to do. */
-function describeState(): [Look, string, string?] {
-  const { live, approvedAt } = state.post;
-  const who = mayPublish ? "you" : OWNER;
-  if (clash)
-    return ["waiting", "Someone else changed this draft.", "Choose which version to keep."];
-  if (isUnsaved)
-    return ["waiting", "Your last changes aren’t saved yet.", "Readers can’t see them."];
-  if (isOut()) {
-    return justPublished
-      ? ["live", "It’s live."]
-      : ["live", "This is live.", "No changes waiting."];
-  }
-  if (changedBy) {
-    return ["waiting", `${changedBy} just changed this.`, "Not published yet."];
-  }
-  if (approvedAt) return ["approved", "Approved.", "Claude can publish this version."];
-  const missing = state.blockers.join(" ");
-  if (live) {
-    const changes = state.changes === 1 ? "1 change is" : `${state.changes} changes are`;
-    const detail = ["Readers still see the old version.", missing].filter(Boolean).join(" ");
-    return ["waiting", `${changes} waiting for ${who}.`, detail];
-  }
-  const place = mayPublish ? "your" : "the";
-  if (state.isReady)
-    return ["waiting", `This draft is ready for ${who}.`, `It isn’t on ${place} site yet.`];
-  if (state.needsYou)
-    return ["waiting", "This draft is waiting for you.", `To publish it: ${missing}`];
-  return ["draft", "This draft isn’t ready yet.", missing];
-}
+const isPublished = () => isOut(state);
 
 function showState() {
-  const [look, headline, detail = ""] = describeState();
+  const [look, headline, detail = ""] = describe(state, {
+    clash,
+    isUnsaved,
+    justPublished,
+    changedBy,
+    mayPublish,
+  });
   const { live } = state.post;
   const hadFocus = bar.contains(document.activeElement);
   bar.dataset.look = look;
@@ -231,13 +204,13 @@ function showState() {
     look === "live" ||
       (look === "waiting" && live !== null && state.isReady && !changedBy && !clash),
   );
-  publish.hidden = !mayPublish || clash || isOut();
+  publish.hidden = !mayPublish || clash || isPublished();
   publish.disabled = !state.isReady;
-  find("#see-changes").hidden = clash || changedBy !== null || !live || isOut();
+  find("#see-changes").hidden = clash || changedBy !== null || !live || isPublished();
   find("#fix").hidden =
-    clash || isOut() || !state.blockers.some((text) => /address|description/.test(text));
+    clash || isPublished() || !state.blockers.some((text) => /address|description/.test(text));
   const view = find<HTMLAnchorElement>("#view");
-  view.hidden = !live || !isOut();
+  view.hidden = !live || !isPublished();
   if (live) view.href = `/blog/${live.slug}/`;
   find("#undo-publish").hidden = !justPublished;
   // The button I pressed may be gone, and a keyboard would lose its place.
@@ -307,7 +280,7 @@ async function publishNow() {
     if (await countChanges(before, onScreen())) return showUnseen(before);
     // It's the same text. Either it was approved in another window, or it did get published and only
     // the answer was lost.
-    if (!isOut()) return publishNow();
+    if (!isPublished()) return publishNow();
   }
   justPublished = true;
   changedBy = arrival = null;
@@ -347,31 +320,14 @@ async function addFiles(files: File[]) {
   }
 }
 
-async function openHistory() {
-  const { copies } = await call<{ copies: { at: string; editedBy: string }[] }>(
-    "GET",
-    `${path}/history`,
+const showHistory = () =>
+  openHistory(path, myName, (at) =>
+    afterSaving(async () => {
+      load(await call<PostState>("POST", `${path}/restore`, { version: state.version, at }));
+      historyDialog.close();
+      showToast("Brought back. What you had is in the history too.");
+    }),
   );
-  const rows = copies.map(({ at, editedBy }) => {
-    const button = make("button", { type: "button", className: "plain" }, "Bring back");
-    button.addEventListener("click", () =>
-      afterSaving(async () => {
-        load(await call<PostState>("POST", `${path}/restore`, { version: state.version, at }));
-        history.close();
-        showToast("Brought back. What you had is in the history too.");
-      }),
-    );
-    return make(
-      "li",
-      {},
-      make("span", {}, `${editedBy === myName ? "Your" : `${editedBy}’s`} version, ${timeAgo(at)}`),
-      button,
-    );
-  });
-  find("#copies").replaceChildren(...rows);
-  find("#no-copies").hidden = rows.length > 0;
-  history.showModal();
-}
 
 function connectButtons() {
   title.addEventListener("input", () => {
@@ -431,11 +387,11 @@ function connectButtons() {
     }
   });
 
-  find("#open-history").addEventListener("click", () => afterSaving(openHistory));
+  find("#open-history").addEventListener("click", () => afterSaving(showHistory));
   for (const opener of ["#open-settings", "#fix"]) {
     find(opener).addEventListener("click", () => settings.showModal());
   }
-  for (const dialog of [settings, history]) {
+  for (const dialog of [settings, historyDialog]) {
     for (const button of dialog.querySelectorAll(".close")) {
       button.addEventListener("click", () => dialog.close());
     }

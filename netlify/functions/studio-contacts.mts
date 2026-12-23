@@ -7,11 +7,11 @@
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
 import type { Me } from "../lib/accounts/auth.ts";
-import { openRemembered } from "../lib/stats/remembered.ts";
-import { openReplies } from "../lib/visitors/replies.ts";
-import { fail, reply } from "../lib/http/reply.ts";
-import { openStore } from "../lib/visitors/notes.ts";
 import { mustBeOwner, signedInOnly } from "../lib/accounts/studio.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { openRemembered } from "../lib/stats/remembered.ts";
+import { openGuestbook } from "../lib/visitors/guestbook.ts";
+import { openReplies } from "../lib/visitors/replies.ts";
 
 export const config: Config = { path: "/api/studio/contacts" };
 
@@ -84,7 +84,7 @@ async function listContacts(context: Context): Promise<Contact[]> {
 }
 
 const storeOf = (source: "guestbook" | "replies", context: Context) =>
-  source === "guestbook" ? openStore(context) : openReplies(context);
+  source === "guestbook" ? openGuestbook(context) : openReplies(context);
 
 /** Everyone who left an address with a note or a reply. */
 async function listWriters(source: "guestbook" | "replies", context: Context): Promise<Contact[]> {

@@ -1,5 +1,5 @@
 /**
- * Receives page views from src/lib/count.ts.
+ * Receives page views from src/scripts/count.ts.
  *
  *   POST /api/count    a View, sent again as the reader gets further
  *

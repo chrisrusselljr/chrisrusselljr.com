@@ -7,8 +7,9 @@
  */
 import { DOMAIN, GITHUB } from "../../../src/config.ts";
 import { PROJECTS } from "../../../src/projects.ts";
-import type { Site } from "../accounts/auth.ts";
-import { Problem, readKey } from "../growth/growth.ts";
+import { Fixable } from "../fixable.ts";
+import { openGitHub } from "../github.ts";
+import type { Site } from "../storage/store.ts";
 import { type Checked, type Comment, idFor, keptSince, openComments } from "./comments.ts";
 
 const TIMEOUT = 10_000;
@@ -24,7 +25,7 @@ export async function collectComments(site: Site) {
       await comments.saveFound(source, await read());
     } catch (error) {
       console.error(`Couldn't read comments from ${source}:`, error);
-      const why = error instanceof Problem ? error.message : "It didn’t answer. I’ll try again.";
+      const why = error instanceof Fixable ? error.message : "It didn’t answer. I’ll try again.";
       await comments.saveProblem(source, why);
     }
   };
@@ -137,25 +138,8 @@ interface Issue extends Written {
 
 async function readGitHub(): Promise<Comment[]> {
   const me = new URL(GITHUB).pathname.slice(1).toLowerCase();
-  const token = readKey("GITHUB_STATS_TOKEN");
+  const { ask } = openGitHub(); // the growth page says so if the token is wrong
   const isMine = ({ user }: Written) => user?.login.toLowerCase() === me;
-
-  async function ask<T>(path: string, canSignIn = true): Promise<T> {
-    const response = await fetch(`https://api.github.com/${path}`, {
-      headers: {
-        accept: "application/vnd.github+json",
-        ...(token && canSignIn && { authorization: `Bearer ${token}` }),
-      },
-      signal: AbortSignal.timeout(TIMEOUT),
-    });
-    if (response.ok) return response.json();
-    // Anyone may read these, so a token that has run out doesn't matter. The growth page says so.
-    if (response.status === 401 && token && canSignIn) return ask(path, false);
-    if (response.status === 403 || response.status === 429) {
-      throw new Problem("GitHub was too busy. I’ll try again.");
-    }
-    throw new Error(`GitHub answered ${response.status} for ${path}`);
-  }
 
   const query = `since=${keptSince()}&per_page=100`;
   const found = await Promise.all(

@@ -13,8 +13,10 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# editor
-.vscode/
+# editor, apart from what everyone needs
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
 
 # environment variables
 .env

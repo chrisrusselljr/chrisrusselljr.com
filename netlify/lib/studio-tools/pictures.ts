@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { OWNER } from "../../../src/config.ts";
+import { Fixable } from "../fixable.ts";
 import { fetchImage, fetchVideo } from "../http/public-web.ts";
 import {
   imagesIn,
@@ -14,7 +15,7 @@ import {
 } from "../posts/images.ts";
 import { CONVERT } from "../posts/mp4.ts";
 import { PictureRequest, type Pictures } from "../posts/pictures.ts";
-import { openBlobs, PostError } from "../posts/posts.ts";
+import { openBlobs } from "../posts/posts.ts";
 import { imageMarkdown, saveImage } from "../posts/save-image.ts";
 import {
   clearUpload,
@@ -146,7 +147,7 @@ export function addImageTools(server: McpServer, desk: Desk) {
     },
     ({ url, data, alt, caption }) =>
       answer(async () => {
-        if (Boolean(url) === Boolean(data)) throw new PostError("Give either url or data.");
+        if (Boolean(url) === Boolean(data)) throw new Fixable("Give either url or data.");
         const bytes = url ? await fetchImage(url) : Buffer.from(data!, "base64");
         const { url: saved, animated } = await saveImage(bytes, context);
         await did("added an image");
@@ -188,7 +189,7 @@ export function addImageTools(server: McpServer, desk: Desk) {
     },
     ({ url, upload, poster, alt, caption }) =>
       answer(async () => {
-        if (Boolean(url) === Boolean(upload)) throw new PostError("Give either url or upload.");
+        if (Boolean(url) === Boolean(upload)) throw new Fixable("Give either url or upload.");
         const blobs = openBlobs(context);
         const picture = await readPoster(blobs, poster); // before the slow part, in case it's wrong
         const bytes = url
@@ -284,7 +285,7 @@ export function addImageTools(server: McpServer, desk: Desk) {
       answer(async () => {
         const file = image.split("/").pop()!;
         if (!isImageName(file) && !isVideoName(file))
-          throw new PostError("There's no image at that address.");
+          throw new Fixable("There's no image at that address.");
         await studio.deleteImage(file);
         await did("deleted an unused image");
         return { deleted: `/media/${file}` };

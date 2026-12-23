@@ -13,10 +13,10 @@ import studioReplies from "../netlify/functions/studio-replies.mts";
 import submit from "../netlify/functions/submit.mts";
 import { FILE_POSTS } from "../src/file-posts.ts";
 import { openReplies, type StoredReply } from "../netlify/lib/visitors/replies.ts";
-import { startBlobs } from "./blobs.ts";
-import { signInAs } from "./passkey.ts";
+import { startBlobs } from "./helpers/blobs.ts";
+import { signInAs } from "./helpers/passkey.ts";
 import { ALSO_KNOWN_AS, NAME } from "../src/config.ts";
-import { FIRST_POST, POST } from "./posts.ts";
+import { FIRST_POST, POST } from "./helpers/posts.ts";
 
 const SITE = "http://localhost";
 const PREVIEW = { deploy: { context: "deploy-preview" } };

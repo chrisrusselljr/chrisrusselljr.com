@@ -80,7 +80,7 @@ export function addLaunchTools(server: McpServer, { context, origin, can, did }:
         `${OWNER} changes it, copies it and posts it by hand. Read the project's page first, use only ` +
         `facts from there or from ${OWNER}, and write as ${OWNER}, plainly, saying that ${OWNER} made ` +
         "it. Write each place its own post. Follow the place's rule and limits, and use its own link " +
-        "from get_launches. A place with isByHand doesn't allow AI-written posts, so title and text " +
+        "from get_launches. A place with postsByHand doesn't allow AI-written posts, so title and text " +
         "are refused there: give short facts in notes, never sentences to copy. What you leave out " +
         `stays as it was. Keep ${OWNER}'s wording where ${OWNER} has changed it.`,
       inputSchema: {

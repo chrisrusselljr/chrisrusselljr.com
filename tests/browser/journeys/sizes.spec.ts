@@ -2,7 +2,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { X } from "../../../src/config.ts";
 import { PROJECTS } from "../../../src/projects.ts";
-import { FIRST_POST } from "../../posts.ts";
+import { FIRST_POST } from "../../helpers/posts.ts";
 
 const POST = `/blog/${FIRST_POST}/`;
 const PROJECT = `/projects/${PROJECTS[0].slug}/`;

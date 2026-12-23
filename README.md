@@ -82,18 +82,35 @@ which parts are optional.
 ## Work on it
 
 ```sh
-npm run dev            # the whole site, with local storage
-npm run check          # formatting and types
-npm test               # the API, against a local copy of Netlify Blobs
-npm run test:browser   # the main flows in headless Chrome, on desktop and phone
-npm run build          # output in dist/
-npm run test:speed     # that output on a slow phone
+nvm use                  # the same Node as the live site, if you have nvm
+npm install
+cp .env.example .env     # a password for the studio on this computer
+npm run dev              # the whole site, at http://localhost:4321
 ```
 
-The browser tests need a one-time `npx playwright install`. No test touches the live site or sends a
-real email. GitHub runs all of these on every pull request, and also sets up a copy as someone else to
-check that it still works. [Every journey through the site](tests/browser/journeys/README.md), for
-people and for AI agents, is listed with the test that takes it.
+Everything works without an account anywhere: the functions, sign-in and storage all run on your
+computer. The first page takes a while, and the rest are quick. For the studio, open
+[/studio/](http://localhost:4321/studio/) and use the password from `.env`. Notes and drafts you make
+there are kept in `.netlify/`, so stop the server and delete that folder to start over.
+
+```sh
+npm run check            # formatting and types
+npm run format           # fixes the formatting
+npm test                 # the API, against a local copy of Netlify Blobs
+npm run test:browser     # the main flows in headless Chrome, on desktop and phone
+npm run build            # output in dist/
+npm run test:speed       # that output on a slow phone
+```
+
+The browser tests need a one-time `npx playwright install`. To run only some, name their file, as in
+`npm run test:browser -- stats`. No test touches the live site or sends a real email. GitHub runs all of
+these on every pull request, and also sets up a copy as someone else to check that it still works.
+[Every journey through the site](tests/browser/journeys/README.md), for people and for AI agents, is
+listed with the test that takes it.
+
+VS Code offers the extensions that this needs, and formats each file as you save it.
+[AGENTS.md](AGENTS.md) has the rules for changing the code, for people and AI agents alike. If something
+breaks on the live site, [the runbook](docs/runbook.md) says what to do.
 
 ## Where things are
 
@@ -103,9 +120,11 @@ src/                      the site
   projects.ts               what I've built, for the project pages and AI agents
   pages/                    one file per page, with the older posts in blog/
   components/, layouts/     what pages share
-  lib/, scripts/            code that pages share, on the server and in the browser
-  studio/                   the editor and the other private pages, in the browser
+  lib/                      code that pages share, on the server or in the browser
+  scripts/                  code that only runs in the browser
+  studio/                   the same for the private pages, with a folder for each bigger one
   styles/                   colors, type, motion, and the text of posts
+  fonts/                    what draws the text in preview pictures
   craft/                    the paper plane and the others that fly, which aren't free to reuse
 netlify/
   functions/                the API: one short file for each group of addresses
@@ -114,16 +133,18 @@ netlify/
     accounts/                 passkeys, sessions, roles, and the apps people connect
     agents/                   what visiting AI agents can do, and how they're recognized
     backup/                   the nightly copy, and putting it back
+    comments/                 who waits for an answer, here and elsewhere
     growth/                   followers, stars and posts elsewhere
     http/                     requests, replies, caching, and opening other sites safely
+    launches/                 where each project is posted, and what came of it
     posts/                    drafts, publishing, Markdown, images and videos
     stats/                    page views, and readers who said I can remember them
-    storage/                  daily limits, and 30 days to undo a delete
+    storage/                  opening a store, daily limits, and 30 days to undo a delete
     studio-tools/             what Claude can do in the studio
     visitors/                 the guestbook, replies, messages and Google sign-in
 public/                   files served as they are, with my resume in resume.json
 scripts/                  the setup command and its starters, and looking after backups
-tests/                    API tests, browser tests in browser/, and page speed in speed/
+tests/                    API tests, browser tests in browser/, page speed in speed/, and what they share
 docs/                     how each part works, and why
 ```
 

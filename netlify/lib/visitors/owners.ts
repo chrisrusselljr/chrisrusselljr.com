@@ -8,9 +8,7 @@
  * kept apart from notes and replies for the same reason as the addresses in addresses.ts: so that
  * nothing that reads those can show it by mistake.
  */
-import type { getStore } from "@netlify/blobs";
-
-type Store = ReturnType<typeof getStore>;
+import type { Store } from "../storage/store.ts";
 
 const PREFIX = "owners/";
 

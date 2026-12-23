@@ -36,7 +36,7 @@ flowchart LR
 - **Previews** have their own accounts and passkeys, so nobody let in to one is let in to the live site.
 - **Why not a ready-made service?** They cost money for passkeys, need a database, or don't have them
   yet. [SimpleWebAuthn](https://simplewebauthn.dev) does the cryptography here, and the rest is a few
-  files in `netlify/lib/`.
+  files in `netlify/lib/accounts/`.
 
 | Risk                         | What stops it                                                                                     |
 | ---------------------------- | ------------------------------------------------------------------------------------------------- |

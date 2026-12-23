@@ -7,7 +7,7 @@ import { lookup, type LookupAddress } from "node:dns";
 import * as http from "node:http";
 import * as https from "node:https";
 import { BlockList, isIP } from "node:net";
-import { PostError } from "../posts/posts.ts";
+import { Fixable } from "../fixable.ts";
 
 const MAX_IMAGE_BYTES = 10_000_000;
 const MAX_REDIRECTS = 3;
@@ -48,7 +48,7 @@ export function isPublicAddress(address: string) {
   return family === 6 && /^[23][0-9a-f]{3}:/i.test(address) && !PRIVATE.check(address, "ipv6");
 }
 
-const problem = (text: string) => new PostError(text);
+const problem = (text: string) => new Fixable(text);
 
 /**
  * Finds a name's address and refuses a private one. The connection uses the address checked here, so
@@ -131,7 +131,7 @@ function open(url: URL, { accept, signal }: Asked) {
   const headers = { Accept: accept, "User-Agent": "Mozilla/5.0 (compatible; site tools)" };
   return new Promise<http.IncomingMessage>((resolve, reject) => {
     get(url, { lookup: publicOnly, headers, signal, agent: false }, resolve).on("error", (error) =>
-      reject(error instanceof PostError ? error : problem("That address couldn't be reached.")),
+      reject(error instanceof Fixable ? error : problem("That address couldn't be reached.")),
     );
   });
 }
@@ -146,7 +146,7 @@ async function read(response: http.IncomingMessage, kind: FileKind, most: number
       chunks.push(chunk);
     }
   } catch (error) {
-    throw error instanceof PostError ? error : problem(`That ${kind} stopped arriving partway.`);
+    throw error instanceof Fixable ? error : problem(`That ${kind} stopped arriving partway.`);
   } finally {
     response.destroy();
   }

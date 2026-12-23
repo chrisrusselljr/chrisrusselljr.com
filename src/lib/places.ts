@@ -13,7 +13,7 @@ export interface Place {
   title?: Field;
   text: Field;
   /** It doesn't allow AI-written posts, so Claude only gives me facts for one. */
-  isByHand?: true;
+  postsByHand?: true;
   /** The same for replies to comments. */
   answersByHand?: true;
 }
@@ -34,7 +34,7 @@ export const PLACES: Place[] = [
     hosts: ["news.ycombinator.com"],
     title: { name: "Title", max: 80 },
     text: { name: "Text", max: 4000 },
-    isByHand: true,
+    postsByHand: true,
     answersByHand: true,
   },
   {
@@ -86,7 +86,7 @@ export const PLACES: Place[] = [
     rule: "Say that you made it, and write the post yourself. Mostly AI-written posts and code aren’t allowed, so ask the moderators first if Claude wrote yours.",
     hosts: [],
     ...ON_REDDIT,
-    isByHand: true,
+    postsByHand: true,
     answersByHand: true,
   },
   {

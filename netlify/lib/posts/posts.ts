@@ -15,16 +15,17 @@
  * Public pages only ever open the "published" half, so a draft can't leak through them.
  */
 import { randomUUID } from "node:crypto";
-import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import { OWNER } from "../../../src/config.ts";
-import { isLive } from "../accounts/auth.ts";
-import { refreshCache } from "../http/cache.ts";
+import { FILE_POSTS } from "../../../src/file-posts.ts";
 import { PROJECTS } from "../../../src/projects.ts";
+import { Fixable } from "../fixable.ts";
+import { refreshCache } from "../http/cache.ts";
 import { openLaunches } from "../launches/launches.ts";
+import { openStore, type Site, type Store } from "../storage/store.ts";
+import { openTrash } from "../storage/trash.ts";
 import { type Fields, findBlockers } from "./check.ts";
 import { imagesIn, isVideoName, posterOf } from "./images.ts";
-import { openTrash } from "../storage/trash.ts";
 
 export const CACHE_TAG = "blog";
 
@@ -80,21 +81,18 @@ interface Moved {
   to: string;
 }
 
-/** Something the writer can fix. The message is shown as it is. */
-export class PostError extends Error {}
-
-/** Previews get their own store, so testing never touches the live blog. */
-export function openBlobs(context: Pick<Context, "deploy">) {
-  return getStore({
-    name: isLive(context) ? "blog" : "blog-preview",
-    consistency: "strong",
-  });
+/** Every post's title, by the address that its replies are kept under. */
+export function titlesOf(posts: PublishedPost[]) {
+  const titles = new Map(Object.entries(FILE_POSTS));
+  for (const { slug, firstSlug, title } of posts) titles.set(firstSlug ?? slug, title);
+  return titles;
 }
 
-type Blobs = ReturnType<typeof openBlobs>;
+/** Previews get their own store, so testing never touches the live blog. */
+export const openBlobs = (context: Site) => openStore(context, "blog");
 
 /** Notes when a picture was added, because it may not be in a saved post yet. */
-export const storeImage = (blobs: Blobs, name: string, bytes: ArrayBuffer | string) =>
+export const storeImage = (blobs: Store, name: string, bytes: ArrayBuffer | string) =>
   blobs.set(`images/${name}`, bytes, { metadata: { addedAt: Date.now() } });
 
 /** The public half: published posts only. */
@@ -133,7 +131,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
 
   async function get(id: string): Promise<Versioned> {
     const entry = await blobs.getWithMetadata(`drafts/${id}`, { type: "json" });
-    if (!entry?.etag) throw new PostError("That post doesn't exist.");
+    if (!entry?.etag) throw new Fixable("That post doesn't exist.");
     return { post: entry.data, version: entry.etag };
   }
 
@@ -143,7 +141,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
       onlyIfMatch: version,
     });
     if (!modified || !etag) {
-      throw new PostError("This post was changed somewhere else. Reload it before saving.");
+      throw new Fixable("This post was changed somewhere else. Reload it before saving.");
     }
     return { post, version: etag };
   }
@@ -163,7 +161,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
   async function readCopy(id: string, at: string): Promise<Post> {
     const copy = (await history(id)).find((entry) => entry.at === at);
     const post: Post | null | undefined = copy && (await blobs.get(copy.key, { type: "json" }));
-    if (!post) throw new PostError("That earlier copy is gone.");
+    if (!post) throw new Fixable("That earlier copy is gone.");
     return post;
   }
 
@@ -280,14 +278,14 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     /** Deletes a picture for good, if nothing uses it. */
     async deleteImage(name: string) {
       const found = await blobs.getMetadata(`images/${name}`);
-      if (!found) throw new PostError("There's no image at that address.");
+      if (!found) throw new Fixable("There's no image at that address.");
       if (Date.now() - Number(found.metadata.addedAt ?? 0) < NEW_IMAGE) {
-        throw new PostError(
+        throw new Fixable(
           "That image was added in the last 10 minutes, so it may be for a post that isn't saved yet.",
         );
       }
       if (!(await unusedImages()).includes(name)) {
-        throw new PostError(
+        throw new Fixable(
           "A post, a launch, an earlier copy or a deleted draft still uses that image, so it's kept.",
         );
       }
@@ -331,7 +329,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     async approve(id: string, version: string) {
       const { post } = await get(id);
       const [blocker] = findBlockers(post);
-      if (blocker) throw new PostError(blocker);
+      if (blocker) throw new Fixable(blocker);
       return write({ ...post, approvedAt: new Date().toISOString() }, version);
     },
 
@@ -353,7 +351,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     async publish(id: string, version: string, needsApproval = false) {
       const { post } = await get(id);
       if (needsApproval && !post.approvedAt) {
-        throw new PostError(
+        throw new Fixable(
           `${OWNER} hasn't approved this version. Ask ${OWNER} to open the draft's editUrl and press ` +
             "“Publish now”, or to choose “Approve for Claude to publish later” in the menu there. " +
             "Once it's approved, read the post again, because approving it gives it a new version. " +
@@ -361,10 +359,10 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
         );
       }
       const [blocker] = findBlockers(post);
-      if (blocker) throw new PostError(blocker);
+      if (blocker) throw new Fixable(blocker);
 
       const owner = await ownerOf(post.slug);
-      if (owner && owner !== id) throw new PostError("Another post already has that address.");
+      if (owner && owner !== id) throw new Fixable("Another post already has that address.");
       const before = await addressesOf(post);
       const addresses = [...new Set([...before, post.slug])];
       const replaced = await readLive(post);
@@ -405,7 +403,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
         replaced?.at !== post.live.at ||
         Boolean(replaced.live) !== Boolean(replaced.copy)
       )
-        throw new PostError("That can't be undone any more.");
+        throw new Fixable("That can't be undone any more.");
       const { copy, live, addresses } = replaced;
       const current = await addressesOf(post);
       const saved = await write({ ...post, live, addresses, approvedAt: null }, version);
@@ -419,7 +417,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     /** Takes a post off the site and keeps the draft. */
     async unpublish(id: string, version: string) {
       const { post } = await get(id);
-      if (!post.live) throw new PostError("That post isn't published.");
+      if (!post.live) throw new Fixable("That post isn't published.");
       const addresses = await addressesOf(post);
       const saved = await write({ ...post, live: null, approvedAt: null, addresses }, version);
       // All of them, in case an earlier move stopped halfway and left a copy behind.
@@ -430,7 +428,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
 
     async remove(id: string) {
       const { post, version } = await get(id);
-      if (post.live) throw new PostError("Unpublish the post before deleting it.");
+      if (post.live) throw new Fixable("Unpublish the post before deleting it.");
       // An app could bring it back, and I didn't approve that.
       if (post.approvedAt) await write({ ...post, approvedAt: null }, version);
       await trash.moveIn(`drafts/${id}`);
@@ -453,7 +451,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
 /** A name that can't be mistaken for the parts of a key around it. */
 const nameInKey = (name: string) => encodeURIComponent(name).replaceAll("_", "%5F");
 
-async function readAll<T>(blobs: Blobs, prefix: string): Promise<T[]> {
+async function readAll<T>(blobs: Store, prefix: string): Promise<T[]> {
   const { blobs: entries } = await blobs.list({ prefix });
   const items = await Promise.all(
     entries.map(({ key }): Promise<T | null> => blobs.get(key, { type: "json" })),

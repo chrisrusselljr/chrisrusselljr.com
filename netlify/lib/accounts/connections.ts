@@ -16,6 +16,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
+import { DAY } from "../days.ts";
+import { openBlobs } from "../posts/posts.ts";
+import { tidyLine } from "../visitors/moderation.ts";
 import { openAccounts, type Person, type Right, RIGHTS, rightsOf } from "./accounts.ts";
 import { type App, findApp } from "./apps.ts";
 import {
@@ -29,16 +32,13 @@ import {
   unseal,
   whoIs,
 } from "./auth.ts";
-import { openBlobs } from "../posts/posts.ts";
 import { Refused } from "./studio.ts";
-import { tidyLine } from "../visitors/moderation.ts";
 
 const CODE_SECONDS = 60;
 const ACCESS_SECONDS = 60 * 60;
 const REPEAT_SECONDS = 60;
 const REFRESH_SECONDS = 90 * 24 * 60 * 60;
 const PASS_SECONDS = 30 * 60;
-const DAY = 24 * 60 * 60 * 1000;
 
 /** What an app can be allowed to do, in OAuth's words. Reading, drafts included, always comes with it. */
 export const SCOPES = ["read", ...RIGHTS];

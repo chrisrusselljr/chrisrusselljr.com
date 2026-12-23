@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { signIn } from "./fixtures.ts";
-import { LONG_POST } from "../posts.ts";
+import { LONG_POST } from "../helpers/posts.ts";
 
 const slug = LONG_POST;
 const POST = `/blog/${slug}/`;

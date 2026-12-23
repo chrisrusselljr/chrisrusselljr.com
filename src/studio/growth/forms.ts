@@ -1,8 +1,8 @@
 /** The growth page's dialog for numbers that the site can't look up itself. */
 import { call, find } from "../api";
-import { shortDay } from "../chart";
-import { readLinkedInExport } from "../linkedin-export";
-import { several } from "./format";
+import { shortDay } from "../format";
+import { readLinkedInExport } from "./linkedin-export";
+import { several } from "../format";
 
 const dialog = find<HTMLDialogElement>("#adding");
 

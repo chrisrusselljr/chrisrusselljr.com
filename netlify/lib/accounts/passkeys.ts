@@ -16,11 +16,11 @@ import {
 } from "@simplewebauthn/server";
 import type { Context } from "@netlify/functions";
 import { DOMAIN, HOST, OWNER } from "../../../src/config.ts";
+import { isLive } from "../storage/store.ts";
 import { type Invite, openAccounts, OWNER_ID, type Passkey, type Person } from "./accounts.ts";
-import { record } from "./activity.ts";
-import { cookie, hashOf, isLive, readCookie, seal, unseal } from "./auth.ts";
+import { record, warnMe } from "./activity.ts";
+import { cookie, hashOf, readCookie, seal, unseal } from "./auth.ts";
 import { openConnections } from "./connections.ts";
-import { emailMe } from "../email.ts";
 import { Refused } from "./studio.ts";
 
 const COOKIE = "__Host-passkey";
@@ -260,14 +260,4 @@ async function add(passkey: Passkey, { id }: Person, context: Context) {
   const whose = id === OWNER_ID ? "your" : `${person.name}'s`;
   await warnMe(`A passkey was added to ${whose} account.`, context);
   return person;
-}
-
-/** Tells me by email, so that I'd hear about it if it wasn't me. */
-export async function warnMe(what: string, context: Context) {
-  const text =
-    `${what}\n\nIf you didn't expect this, sign in and remove any passkey, token or person you ` +
-    "don't know. If you can't get in, set a new GUESTBOOK_KEY in Netlify, deploy again, and sign in with it.";
-  await emailMe({ subject: "A change to who can sign in", text }, context).catch((error) =>
-    console.error("Couldn't email about an account:", error.message),
-  );
 }

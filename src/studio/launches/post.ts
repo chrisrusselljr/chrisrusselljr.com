@@ -4,6 +4,7 @@ import type { LaunchReport } from "../../../netlify/lib/launches/report";
 import { lengthAt, type Place, PLACES } from "../../lib/places";
 import { showToast } from "../../scripts/toast";
 import { call, make } from "../api";
+import { saveInOrder } from "../save-in-order";
 
 /** The ones I've unfolded, so they stay that way when the numbers change. */
 const unfolded = new Set<string>();
@@ -38,33 +39,22 @@ function preparedPost(launch: LaunchReport, place: Place) {
   const describe = () => {
     const { title, text } = launch.posts[place.id] ?? {};
     if (title || text) return "Your post";
-    return place.isByHand ? "Your post, for you to write" : "Your post, not written yet";
+    return place.postsByHand ? "Your post, for you to write" : "Your post, not written yet";
   };
   const heading = make("summary", {}, describe());
 
-  let saving = Promise.resolve();
-  const save = (changes: Partial<Pick<Prepared, "title" | "text">>) => {
-    // One at a time, because each one has to name the save before it.
-    saving = saving.then(async () => {
-      state.textContent = "Saving…";
-      try {
-        const before = launch.posts[place.id];
-        const { savedAt } = await call<{ savedAt: string }>("PUT", "launches", {
-          launch: launch.id,
-          place: place.id,
-          replaces: before?.savedAt,
-          ...changes,
-        });
-        const empty = { title: "", text: "", notes: "", video: "", pictures: [] };
-        launch.posts[place.id] = { ...empty, ...before, ...changes, savedAt };
-        state.textContent = "Saved";
-        heading.textContent = describe();
-      } catch (error) {
-        state.textContent = "Not saved";
-        showToast((error as Error).message, { isProblem: true });
-      }
+  const save = saveInOrder(state, async (changes: Partial<Pick<Prepared, "title" | "text">>) => {
+    const before = launch.posts[place.id];
+    const { savedAt } = await call<{ savedAt: string }>("PUT", "launches", {
+      launch: launch.id,
+      place: place.id,
+      replaces: before?.savedAt,
+      ...changes,
     });
-  };
+    const empty = { title: "", text: "", notes: "", video: "", pictures: [] };
+    launch.posts[place.id] = { ...empty, ...before, ...changes, savedAt };
+    heading.textContent = describe();
+  });
 
   const { title, text } = place;
   const details = make(
@@ -92,7 +82,7 @@ function box(
 ) {
   const field = document.createElement(kind);
   field.value = value;
-  field.placeholder = place.isByHand ? "In your own words" : "";
+  field.placeholder = place.postsByHand ? "In your own words" : "";
   if (field instanceof HTMLTextAreaElement) field.rows = value.length > 300 ? 12 : 4;
   const count = make("small");
   const showCount = () => {

@@ -3,19 +3,19 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import type { Context } from "@netlify/functions";
+import { ALSO_KNOWN_AS, EMAIL, NAME } from "../src/config.ts";
 import guestbook from "../netlify/functions/guestbook.mts";
 import replies from "../netlify/functions/replies.mts";
 import submit from "../netlify/functions/submit.mts";
 import visitor from "../netlify/functions/visitor.mts";
 import { seal, whoIs } from "../netlify/lib/accounts/auth.ts";
-import { openReplies } from "../netlify/lib/visitors/replies.ts";
-import { openStore } from "../netlify/lib/visitors/notes.ts";
 import { isPosingAsMe, looksLikeName } from "../netlify/lib/visitors/google.ts";
-import { ALSO_KNOWN_AS, EMAIL, NAME } from "../src/config.ts";
-import { startBlobs } from "./blobs.ts";
-import { ada, answerAsGoogle, idToken, PICTURE } from "./google.ts";
-import { signInAs } from "./passkey.ts";
-import { POST } from "./posts.ts";
+import { openGuestbook } from "../netlify/lib/visitors/guestbook.ts";
+import { openReplies } from "../netlify/lib/visitors/replies.ts";
+import { startBlobs } from "./helpers/blobs.ts";
+import { ada, answerAsGoogle, idToken, PICTURE } from "./helpers/google.ts";
+import { signInAs } from "./helpers/passkey.ts";
+import { POST } from "./helpers/posts.ts";
 
 const SITE = "http://localhost";
 const context = { deploy: { context: "deploy-preview" }, ip: "1.1.1.1" } as Context;
@@ -156,7 +156,7 @@ test("a note goes by the account's name, and the email stays private", async () 
   assert.equal(notes[0].name, "Ada Lovelace");
   assert.equal(notes[0].signedIn, true);
   assert.doesNotMatch(JSON.stringify(notes), /example\.com/);
-  const addresses = await openStore(context).listAddresses();
+  const addresses = await openGuestbook(context).listAddresses();
   assert.deepEqual(addresses, [{ id: notes[0].id, email: "ada@example.com" }]);
 });
 
@@ -169,7 +169,7 @@ test("whose account it was is kept privately, until what they wrote is deleted",
   assert.doesNotMatch(await (await post("/api/reply", reply, cookie)).text(), /1234567890/);
   assert.doesNotMatch(JSON.stringify(await readNotes()), /1234567890/);
 
-  for (const store of [openStore(context), openReplies(context)]) {
+  for (const store of [openGuestbook(context), openReplies(context)]) {
     const [id] = await store.listOwned("1234567890");
     assert.ok(await store.find(id));
     assert.deepEqual(await store.listOwned("123"), []);
@@ -202,7 +202,7 @@ test("a visitor can delete what they wrote, and nobody else's, even with the sam
   await post("/api/reply", { post: POST, message: "Hi", asVisitor: "yes" }, hers);
   await sign({ name: "Ada Lovelace" });
 
-  const stores = { guestbook: openStore(context), replies: openReplies(context) };
+  const stores = { guestbook: openGuestbook(context), replies: openReplies(context) };
   const remove = (path: string, id: string, cookie = "", origin = SITE) => {
     const headers = { Cookie: cookie, Origin: origin };
     const body = JSON.stringify({ id });
