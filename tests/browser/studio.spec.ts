@@ -31,7 +31,7 @@ test("I write a draft, watch the preview, and publish it", async ({ page, browse
 
   const bar = page.getByRole("region", { name: "Where this post stands" });
   const publish = bar.getByRole("button", { name: "Publish now" });
-  await expect(bar).toContainText("This draft isn’t ready to publish yet. Add a description.");
+  await expect(bar).toContainText("This draft isn’t ready yet. Add a description.");
   await expect(publish).toBeDisabled();
   await bar.getByRole("button", { name: "Open post settings" }).click();
   const dialog = page.getByRole("dialog", { name: "Post settings" });

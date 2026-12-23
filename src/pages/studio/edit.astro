@@ -117,10 +117,7 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
         <strong id="headline"></strong> <span id="detail"></span>
       </p>
     </div>
-    <div class="actions">
-      <button type="button" id="publish">
-        Publish now
-      </button>
+    <div class="leads">
       <button type="button" id="see-changes" class="link">
         See what changed
       </button>
@@ -128,6 +125,11 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
         Open post settings
       </button>
       <a id="view">View post</a>
+    </div>
+    <div class="does">
+      <button type="button" id="publish">
+        Publish now
+      </button>
       <button type="button" id="undo-publish" class="plain">
         Undo
       </button>
@@ -350,16 +352,17 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     width: 100%;
     min-height: 44px;
     color: var(--text);
+    text-align: left;
   }
 
   /* Whether the post is waiting for me, in words, with an icon and a color. */
   #state {
     --tone: var(--quiet);
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 8px 20px;
-    padding: 10px 20px;
+    gap: 0 20px;
+    min-height: 58px;
+    padding: 9px 20px;
     border-bottom: 1px solid color-mix(in srgb, var(--tone) 40%, var(--bg));
     outline: none;
     background: color-mix(in srgb, var(--tone) 12%, var(--bg));
@@ -372,8 +375,11 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
   }
   .says {
     display: flex;
-    flex: 1 1 340px;
+    flex: 1;
     gap: 10px;
+    align-self: center;
+    min-width: 0;
+    line-height: 1.5;
   }
   .says svg {
     display: none;
@@ -390,8 +396,13 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     color: var(--bright);
     font-weight: 600;
   }
-  #state .actions {
-    gap: 8px 18px;
+  :is(.leads, .does) {
+    flex: none;
+    white-space: nowrap;
+  }
+  .leads:not(:has(> :not([hidden]))),
+  .does:not(:has(> :not([hidden]))) {
+    display: none;
   }
   #state :is(a, .link) {
     display: inline-flex;
@@ -461,9 +472,13 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     margin-bottom: 12px;
     font-size: 15px;
   }
+  /* One row of controls above the preview, not two. */
+  #showing:has(#comparing:not([hidden])) .devices {
+    display: none;
+  }
   #comparing p {
     display: flex;
-    flex: 1 1 200px;
+    flex: 1 1 100px;
     flex-wrap: wrap;
     gap: 2px 14px;
   }
@@ -676,11 +691,9 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
       padding: 12px;
       border: 0;
     }
-    #state {
-      padding: 10px 14px 12px;
-    }
-    #comparing p {
-      flex-basis: 100%;
+    /* What the headline already implies goes first, so that the bar stays one row. */
+    [data-spare] {
+      display: none;
     }
     #open-settings .label {
       display: none;
@@ -695,6 +708,32 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
     #status {
       flex: 1;
       font-size: 13px;
+    }
+    #state {
+      gap: 0 14px;
+      padding: 8px 14px;
+      font-size: 15px;
+    }
+    /* A link that goes with a button sits under the words, and the button stays beside them. */
+    #state:has(#publish:not([hidden])) {
+      display: grid;
+      grid-template: 1fr auto / 1fr auto;
+    }
+    #state:has(#publish:not([hidden])) .leads {
+      grid-row: 2;
+      margin-left: 30px;
+    }
+    #state:has(#publish:not([hidden])) .leads > * {
+      min-height: 26px;
+      font-size: 15px;
+    }
+    #state:has(#publish:not([hidden])) .does {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+    }
+    #headline :global(.roomy),
+    #compared {
+      display: none; /* the button that was just pressed says so */
     }
   }
 </style>

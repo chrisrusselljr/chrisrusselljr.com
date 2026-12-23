@@ -194,13 +194,7 @@ function describeState(): [Look, string, string?] {
       : ["live", "This is live.", "No changes waiting."];
   }
   if (changedBy) {
-    return [
-      "waiting",
-      changedBy === "You"
-        ? "You changed this in another window."
-        : `${changedBy} changed this while you had it open.`,
-      "Nothing was published. Check what’s new first.",
-    ];
+    return ["waiting", `${changedBy} just changed this.`, "Not published yet."];
   }
   if (approvedAt) return ["approved", "Approved.", "Claude can publish this version."];
   const missing = state.blockers.join(" ");
@@ -214,7 +208,7 @@ function describeState(): [Look, string, string?] {
     return ["waiting", `This draft is ready for ${who}.`, `It isn’t on ${place} site yet.`];
   if (state.needsYou)
     return ["waiting", "This draft is waiting for you.", `To publish it: ${missing}`];
-  return ["draft", "This draft isn’t ready to publish yet.", missing];
+  return ["draft", "This draft isn’t ready yet.", missing];
 }
 
 function showState() {
@@ -224,12 +218,22 @@ function showState() {
   bar.dataset.look = look;
   bar.classList.toggle("just-published", justPublished);
   // Only when they differ, so that a screen reader doesn't repeat them after every save.
-  if (find("#headline").textContent !== headline) find("#headline").textContent = headline;
+  if (find("#headline").textContent !== headline) {
+    // A phone leaves out "for you", so that the words fit beside the button.
+    const [start, end] = headline.split(" for you");
+    const extra = end === undefined ? [] : [make("span", { className: "roomy" }, " for you"), end];
+    find("#headline").replaceChildren(start, ...extra);
+  }
   if (find("#detail").textContent !== detail) find("#detail").textContent = detail;
 
+  find("#detail").toggleAttribute(
+    "data-spare",
+    look === "live" ||
+      (look === "waiting" && live !== null && state.isReady && !changedBy && !clash),
+  );
   publish.hidden = !mayPublish || clash || isOut();
   publish.disabled = !state.isReady;
-  find("#see-changes").hidden = clash || (!changedBy && (!live || isOut()));
+  find("#see-changes").hidden = clash || changedBy !== null || !live || isOut();
   find("#fix").hidden =
     clash || isOut() || !state.blockers.some((text) => /address|description/.test(text));
   const view = find<HTMLAnchorElement>("#view");
@@ -465,9 +469,8 @@ function connectButtons() {
     }),
   );
   find("#see-changes").addEventListener("click", async () => {
-    if (changedBy) return showUnseen(arrival!.before);
     try {
-      compare(await call<Text>("GET", `${path}/live`), "Compared with the live version");
+      compare(await call<Text>("GET", `${path}/live`), "What’s new since the live version");
     } catch (error) {
       showError(error);
     }

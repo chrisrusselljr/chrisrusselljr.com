@@ -34,7 +34,7 @@ async function finished(page: Page, name: string) {
   return { id: post.id as string, slug, version: version as string };
 }
 
-/** Checks a state in both looks and at the size of a small phone, and keeps a picture if asked to. */
+/** Checks a state in both looks and at every width, and keeps a picture if asked to. */
 async function look(page: Page, name: string, project: string) {
   await page.mouse.move(0, 0);
   for (const colorScheme of ["light", "dark"] as const) {
@@ -50,9 +50,24 @@ async function look(page: Page, name: string, project: string) {
       .analyze();
     expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
   }
+  // The bar is one row wherever there's room, and two lines of words beside its button on a phone.
   const size = page.viewportSize()!;
-  await page.setViewportSize({ width: 360, height: 700 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  const bar = barOf(page);
+  for (const width of [320, 360, 390, 430, 520, 600, 700, 820, 900, 1024, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (!(await bar.isVisible())) continue;
+    const { height } = (await bar.boundingBox())!;
+    const limit = width >= 600 ? 60 : width >= 360 ? 75 : 100;
+    expect.soft(height, `${name} at ${width}`).toBeLessThanOrEqual(limit);
+    if (PICTURES && project === "desktop") {
+      const clip = { x: 0, y: 0, width, height: 60 + height + 1 };
+      await page.screenshot({
+        path: `${PICTURES}/bar-${name}-${String(width).padStart(4, "0")}.png`,
+        clip,
+      });
+    }
+  }
   await page.setViewportSize(size);
 }
 
@@ -153,8 +168,8 @@ test("a change I haven't seen is shown to me, not published", async ({ page }, {
     { times: 1 },
   );
   await publish.click();
-  await expect(bar).toContainText("You changed this in another window.", SLOW);
-  await expect(bar).toContainText("Nothing was published.");
+  await expect(bar).toContainText("You just changed this.", SLOW);
+  await expect(bar).toContainText("Not published yet.");
   expect((await page.request.get(`/blog/${slug}/`)).status()).toBe(404);
   await expect(page.frameLocator("#frame").locator(".prose ins").first()).toHaveText("week", SLOW);
   await look(page, "6-changed-meanwhile", project.name);
