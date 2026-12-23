@@ -2,7 +2,6 @@
 // Lets someone sign in with Google instead of typing their name and email. It goes at the top of a
 // form that has both. Without the settings in netlify/lib/visitors/google.ts it isn't there at all.
 import { isGoogleOn } from "../../netlify/lib/visitors/google.ts";
-import RememberAccount from "./RememberAccount.astro";
 
 interface Props {
   /** Only fills in their name and email, which they can change. For what isn't shown to anyone else. */
@@ -15,7 +14,7 @@ const { fills = false } = Astro.props;
 {isGoogleOn() && (
   <div class="google" data-fills={fills || undefined}>
     <div class="offer">
-      <a href="/api/visitor/google" rel="nofollow" data-count="google-sign-in">
+      <a class="go" href="/api/visitor/google" rel="nofollow" data-count="google-sign-in">
         <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
           <path
             fill="#EA4335"
@@ -37,7 +36,10 @@ const { fills = false } = Astro.props;
         Continue with Google
       </a>
       <small>Or type your name{fills && " and email"}. You don’t need an account.</small>
-      <RememberAccount />
+      <small class="stays">
+        If you sign in, you’ll stay signed in on this browser until you sign out.{" "}
+        <a href="/privacy/">What I keep</a>
+      </small>
     </div>
     <p class="who" hidden>
       {fills ? "Filled in from Google for" : "Posting as"} <strong />
@@ -51,7 +53,6 @@ const { fills = false } = Astro.props;
 )}
 
 <script>
-  import { finishTick } from "../lib/remember-account";
   import {
     cameBack,
     followVisitor,
@@ -105,7 +106,7 @@ const { fills = false } = Astro.props;
       }
     });
 
-    const link = find<HTMLAnchorElement>("a");
+    const link = find<HTMLAnchorElement>("a.go");
     link.search = String(new URLSearchParams({ next: location.pathname }));
     link.addEventListener("click", () => keepText(text.value));
     text.value ||= restoreText();
@@ -119,7 +120,6 @@ const { fills = false } = Astro.props;
     // The form shows this when a sign-in has run out, so offer it again.
     form.addEventListener("signed-out", forgetVisitor);
 
-    finishTick(cameBack === "signed-in");
     if (cameBack === "failed") {
       find(".problem").textContent = "Google didn’t sign you in. Try again, or type your name.";
     }
@@ -129,7 +129,7 @@ const { fills = false } = Astro.props;
 
 <style>
   /* Google's own colors and spacing, which its branding rules ask for in light and dark alike. */
-  a {
+  .go {
     display: inline-flex;
     align-items: center;
     gap: 10px;
@@ -141,7 +141,7 @@ const { fills = false } = Astro.props;
     color: #1f1f1f;
     font: 500 15px/20px var(--sans);
   }
-  a:hover {
+  .go:hover {
     background: #f2f2f2;
     text-decoration: none;
   }
@@ -159,6 +159,12 @@ const { fills = false } = Astro.props;
   strong {
     color: var(--bright);
     font-weight: 500;
+  }
+  .stays {
+    flex-basis: 100%;
+  }
+  .stays a {
+    text-decoration: underline;
   }
   .problem {
     color: var(--warning);

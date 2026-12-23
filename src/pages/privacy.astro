@@ -7,15 +7,15 @@ import Base from "../layouts/Base.astro";
 <Base
   title="Privacy"
   image="/cards/privacy.png"
-  description="What this site counts, what it remembers if you say yes, and how to turn it all off. There are no ads or trackers from other companies."
+  description="What this site keeps, for how long, and how to have it deleted. There are no ads or trackers from other companies."
 >
   <h1>Privacy</h1>
   <div class="prose sans">
     <p>
       I like to know who’s reading and what’s worth writing next. I count every visit without
-      knowing whose it is, and I only remember you if you say yes. It’s only to make the site
-      better. There are no ads, no trackers from other companies, and I never sell, share or buy
-      information about you.
+      knowing whose it is, and I only keep a history of your visits if you say yes. It’s only to
+      make the site better. There are no ads, no trackers from other companies, and I never sell,
+      share or buy information about you.
     </p>
     <h2>Every visit</h2>
     <p>
@@ -38,25 +38,47 @@ import Base from "../layouts/Base.astro";
     </p>
     {isGoogleOn() && (
       <p>
-        <strong>If you also link your Google account:</strong> signing in with Google isn’t a yes to
-        this. If you tick “Remember me too” beside that button, I add your Google name, email,
-        picture and account number to your history, and I can see it together with the notes and
-        replies you wrote while signed in. If you tick it in more than one browser, I see those as
-        one history. Signing out doesn’t remove the link. “Forget me” below does, in all of those
-        browsers.
+        <strong>If you also sign in with Google:</strong> your yes covers that too. I add your
+        Google name, email, picture and account number to your history, and I can see it together
+        with the notes and replies you wrote while signed in. If you do both in more than one
+        browser, I see those as one history. Signing out doesn’t end your yes or remove the link.
+        “Forget me” below does, in all of those browsers. If you said yes before the question
+        mentioned Google, I won’t add your account unless you say yes again.
       </p>
     )}
     <p>
       <strong>Why, and for how long:</strong> to see what brings people back, and to know who I’m
-      writing to. The cookie lasts six months. Each visit is deleted after a year. Only I can see
-      your history. It’s stored with Netlify.
+      writing to. The cookie lasts six months. Each visit is deleted after a year, and the rest a
+      year after your last visit. Only I can see your history. It’s stored with Netlify.
     </p>
     <p>
-      <strong>Changing your mind:</strong> the button below deletes your history and the cookie
-      right away. The site works the same either way. To be forgotten from another device, or to
-      have your email deleted too, <a href="/message/">ask me</a>. If you’re in the EU or the UK,
-      you can also complain to your data protection authority.
+      <strong>If you say no, or don’t answer:</strong> none of this is kept, and the site works the
+      same. Your browser keeps a no for six months, so I don’t ask again.
     </p>
+    {isGoogleOn() && (
+      <Fragment>
+        <h2>If you sign in with Google</h2>
+        <p>
+          <strong>You stay signed in until you sign out.</strong> It’s optional. Google gives me
+          your name, email, profile picture and account number, and they stay in a cookie in your
+          browser. It’s deleted when you sign out, or if you don’t come back for a year. If you
+          signed in when this page still said 30 days, that sign-in ends after 30 days.
+        </p>
+        <p>
+          <strong>It isn’t a yes to being remembered.</strong> If you said no or didn’t answer, you
+          still stay signed in, but I keep no history of your visits. Being signed in shows you your
+          picture, fills in your name and email in forms, and lets you post. Your picture comes to
+          you by way of this site, so Google isn’t told which pages you open. Google does know that
+          you signed in here.
+        </p>
+        <p>
+          <strong>If you post while signed in:</strong> your name shows with what you wrote, marked
+          “via Google”, and your email is kept like one you’d typed, as described below. I also keep
+          your account number, privately, so I can tell which notes and replies are yours. Unless
+          you post or say yes to being remembered, nothing about your account is stored on the site.
+        </p>
+      </Fragment>
+    )}
     <h2>What you send</h2>
     <p>
       <strong>If you write to me:</strong> guestbook notes are public and are stored with Netlify.
@@ -71,34 +93,23 @@ import Base from "../layouts/Base.astro";
       <strong>If you leave your email with a note or reply:</strong> it’s optional, and only I can
       see it. It’s there in case I’d like to write back. It’s stored with Netlify, apart from what
       you wrote, and it comes to me through Resend with the email about your note or reply. I won’t
-      share it or add it to a mailing list. If your note or reply is deleted, the address is deleted
-      from the site too, and you can ask me to do that at any time. The email I already got stays in
-      my inbox until I delete it, and Resend may keep a copy.
+      share it or add it to a mailing list.
     </p>
-    {isGoogleOn() && (
-      <p>
-        <strong>If you sign in with Google:</strong> it’s optional. Google gives me your name, email
-        and profile picture. A cookie keeps you signed in for 30 days, or until you sign out. It’s
-        used to show you that you’re signed in, to fill in your name and email in forms, when you
-        post, and if you tick “Remember me too”. Your picture comes to you by way of this site, so
-        Google isn’t told which pages you open. Nothing is stored on the site until you post or tick
-        that. If you post, your name shows with what you wrote, marked “via Google”, and your email
-        is kept like one you’d typed, as described above. I also keep the number Google gives your
-        account, privately, so I can tell which notes and replies are yours. While you’re signed in
-        you can delete those yourself, and then no copy is kept on the site. Google knows that you
-        signed in here. You can disconnect this site in{" "}
-        <a href="https://myaccount.google.com/connections">your Google Account</a>.
-      </p>
-    )}
+    <p>
+      <strong>For how long:</strong> notes and replies stay until you or I delete them, and the
+      address is deleted with them. An address on its own is deleted when you ask. The email I
+      already got stays in my inbox until I delete it, and Resend may keep a copy.
+    </p>
     <p>
       <strong>If you ask for new posts by email:</strong> I keep your address, when you gave it and
       the page you were on. I haven’t started sending emails yet. The first one will ask you to
-      confirm, and each one will have a link to stop. You can ask me to delete your address at any
-      time.
+      confirm, and each one will have a link to stop. I keep your address until you stop them or ask
+      me to delete it.
     </p>
     <p>
       <strong>If I take something down:</strong> it leaves the site right away. I keep a private
-      copy for 30 days in case it was a mistake, and then it’s deleted.
+      copy for 30 days in case it was a mistake, and then it’s deleted. That includes notes and
+      replies you ask me to delete.
     </p>
     <p>
       <strong>If you send anything, or say yes to being remembered:</strong> to stop one person or
@@ -108,10 +119,41 @@ import Base from "../layouts/Base.astro";
     {isBackupOn() && (
       <p>
         <strong>Backups:</strong> every night, a locked copy of what’s stored here goes to another
-        company, Cloudflare, in case something is lost. Only I can open it. What you delete, or ask
-        me to delete, leaves the site right away and the backups within about 35 days.
+        company, Cloudflare, in case something is lost. Only I can open it. Each copy is deleted
+        after about 35 days.
       </p>
     )}
+    <h2>How to have it deleted</h2>
+    <ul>
+      <li>
+        <strong>Your history:</strong> press “Forget me” at the bottom of this page. It deletes your
+        history and its cookie right away.
+      </li>
+      {isGoogleOn() && (
+        <Fragment>
+          <li>
+            <strong>Your sign-in:</strong> sign out from your picture in the menu. That deletes its
+            cookie. You can also disconnect this site in{" "}
+            <a href="https://myaccount.google.com/connections">your Google Account</a>.
+          </li>
+          <li>
+            <strong>Notes and replies you wrote while signed in:</strong> sign in and press “Delete”
+            beside them. No copy is kept on the site.
+          </li>
+        </Fragment>
+      )}
+      <li>
+        <strong>Anything else:</strong> <a href="/message/">ask me</a>. That includes your email
+        address, what you posted without signing in, and your history from another device.
+      </li>
+    </ul>
+    {isBackupOn() && (
+      <p>
+        The backups can still hold what was deleted for about 35 days after it’s gone from the site.
+        Then it’s gone from those too.
+      </p>
+    )}
+    <p>If you’re in the EU or the UK, you can also complain to your data protection authority.</p>
     <h2>AI agents</h2>
     <p>
       I keep a history of what each AI agent does here, for a year: the page or tool it used and

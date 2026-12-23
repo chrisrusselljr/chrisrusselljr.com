@@ -35,6 +35,30 @@ export const PROJECTS: Project[] = [
       seconds: 47,
       addedAt: "2026-12-23T02:52:35Z",
     },
+    pictures: {
+      icon: "/images/local-chat-icon.svg",
+      cover: {
+        src: "/images/local-chat-change.webp",
+        width: 1374,
+        height: 990,
+      },
+      chat: {
+        src: "/images/local-chat-chat.webp",
+        width: 1280,
+        height: 914,
+        about:
+          "Local Chat in light colors, with a short email it wrote in a block that’s easy to copy.",
+        caption: "An everyday chat. It wrote this in 13 seconds, on the Mac.",
+      },
+      work: {
+        src: "/images/local-chat-task.webp",
+        width: 1280,
+        height: 914,
+        about:
+          "Local Chat in dark colors. It made a plan, found a bug in a Python file, fixed it, and the tests pass.",
+        caption: "It planned a fix, changed the file and ran the tests, in just over a minute.",
+      },
+    },
     startReading: [
       {
         path: "docs/architecture.md",

@@ -14,7 +14,7 @@ import { BlobsServer } from "@netlify/blobs/server";
 import { expect, test } from "@playwright/test";
 import { LONG_POST } from "../posts.ts";
 
-const PAGES = ["/", "/resume/", "/blog/", `/blog/${LONG_POST}/`, "/guestbook/"];
+const PAGES = ["/", "/projects/", "/resume/", "/blog/", `/blog/${LONG_POST}/`, "/guestbook/"];
 const RENDERER = ".netlify/v1/functions/ssr/ssr.mjs";
 const TYPES: Record<string, string> = {
   ".css": "text/css",
