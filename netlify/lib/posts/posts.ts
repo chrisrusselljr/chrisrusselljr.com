@@ -19,7 +19,6 @@ import type { Context } from "@netlify/functions";
 import { OWNER } from "../../../src/config.ts";
 import { isLive } from "../accounts/auth.ts";
 import { refreshCache } from "../http/cache.ts";
-import { countChanges } from "./changes.ts";
 import { type Fields, findBlockers } from "./check.ts";
 import { imagesIn, isVideoName, posterOf } from "./images.ts";
 import { openTrash } from "../storage/trash.ts";
@@ -264,13 +263,6 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     get,
     readLive,
     unusedImages,
-
-    /** How many differences from the live version readers can't see yet. A draft has none. */
-    async countWaiting(post: Post) {
-      if (!post.live || post.updatedAt <= post.live.at) return 0;
-      const copy = await readLive(post);
-      return copy ? countChanges(copy, post) : 1;
-    },
 
     /** Deletes a picture for good, if nothing uses it. */
     async deleteImage(name: string) {

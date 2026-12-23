@@ -21,6 +21,7 @@ import { record } from "../lib/accounts/activity.ts";
 import type { Me } from "../lib/accounts/auth.ts";
 import { announce } from "../lib/posts/announce.ts";
 import { Fields, Note, findBlockers, findSuggestions } from "../lib/posts/check.ts";
+import { countWaiting } from "../lib/posts/changes.ts";
 import { openStudio, type Post, PostError, type Versioned } from "../lib/posts/posts.ts";
 import { rightsOf } from "../lib/accounts/accounts.ts";
 import { fail, reply } from "../lib/http/reply.ts";
@@ -42,7 +43,7 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
 
   /** What's waiting, and whether it's waiting for whoever is asking. */
   async function waiting(post: Post) {
-    const changes = await studio.countWaiting(post);
+    const changes = await countWaiting(studio, post);
     const isReady = !findBlockers(post).length;
     const isOut = post.live !== null && !changes;
     // My own half-written draft isn't waiting for me, but one that someone else left is.

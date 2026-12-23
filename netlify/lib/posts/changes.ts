@@ -5,6 +5,7 @@
 import { diffArrays } from "diff";
 import type { Fields } from "./check.ts";
 import { renderBlocks } from "./markdown.ts";
+import type { openStudio, Post } from "./posts.ts";
 
 /** One paragraph, heading, picture or list, as HTML. One side is missing if it's new, or gone. */
 export interface Row {
@@ -78,4 +79,14 @@ export async function countChanges(from: Fields, to: Fields) {
   const details = DETAILS.filter((field) => from[field] !== to[field]).length;
   if (from.body === to.body) return details;
   return details + (await compareText(from.body, to.body)).filter(isChanged).length;
+}
+
+/**
+ * How many differences from the live version readers can't see yet. A draft has none. This isn't in
+ * posts.ts, because every function that opens a post would then carry the code that draws one.
+ */
+export async function countWaiting(studio: ReturnType<typeof openStudio>, post: Post) {
+  if (!post.live || post.updatedAt <= post.live.at) return 0;
+  const copy = await studio.readLive(post);
+  return copy ? countChanges(copy, post) : 1;
 }

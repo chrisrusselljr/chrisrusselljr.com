@@ -5,6 +5,7 @@ import { OWNER } from "../../../src/config.ts";
 import { slugify } from "../../../src/lib/text.ts";
 import { announce } from "../posts/announce.ts";
 import { Fields, findBlockers, findSuggestions, Note } from "../posts/check.ts";
+import { countWaiting } from "../posts/changes.ts";
 import { compare } from "../posts/compare.ts";
 import { checkLinks } from "../posts/links.ts";
 import { openBlobs, openBlog, PostError, type Versioned } from "../posts/posts.ts";
@@ -43,7 +44,7 @@ export function addReadingTools(server: McpServer, { context, origin, studio, de
             updatedAt: post.updatedAt,
             editedBy: post.editedBy,
             publicUrl: post.live && `${origin}/blog/${post.live.slug}/`,
-            hasUnpublishedEdits: (await studio.countWaiting(post)) > 0,
+            hasUnpublishedEdits: (await countWaiting(studio, post)) > 0,
             approvedAt: post.approvedAt ?? null,
           })),
         ),

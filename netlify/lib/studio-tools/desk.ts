@@ -4,6 +4,7 @@ import { z } from "zod";
 import { record } from "../accounts/activity.ts";
 import { type Caller, openConnections } from "../accounts/connections.ts";
 import { Refused } from "../accounts/studio.ts";
+import { countWaiting } from "../posts/changes.ts";
 import { findBlockers, findSuggestions } from "../posts/check.ts";
 import { openStudio, PostError, type Versioned } from "../posts/posts.ts";
 import { openStore } from "../visitors/notes.ts";
@@ -42,7 +43,7 @@ export function openDesk(context: Context, origin: string, caller: Caller) {
     describe: async ({ post, version }: Versioned) => ({
       ...post,
       version,
-      hasUnpublishedEdits: (await studio.countWaiting(post)) > 0,
+      hasUnpublishedEdits: (await countWaiting(studio, post)) > 0,
       editUrl: `${origin}/studio/edit/?id=${post.id}`,
       previewUrl: `${origin}/studio/preview/${post.id}/`,
       publicUrl: post.live && `${origin}/blog/${post.live.slug}/`,
