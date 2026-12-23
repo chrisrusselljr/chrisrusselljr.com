@@ -12,14 +12,9 @@ import { pathToFileURL } from "node:url";
 import { brotliCompressSync } from "node:zlib";
 import { BlobsServer } from "@netlify/blobs/server";
 import { expect, test } from "@playwright/test";
+import { LONG_POST } from "../posts.ts";
 
-const PAGES = [
-  "/",
-  "/resume/",
-  "/blog/",
-  "/blog/five-tips-for-effective-team-members/",
-  "/guestbook/",
-];
+const PAGES = ["/", "/resume/", "/blog/", `/blog/${LONG_POST}/`, "/guestbook/"];
 const RENDERER = ".netlify/v1/functions/ssr/ssr.mjs";
 const TYPES: Record<string, string> = {
   ".css": "text/css",
@@ -116,3 +111,15 @@ for (const path of PAGES) {
     expect(bytes / 1024).toBeLessThan(300);
   });
 }
+
+// Here because the build rewrites the styles, and once turned this off without the local server showing it.
+test("the timeline's line draws itself as the page scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 500 });
+  await page.goto(site);
+  const row = page.locator("dl > div:not(:last-child)").last();
+  const drawn = () =>
+    row.evaluate((element) => new DOMMatrix(getComputedStyle(element, "::after").transform).d);
+  expect(await drawn()).toBe(0);
+  await row.evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await expect.poll(drawn).toBe(1);
+});

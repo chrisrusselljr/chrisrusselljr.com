@@ -8,6 +8,7 @@ test.skip(({ browserName }) => browserName === "webkit", "Safari can't sign in t
 test.beforeEach(forgetLimits);
 
 test("signing in says what went wrong", async ({ page, context }) => {
+  test.slow(); // the local server prepares the studio the first time it's opened
   await signIn(page); // so that my passkey exists
   await context.clearCookies();
   await page.goto("/studio/");
@@ -61,9 +62,9 @@ test("what I type while offline is saved once I'm back", async ({ page, context 
 });
 
 test("signing out says so when it doesn't work", async ({ page, context }) => {
-  await signIn(page);
-  await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible(SLOW);
-  const signOut = page.getByRole("button", { name: "Sign out" });
+  await signIn(page, "/studio/account/");
+  const signOut = page.getByRole("button", { name: "Sign out", exact: true });
+  await expect(signOut).toBeVisible(SLOW);
   await context.setOffline(true);
   await signOut.click();
   await expect(page.locator("#toast")).toContainText("check your connection");

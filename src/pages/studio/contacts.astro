@@ -1,5 +1,5 @@
 ---
-// The email addresses people left with a note or a reply. Only I can see them.
+// The email addresses people gave me. Only I can see them.
 import Studio from "../../layouts/Studio.astro";
 ---
 
@@ -11,8 +11,8 @@ import Studio from "../../layouts/Studio.astro";
 
   <div id="contacts" hidden>
     <p class="hint">
-      People who left an email address with a note or a reply. It’s optional, and only you can see
-      it.
+      People who gave you their email address, and those who asked for new posts by email. Only you
+      can see this.
     </p>
     <p id="nobody" class="hint">
       Nobody has yet.
@@ -22,37 +22,40 @@ import Studio from "../../layouts/Studio.astro";
 </Studio>
 
 <script>
+  import type { Contact } from "../../../netlify/functions/studio-contacts.mts";
   import { call, find, make, timeAgo } from "../../studio/api";
   import { attempt, removeButton } from "../../studio/rows";
 
-  interface Contact {
-    source: "guestbook" | "replies";
-    id: string;
-    email: string;
-    name?: string;
-    message?: string;
-    createdAt?: string;
-    post?: string;
-  }
-
-  function row({ source, id, email, name = "Someone", message = "", createdAt, post }: Contact) {
-    const where = post
-      ? make("a", { href: `/blog/${post}/#replies` }, "In a reply")
-      : make("a", { href: "/guestbook/" }, "In the guestbook");
+  function row({ source, id, email, name, message, createdAt, post, reader }: Contact) {
+    const where = {
+      guestbook: make("a", { href: "/guestbook/" }, "In the guestbook"),
+      replies: make("a", { href: `/blog/${post}/#replies` }, "In a reply"),
+      subscribers: "Wants new posts by email",
+      readers: "Wrote to you privately",
+    }[source];
     return make(
       "li",
       {},
       make(
         "div",
         {},
-        make("strong", {}, name),
-        " ",
+        ...(name ? [make("strong", {}, name), " "] : []),
         make("a", { href: `mailto:${encodeURIComponent(email).replace("%40", "@")}` }, email),
-        make("p", {}, message),
-        make("small", {}, where, createdAt ? `, ${timeAgo(createdAt)}` : ""),
+        ...(message ? [make("p", {}, message)] : []),
+        make(
+          "small",
+          {},
+          where,
+          createdAt ? `, ${timeAgo(createdAt)}` : "",
+          ...(reader
+            ? [". ", make("a", { href: `/studio/history/?reader=${reader}` }, "See their visits")]
+            : []),
+        ),
       ),
       removeButton("Forget", {
-        question: `Delete ${email} for good? What ${name} wrote stays up.`,
+        question: name
+          ? `Delete ${email} for good? What ${name} wrote stays up.`
+          : `Delete ${email} for good?`,
         path: "contacts",
         body: { source, id },
         then: load,
@@ -70,10 +73,3 @@ import Studio from "../../layouts/Studio.astro";
 
   attempt(load);
 </script>
-
-<style>
-  .hint {
-    margin-top: 10px;
-    color: var(--quiet);
-  }
-</style>

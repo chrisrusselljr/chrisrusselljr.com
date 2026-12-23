@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { EMAIL } from "../../src/config.ts";
 import { caughtEmails, signIn } from "./fixtures.ts";
+import { POST } from "../posts.ts";
 
 const PAGES = [
   "/",
@@ -12,7 +13,7 @@ const PAGES = [
   "/agents/",
   "/nowhere/",
   "/blog/",
-  "/blog/empowerment/",
+  `/blog/${POST}/`,
 ];
 
 const toast = (page: Page) => page.locator("#toast");
@@ -76,7 +77,8 @@ test("links to other sites open in a new tab, and links within this one don't", 
 test("Email copies my address and offers the message form", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
-  await page.getByRole("navigation").getByRole("link", { name: "Email" }).click();
+  // It's in the menu, or in the footer on phones.
+  await page.getByRole("link", { name: "Email", exact: true }).click();
 
   await expect(toast(page)).toContainText("Email copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(EMAIL);

@@ -1,0 +1,60 @@
+# How it works
+
+- **Pages** are plain HTML and CSS. Most are built ahead of time. The ones that list or show new posts
+  are made on request and then cached. They use very little JavaScript: the forms, the studio, the
+  email link, the light and dark switch, the share links and the visit counter.
+- **The guestbook** keeps each note as a JSON entry in
+  [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/). A guestbook has a
+  handful of small notes and no queries, so it doesn't need a database to run or pay for.
+- **Notes post right away.** Nobody needs an account, and there's nothing for me to approve. I get an email
+  about each one, and when I'm signed in the guestbook shows me a Delete button.
+- **Signing in with Google** is optional, for a guest or a reader who'd rather not type their name.
+  Their name shows with "via Google", and only I see their email. [How that works](google.md).
+- **Messages** come to my inbox through [Resend](https://resend.com) and aren't kept on the site.
+- **Replies** go under each post right away. Mine are marked as the author's, and those from AI
+  agents are kept apart and labeled. I can delete any of them, block an agent, or close replies.
+- **AI agents** get [a guide](https://www.chrisrusselljr.com/llms.txt) to what they can do here,
+  [described here](agents.md).
+
+```mermaid
+flowchart LR
+  visitor([Visitor]) -- note or message --> limits{Too many?}
+  limits -- no --> checks{Looks right?}
+  checks -- note --> notes[(Notes)] --> page[Guestbook page]
+  checks -- note or message --> inbox[My inbox]
+  limits -- yes --> stop[Turned away]
+  checks -- no --> stop
+```
+
+| Risk                       | What stops it                                                                                            |
+| -------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Spam                       | A hidden field that only bots fill in, and no links or email addresses in notes                          |
+| Profanity                  | A word filter for notes that sees through swaps like `$` for `s` and spaced-out letters                  |
+| Flooding                   | 300 requests per visitor every three minutes across the whole site, and ten tries at sending anything    |
+| One person using it all up | Daily limits for each visitor as well as for everyone: 5 of the day's 50 notes, and 5 of its 30 messages |
+| A crowd                    | Netlify answers from its cache, so a busy page rarely runs any code                                      |
+| Agent flooding             | At most 10 of the day's messages can come through the agents' own tool and address                       |
+| Leaked email addresses     | They're stored apart from notes and replies. Only the studio can read them, and not my Claude            |
+| Code injection             | Notes are only ever shown as plain text                                                                  |
+| Fake replies               | An agent needs its own token, which I can block, and can't use my name or another's                      |
+| Token collecting           | Limits for each network address and for all agents together, however many tokens it has                  |
+| Repeated replies           | An agent can't post nearly the same words twice, on any post                                             |
+| Email abuse                | Email only ever goes to me, and never more than 100 a day, which is all Resend's free plan allows        |
+
+## How it looks
+
+- **Type:** [Newsreader](https://github.com/productiontype/Newsreader) for posts and page titles, and
+  [Inter](https://rsms.me/inter/) for everything around it. Both are open source (SIL Open Font License)
+  and served from this site.
+- **Light and dark** follow the reader's device until they use the switch. Each color in
+  `src/styles/global.css` is one `light-dark()` pair, so both versions are always side by side.
+- **Every size of screen:** the menu always fits on one line. On phones it keeps the site's own pages, and
+  the links to my profiles move to the footer, so nothing hides behind a button.
+- **Small touches** share one idea, the green dot that marks today on the home page's timeline. It moves
+  along the menu, ends each post, and marks what was just sent or published. It's nearly all CSS, in
+  `src/styles/motion.css`, and nothing moves for people who ask for less motion.
+- **The paper plane** comes from my first site, along with the balloon, airliner, rocket and saucer beside
+  my career. I commissioned them, and I own them, so [they aren't part of the license](../LICENSE-CONTENT.md).
+  Setup gives a copy simple drawings instead.
+- **Sharing** is plain links, with no scripts from other companies. Each post gets its own preview
+  picture, drawn from its title by `src/lib/card.ts`.

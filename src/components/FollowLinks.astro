@@ -7,8 +7,12 @@ Follow me on{" "}
 <a href={LINKEDIN} rel="me" target="_blank" data-count="follow-linkedin">
   LinkedIn
 </a>
-{" or "}
-<a href={X} rel="me" target="_blank" data-count="follow-x">
-  X
-</a>
+{X && (
+  <>
+    {" or "}
+    <a href={X} rel="me" target="_blank" data-count="follow-x">
+      X
+    </a>
+  </>
+)}
 for more.

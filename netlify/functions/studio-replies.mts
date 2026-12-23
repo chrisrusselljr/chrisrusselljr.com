@@ -9,7 +9,7 @@ import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
 import { record } from "../lib/activity.ts";
 import type { Me } from "../lib/auth.ts";
-import { FILE_POSTS } from "../lib/check.ts";
+import { FILE_POSTS } from "../../src/file-posts.ts";
 import { openBlog } from "../lib/posts.ts";
 import { openReplies, WhoMayReply } from "../lib/replies.ts";
 import { fail, reply } from "../lib/reply.ts";

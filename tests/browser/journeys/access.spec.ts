@@ -1,12 +1,13 @@
 /** Getting around without a mouse, or without seeing the page. */
 import { expect, type Page, test } from "@playwright/test";
 import { forgetLimits } from "../fixtures.ts";
+import { POST } from "../../posts.ts";
 
 const PAGES = [
   "/",
   "/resume/",
   "/blog/",
-  "/blog/empowerment/",
+  `/blog/${POST}/`,
   "/guestbook/",
   "/message/",
   "/privacy/",
@@ -31,6 +32,8 @@ test("the menu can be skipped, and a note signed, with only a keyboard", async (
   await page.keyboard.press("Enter");
 
   const text = `Signed without a mouse on ${project.name}`;
+  await tab(page, browserName);
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeFocused();
   await tab(page, browserName);
   await expect(page.getByLabel("Your name")).toBeFocused();
   await page.keyboard.type("Ada");

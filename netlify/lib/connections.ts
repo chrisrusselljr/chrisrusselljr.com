@@ -31,7 +31,7 @@ import {
 } from "./auth.ts";
 import { openBlobs } from "./posts.ts";
 import { Refused } from "./studio.ts";
-import { tidyLine } from "./submissions.ts";
+import { tidyLine } from "./moderation.ts";
 
 const CODE_SECONDS = 60;
 const ACCESS_SECONDS = 60 * 60;

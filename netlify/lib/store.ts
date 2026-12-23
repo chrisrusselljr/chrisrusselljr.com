@@ -3,6 +3,7 @@
  *
  *   notes/<time>_<id>    a note
  *   emails/<id>          an address someone left with their note. lib/addresses.ts explains it
+ *   owners/...           whose Google account a note came from. lib/owners.ts explains it
  *   deleted/...          notes deleted in the last 30 days. lib/trash.ts explains it
  *   daily/<day>/...      what has been used of each daily limit. lib/slots.ts explains it
  */
@@ -12,6 +13,7 @@ import type { Context } from "@netlify/functions";
 import { openAddresses } from "./addresses.ts";
 import { refreshCache } from "./cache.ts";
 import { openLimits } from "./slots.ts";
+import { openOwners } from "./owners.ts";
 import { openTrash } from "./trash.ts";
 
 export interface Note {
@@ -20,6 +22,8 @@ export interface Note {
   createdAt: string;
   /** The company whose AI agent wrote it, when lib/signature.ts could prove that. */
   verifiedAs?: string;
+  /** Whether they signed in with Google, so the name is the one on their account. */
+  signedIn?: boolean;
 }
 
 /** Marks the cached copy of the notes, so that adding or deleting one can clear it. */
@@ -35,6 +39,7 @@ export function openStore(context: Context) {
     consistency: "strong",
   });
   const trash = openTrash(store, PREFIX);
+  const owners = openOwners(store);
 
   return {
     /** Newest first. Ids start with an ISO date, so sorting them sorts by time. */
@@ -67,6 +72,7 @@ export function openStore(context: Context) {
     /** Says whether there was a note to delete. */
     async remove(id: string) {
       await store.delete(`emails/${id}`);
+      await owners.forgetOwner(id);
       const existed = await trash.moveIn(PREFIX + id);
       await refreshCache(GUESTBOOK_TAG);
       return existed;
@@ -82,6 +88,7 @@ export function openStore(context: Context) {
     },
 
     ...openAddresses(store),
+    ...owners,
     ...openLimits(store),
   };
 }

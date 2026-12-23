@@ -1,0 +1,112 @@
+---
+// Asks once whether I can remember someone. Until they say yes there's no cookie, and the page works
+// the same whatever they say. The two buttons look alike, because a no should be as easy as a yes.
+---
+
+<aside id="remember-me" aria-labelledby="remember-me-title" hidden>
+  <h2 id="remember-me-title">Can I remember you?</h2>
+  <p>
+    With your yes, a cookie lets me keep what you read and click here, starting with this page, plus
+    your city and device, so I can see what brings people back. If you give me your email, I’ll link
+    it. Only I see this, and you can <a href="/privacy/">undo it</a> at any time.
+  </p>
+  <div>
+    <button type="button" class="plain" data-answer="yes">
+      Yes, remember me
+    </button>
+    <button type="button" class="plain" data-answer="no">
+      No, thanks
+    </button>
+  </div>
+  <p role="status"></p>
+</aside>
+
+<script>
+  import { sendAnswer, shouldAsk } from "../lib/remember";
+
+  const notice = document.querySelector<HTMLElement>("#remember-me")!;
+  const status = notice.querySelector<HTMLElement>("[role=status]")!;
+
+  // A moment later, so that it doesn't compete with the page itself.
+  if (shouldAsk() && location.pathname !== "/privacy/") {
+    setTimeout(() => (notice.hidden = false), 1500);
+  }
+  for (const button of notice.querySelectorAll<HTMLButtonElement>("[data-answer]")) {
+    button.addEventListener("click", async () => {
+      status.textContent = "";
+      try {
+        await sendAnswer(button.dataset.answer as "yes" | "no");
+        notice.hidden = true;
+      } catch (error) {
+        status.textContent = (error as Error).message;
+      }
+    });
+  }
+</script>
+
+<style>
+  aside {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 4;
+    width: min(380px, calc(100vw - 32px));
+    padding: 20px 22px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--raised);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+    animation: arrive 0.3s ease-out;
+  }
+  aside[hidden] {
+    display: none;
+  }
+  h2 {
+    font: 500 21px/1.3 var(--serif);
+  }
+  p {
+    margin-top: 6px;
+    color: var(--quiet);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  button {
+    justify-content: center;
+    justify-self: stretch;
+    padding: 0 8px;
+  }
+  [role="status"]:empty {
+    display: none;
+  }
+  /* On a narrow screen there's only room for one of them at the bottom. */
+  @media (max-width: 1100px) {
+    aside:not([hidden]) ~ :global(#toast) {
+      top: 16px;
+      bottom: auto;
+    }
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+  @media (max-width: 480px) {
+    aside {
+      right: 16px;
+      bottom: 16px;
+      padding: 16px 18px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    aside {
+      animation: none;
+    }
+  }
+</style>
