@@ -131,6 +131,7 @@ function writeConfig(answers: Record<string, string>) {
     LINKEDIN: answers.linkedin,
     X: answers.x,
     GITHUB: answers.github,
+    INDEXNOW_KEY: crypto.randomUUID(),
     TAGLINE: job,
     DESCRIPTION: `${work} This is my site, with my resume and writing.`,
     SUMMARY: `${work} Read about my work, see my resume, and get in touch.`,
@@ -155,6 +156,15 @@ function copyStarter(from: string, to: string, answers: Record<string, string>) 
     return isCode ? JSON.stringify(answers[key]).slice(1, -1) : answers[key];
   });
   writeFileSync(to, text);
+}
+
+function removeProfile(network: string) {
+  const resume = JSON.parse(readFileSync("public/resume.json", "utf8"));
+  const { basics } = resume;
+  basics.profiles = basics.profiles.filter((profile: { network: string }) => {
+    return profile.network !== network;
+  });
+  writeFileSync("public/resume.json", JSON.stringify(resume));
 }
 
 function replacePosts(answers: Record<string, string>) {
@@ -196,6 +206,7 @@ writeConfig(answers);
 replacePosts(answers);
 copyStarter("home.ts", "src/home.ts", answers);
 copyStarter("resume.json", "public/resume.json", answers);
+if (!answers.x) removeProfile("X");
 copyStarter("README.md", "README.md", answers);
 // The drawings keep their names, because the pages ask for them by name.
 cpSync(join(STARTER, "craft"), "src/craft", { recursive: true });

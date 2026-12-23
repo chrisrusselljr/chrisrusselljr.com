@@ -2,9 +2,14 @@
 import { createHmac, randomBytes } from "node:crypto";
 import type { getStore } from "@netlify/blobs";
 
+const DAY = 24 * 60 * 60 * 1000;
+
 type Store = ReturnType<typeof getStore>;
 
 export type Limits = ReturnType<typeof openLimits>;
+
+/** Until every daily limit starts over, at midnight UTC. */
+export const secondsLeftToday = () => Math.ceil((DAY - (Date.now() % DAY)) / 1000);
 
 /** Today's limits, kept in a store under daily/<day>/ and deleted once the day is over. */
 export function openLimits(store: Store) {

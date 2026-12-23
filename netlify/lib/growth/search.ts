@@ -1,15 +1,18 @@
 /**
- * Reads how often Google Search shows and brings people to each page, from my Search Console.
+ * Reads how often Google Search shows and brings people to each page, from my Search Console, and sends
+ * it the posts' sitemap again when I publish.
  *
- * I connect it with a button on the growth page: I sign in to Google and allow this site to read Search
- * Console, and nothing else. It's the same Google client that visitors sign in with, but only this asks
- * for that, so they're never asked for more than their name and email. What Google gives me for it is
- * kept locked (lock, below), so a copy of the store can't read anything.
+ * I connect it with a button on the growth page: I sign in to Google and let this site use Search
+ * Console. Google has no narrower permission for sending a sitemap than one to manage Search Console, so
+ * resubmitSitemap() is the only thing here that may change anything. It's the same Google client that
+ * visitors sign in with, but only this asks for that, so they're never asked for more than their name and
+ * email. What Google gives me for it is kept locked (lock, below), so a copy of the store can't use it.
  *
- * A service account's key in GOOGLE_SEARCH_KEY works too, when nothing is connected.
+ * A connection from before that, or a service account's key in GOOGLE_SEARCH_KEY, can only read.
  */
 import { createHash } from "node:crypto";
 import { CompactEncrypt, compactDecrypt, importPKCS8, SignJWT } from "jose";
+import { SITE } from "../../../src/config.ts";
 import {
   cookie,
   newSecret,
@@ -24,6 +27,7 @@ import { settings } from "../visitors/google.ts";
 import { type Found, openGrowth, Problem, type Source } from "./growth.ts";
 
 const READ_ONLY = "https://www.googleapis.com/auth/webmasters.readonly";
+const READ_AND_SEND = "https://www.googleapis.com/auth/webmasters";
 const TOKENS = "https://oauth2.googleapis.com/token";
 const TRIP = "__Host-search";
 const TRIP_SECONDS = 10 * 60;
@@ -66,7 +70,7 @@ export async function leaveForSearch(request: Request, site: Site) {
     client_id: client().id,
     redirect_uri: returnAddress(request),
     response_type: "code",
-    scope: READ_ONLY,
+    scope: READ_AND_SEND,
     state: trip.state,
     code_challenge: createHash("sha256").update(trip.verifier).digest("base64url"),
     code_challenge_method: "S256",
@@ -101,8 +105,8 @@ export async function finishSearch(
     },
     "Google didn’t accept that. Please connect it again.",
   );
-  if (!refresh_token || !scope?.split(" ").includes(READ_ONLY)) {
-    throw new Problem("Google didn’t let the site read Search Console. Please connect it again.");
+  if (!refresh_token || !scope?.split(" ").includes(READ_AND_SEND)) {
+    throw new Problem("Google didn’t let the site use Search Console. Please connect it again.");
   }
   const property = await findProperty(access_token);
   if (!property) {
@@ -110,7 +114,7 @@ export async function finishSearch(
       "That Google account can’t see this site in Search Console. Connect it again with the one that can.",
     );
   }
-  await openGrowth(site).saveSearchLock(await lock(refresh_token, site));
+  await openGrowth(site).saveSearchLock(await lock(refresh_token, site), { canSubmit: true });
   return cookie(TRIP, "", 0);
 }
 
@@ -157,9 +161,27 @@ export async function readSearch(site: Site, { numbers: known }: Source): Promis
   return { numbers };
 }
 
+/**
+ * Asks Google to read the posts' sitemap again. Returns false when it isn't connected in a way that
+ * allows that. Then Google still finds new posts, only later, because robots.txt lists the sitemap.
+ */
+export async function resubmitSitemap(site: Site) {
+  if (!(await openGrowth(site).canSubmitSitemap())) return false;
+  const token = await getToken(site);
+  const property = token && (await findProperty(token));
+  if (!property) throw new Error("this site isn't in that Search Console");
+  const sitemap = encodeURIComponent(`${SITE}/blog/sitemap.xml`);
+  await send(token, `/${encodeURIComponent(property)}/sitemaps/${sitemap}`, "PUT");
+  return true;
+}
+
 async function ask<T>(token: string, path: string, body?: object): Promise<T> {
+  return (await send(token, path, body ? "POST" : "GET", body)).json();
+}
+
+async function send(token: string, path: string, method: string, body?: object) {
   const response = await fetch(`https://www.googleapis.com/webmasters/v3/sites${path}`, {
-    method: body ? "POST" : "GET",
+    method,
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT),
@@ -168,7 +190,7 @@ async function ask<T>(token: string, path: string, body?: object): Promise<T> {
     throw new Problem("Google said no. Check that the Search Console API is on in Google Cloud.");
   }
   if (!response.ok) throw new Error(`Google Search answered ${response.status}`);
-  return response.json();
+  return response;
 }
 
 /** This site's name in Search Console, if whoever the token is for can see its numbers. */
@@ -187,7 +209,7 @@ async function findProperty(token: string) {
     );
 }
 
-/** A token that can only read Search Console, for an hour. Null when nothing is set up. */
+/** A token for Search Console, for an hour. Null when nothing is set up. */
 async function getToken(site: Site) {
   const locked = await openGrowth(site).readSearchLock();
   if (locked) {
