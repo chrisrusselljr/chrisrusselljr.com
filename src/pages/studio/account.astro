@@ -165,12 +165,16 @@ import Studio from "../../layouts/Studio.astro";
     return row;
   }
 
-  function passwordRow(hasPasskey: boolean) {
-    const about = hasPasskey
-      ? "Still works. Once you’ve used a passkey, turn it off so that a leak can’t let anyone in."
-      : "Still works. You can turn it off once you have a passkey.";
+  function passwordRow(state: "on" | "off", hasPasskey: boolean) {
+    const isOn = state === "on";
+    const about = !isOn
+      ? "Off, so nobody can use it. If you ever lose every passkey, set a new GUESTBOOK_KEY in Netlify and deploy. That’s your new password, and it lets you back in."
+      : hasPasskey
+        ? "On. Once you’ve used a passkey, turn it off so that a leak can’t let anyone in."
+        : "On. You can turn it off once you have a passkey.";
     const row = make("li", {}, make("div", {}, "Password", make("small", {}, about)));
-    if (hasPasskey) {
+    if (!isOn) row.append(turnOnButton());
+    else if (hasPasskey) {
       row.append(
         removeButton("Turn off the password", {
           question: "Turn it off? You’ll need a passkey from now on.",
@@ -180,6 +184,18 @@ import Studio from "../../layouts/Studio.astro";
       );
     }
     return row;
+  }
+
+  function turnOnButton() {
+    const button = make("button", { type: "button", className: "quiet" }, "Turn on the password");
+    button.addEventListener("click", () =>
+      attempt(async () => {
+        if (!confirm("Turn it back on? Anyone who knows it could sign in as you.")) return;
+        await call("PUT", "account/password");
+        await load();
+      }),
+    );
+    return button;
   }
 
   async function load() {
@@ -197,7 +213,7 @@ import Studio from "../../layouts/Studio.astro";
     find("#how").textContent = inUse ? `${inUse.label}, on this browser` : "On this browser";
 
     const ways = here.map((key) => passkeyRow(key, key === inUse, here.length === 1));
-    if (account.password) ways.push(passwordRow(here.length > 0));
+    if (account.password) ways.push(passwordRow(account.password, here.length > 0));
     find("#ways").replaceChildren(...ways);
     find("#advice").textContent = ADVICE[here.length] ?? "";
     const apps = connections.filter(({ expires }) => !expires);

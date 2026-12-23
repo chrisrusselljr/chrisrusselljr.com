@@ -23,8 +23,8 @@ export interface Account extends SignedIn {
   passkeys: Passkey[];
   /** How this browser signed in. An older session doesn't say which passkey it was. */
   signedInWith: { by: Way; passkey?: string };
-  /** Whether my password still works. */
-  password: boolean;
+  /** Whether my password works. Nobody else has one. */
+  password: "on" | "off" | null;
 }
 /** What the server wants a new passkey to be. */
 export interface NewPasskey {

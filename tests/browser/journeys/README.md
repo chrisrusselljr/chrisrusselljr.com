@@ -29,7 +29,7 @@ If you add something to the site, add its journey here.
 |                                   | Deletes notes and replies, blocks an agent, and closes replies                            | [site](../site.spec.ts), [replies](../replies.spec.ts)           |
 |                                   | Sees who's reading                                                                        | [stats](../stats.spec.ts)                                        |
 |                                   | Looks up what one reader or AI agent did, and deletes a reader                            | [readers](../readers.spec.ts)                                    |
-|                                   | Signs in with the password, adds a passkey, and turns the password off                    | [people](people.spec.ts)                                         |
+|                                   | Signs in with the password, adds a passkey, and turns the password off, and back on       | [people](people.spec.ts)                                         |
 |                                   | Gets around the studio on a phone, from its menu                                          | [people](people.spec.ts)                                         |
 |                                   | Makes an access token for a script, uses it, and deletes it                               | [people](people.spec.ts)                                         |
 |                                   | Invites someone, changes what they can do, sees what they did, and removes them           | [people](people.spec.ts)                                         |

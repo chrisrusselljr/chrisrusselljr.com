@@ -108,7 +108,7 @@ test("I make an access token for a script, and delete it", async ({ page }, { pr
   expect((await use()).status()).toBe(401);
 });
 
-test("once I've used a passkey I can turn my password off", async ({ page }) => {
+test("once I've used a passkey I can turn my password off, and back on", async ({ page }) => {
   test.slow();
   page.on("dialog", (dialog) => dialog.accept());
   await signIn(page, "/studio/account/");
@@ -134,8 +134,12 @@ test("once I've used a passkey I can turn my password off", async ({ page }) => 
 
   // An earlier browser's run may have turned it off already.
   const turnOff = page.getByRole("button", { name: "Turn off the password" });
+  const turnOn = page.getByRole("button", { name: "Turn on the password" });
   if (await turnOff.isVisible()) await turnOff.click();
-  await expect(turnOff).toBeHidden(SLOW);
+  await turnOn.click(SLOW);
+  await turnOff.click(SLOW);
+  await expect(turnOn).toBeVisible(SLOW);
+  await expect(page.getByText("If you ever lose every passkey")).toBeVisible();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByText("Use a password").click();
   await page.getByLabel("Password").fill(PASSWORD);

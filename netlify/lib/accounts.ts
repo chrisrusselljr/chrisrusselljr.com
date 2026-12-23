@@ -212,8 +212,8 @@ export function openAccounts(site: Pick<Context, "deploy">) {
       const condition = entry?.etag ? { onlyIfMatch: entry.etag } : { onlyIfNew: true as const };
       await blobs.setJSON(`password/${host}`, { hash, isOff: false }, condition);
     },
-    turnOffPassword: (host: string, hash: string) =>
-      blobs.setJSON(`password/${host}`, { hash, isOff: true }),
+    switchPassword: (host: string, hash: string, isOff: boolean) =>
+      blobs.setJSON(`password/${host}`, { hash, isOff }),
 
     /** Random, made the first time it's needed, and never shown to anyone. */
     async signingSecret(): Promise<string> {
