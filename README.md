@@ -1,13 +1,15 @@
 # chrisrusselljr.com
 
-My personal site: a few pages, a blog I can write from Claude, a guestbook, and a public MCP server for
-AI agents. Built with [Astro](https://astro.build) and TypeScript, and hosted on
-[Netlify](https://www.netlify.com). There's no database to run.
+[![Check](https://github.com/chrisrusselljr/chrisrusselljr.com/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/chrisrusselljr/chrisrusselljr.com/actions/workflows/check.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-<a href="https://www.chrisrusselljr.com"><img src="docs/home.png" width="520" alt="The home page: a photo, a short introduction and a work history"></a>
+**[My personal site](https://www.chrisrusselljr.com), built for people and AI agents alike.** I write posts
+in my own studio or from Claude, and visiting agents get a public MCP server of their own. It's
+[Astro](https://astro.build) and TypeScript on [Netlify](https://www.netlify.com), with no database to
+run.
 
-**You're welcome to use it for your own site.** One command swaps my details for yours: see
-[Make it yours](#make-it-yours).
+<a href="https://www.chrisrusselljr.com"><img src="docs/home.png" height="300" alt="The home page: a photo, a short introduction and a work history"></a>
+<a href="docs/studio.md"><img src="docs/studio.png" height="300" alt="The writing studio: an editor on the left, and the page readers will see on the right"></a>
 
 ## What's in it
 
@@ -32,6 +34,21 @@ flowchart LR
 
 Each page linked above says how that part works, why I built it that way, and what stops people from
 abusing it.
+
+## Where to start reading
+
+If you only have a few minutes for the code, these show the most:
+
+- **[Tools for Claude](netlify/lib/studio-tools/index.ts):** an MCP server that only offers an app the
+  tools it was given the right to use.
+- **[Who's asking](netlify/lib/accounts/auth.ts):** sessions and signed tokens, written so that a copy of
+  the store can't sign anyone in.
+- **[Proving which agent it is](netlify/lib/agents/signature.ts):** checks an AI agent's signature against
+  its company's published keys.
+- **[Opening other people's links](netlify/lib/http/public-web.ts):** fetches an address that an AI gives,
+  without letting it reach the server's own network.
+- **[Every journey](tests/browser/journeys/README.md):** what people and agents do here, each with the
+  browser test that does it.
 
 ## Make it yours
 
@@ -75,46 +92,43 @@ real email. GitHub runs all of these on every pull request, and also sets up a c
 check that it still works. [Every journey through the site](tests/browser/journeys/README.md), for
 people and for AI agents, is listed with the test that takes it.
 
-Uploading an image always fails on a local copy, with "Use a JPEG, PNG, WebP or GIF image". Netlify's
-local tools read every upload as text, which breaks the file. It works on the site.
-
 ## Where things are
 
 ```
-src/config.ts             who the site belongs to
-src/home.ts               the home page's words
-src/pages/                one file per page, with the older posts in blog/
-src/components/, layouts/ what pages share
-src/craft/                the paper plane and the others that fly, which aren't free to reuse
-src/studio/               the editor and its preview, which run in the browser
-src/styles/               colors, type, and the text of posts
-netlify/functions/        the API: one file per address
-netlify/lib/              the rules behind it: checks, storage, email, accounts, posts and stats
-netlify/edge-functions/   counts visits by AI agents, and gives them Markdown
-public/resume.json        my resume, for the page and for AI agents
+src/                      the site
+  config.ts, home.ts        who it belongs to, and the home page's words
+  pages/                    one file per page, with the older posts in blog/
+  components/, layouts/     what pages share
+  lib/, scripts/            code that pages share, on the server and in the browser
+  studio/                   the editor and the other private pages, in the browser
+  styles/                   colors, type, motion, and the text of posts
+  craft/                    the paper plane and the others that fly, which aren't free to reuse
+netlify/
+  functions/                the API: one short file for each group of addresses
+  edge-functions/           counts visits by AI agents, and gives them Markdown
+  lib/                      the rules behind the API
+    accounts/                 passkeys, sessions, roles, and the apps people connect
+    agents/                   what visiting AI agents can do, and how they're recognized
+    growth/                   followers, stars and posts elsewhere
+    http/                     requests, replies, caching, and opening other sites safely
+    posts/                    drafts, publishing, Markdown and images
+    stats/                    page views, and readers who said I can remember them
+    storage/                  daily limits, and 30 days to undo a delete
+    studio-tools/             what Claude can do in the studio
+    visitors/                 the guestbook, replies, messages and Google sign-in
+public/                   files served as they are, with my resume in resume.json
 scripts/                  the setup command, and the starters it puts in place
-tests/                    server tests, browser tests in browser/, and page speed in speed/
+tests/                    API tests, browser tests in browser/, and page speed in speed/
+docs/                     how each part works, and why
 ```
 
-## Settings
+The settings it needs are in [docs/settings.md](docs/settings.md).
 
-| Variable                | What it does                                                                                           |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ |
-| `GUESTBOOK_KEY`         | My password, until I turn it off. It also signs what apps use, so keep it set. At least 12 characters. |
-| `RESEND_API_KEY`        | Lets the site email me. Without it, notes still post but messages can't be sent.                       |
-| `GOOGLE_SIGN_IN_ID`     | The client's ID from Google. Without it and the secret, nobody is offered a Google sign-in.            |
-| `GOOGLE_SIGN_IN_SECRET` | That client's secret.                                                                                  |
-| `GOOGLE_SEARCH_KEY`     | A service account's JSON key, to read how often Google shows the site. Optional.                       |
-| `ZERNIO_API_KEY`        | Reads my LinkedIn followers and impressions, once I've connected LinkedIn. Optional.                   |
-| `X_API_TOKEN`           | Reads my X followers and posts, once a day, for a few cents. Optional.                                 |
-| `GITHUB_STATS_TOKEN`    | A token that can read my repositories' views and clones. Stars and followers work without it.          |
+## How it was built
 
-Set them in Netlify under **Project configuration > Environment variables**. New values take effect on
-the next deploy.
-
-The [Resend](https://resend.com) account must use the address in `src/config.ts`, because its free
-sender can [only write to the account's owner](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain).
-Give the key sending access only.
+I built it with [Claude Code](https://claude.com/claude-code). I decide what it should do and how it should
+feel, and Claude writes most of the code. Changes go through pull requests, and GitHub runs the tests on
+each one.
 
 ## License
 

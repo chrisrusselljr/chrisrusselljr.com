@@ -54,6 +54,11 @@ open them, so keep three there if you want to run the tests. New posts are easie
    domain or the `netlify.app` one. You can only sign in to the studio there.
 5. Open `/studio/`, sign in with the password and add a passkey. Then you can turn the password off.
 
+## On your own computer
+
+Uploading an image always fails on a local copy, with "Use a JPEG, PNG, WebP or GIF image". Netlify's
+local tools read every upload as text, which breaks the file. It works on the site.
+
 ## What's optional
 
 - **Email.** Without `RESEND_API_KEY`, notes and replies still post, but you aren't told about them. Only
@@ -64,6 +69,7 @@ open them, so keep three there if you want to run the tests. New posts are easie
 - **Growth numbers.** GitHub's followers and stars need nothing. Google Search and repository views each
   need [a key](growth.md#turn-on-the-optional-numbers).
 - **Claude.** The studio works without it. To connect it, follow the steps at `/studio/account/`.
+- **Everything else** is in the [list of settings](settings.md).
 - **AI agents.** They use the same pages and data as everyone else, so there's nothing to set up.
 
 Storage comes with Netlify and belongs to your project. A copy never shares notes, posts, sign-ins or
