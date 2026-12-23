@@ -1,6 +1,7 @@
 ---
 // Roughly how a draft's link will look when it's shared on X and LinkedIn. They change their
 // designs without saying so, so this is a close copy and not a promise.
+import { DOMAIN } from "../../../../config";
 import { openPreview } from "../../../../lib/preview.ts";
 import { curlQuotes } from "../../../../lib/text";
 
@@ -12,7 +13,6 @@ if (!preview.post) return Astro.redirect(preview.goTo);
 const { post, pass } = preview;
 
 const title = curlQuotes(post.title || "Untitled");
-const domain = Astro.site!.hostname.replace(/^www\./, "");
 const card = `/studio/preview/${post.id}/card.png${pass ? `?pass=${pass}` : ""}`;
 ---
 
@@ -30,7 +30,7 @@ const card = `/studio/preview/${post.id}/card.png${pass ? `?pass=${pass}` : ""}`
         <img src={card} alt="" />
         <span>{title}</span>
       </div>
-      <p>From {domain}</p>
+      <p>From {DOMAIN}</p>
     </div>
 
     <h1>LinkedIn, in an ordinary post</h1>
@@ -38,7 +38,7 @@ const card = `/studio/preview/${post.id}/card.png${pass ? `?pass=${pass}` : ""}`
       <img src={card} alt="" />
       <div>
         <h2>{title}</h2>
-        <p>{domain}</p>
+        <p>{DOMAIN}</p>
       </div>
     </div>
 
@@ -47,7 +47,7 @@ const card = `/studio/preview/${post.id}/card.png${pass ? `?pass=${pass}` : ""}`
       <img src={card} alt="" />
       <div>
         <h2>{title}</h2>
-        <p>{domain}</p>
+        <p>{DOMAIN}</p>
       </div>
     </div>
   </body>

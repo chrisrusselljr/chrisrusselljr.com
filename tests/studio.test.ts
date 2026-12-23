@@ -20,6 +20,7 @@ import upload from "../netlify/functions/upload.mts";
 import { findHeading } from "../netlify/lib/pictures.ts";
 import { renderMarkdown } from "../netlify/lib/markdown.ts";
 import { imageMarkdown } from "../netlify/lib/save-image.ts";
+import { REPLY_AS_OWNER } from "../netlify/lib/tools.ts";
 import { openTrash } from "../netlify/lib/trash.ts";
 import { openBlobs, openBlog } from "../netlify/lib/posts.ts";
 import { openReplies } from "../netlify/lib/replies.ts";
@@ -28,6 +29,8 @@ import { openStore } from "../netlify/lib/store.ts";
 import { FORMATS } from "../src/studio/formats.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
+import { OWNER } from "../src/config.ts";
+import { POST } from "./posts.ts";
 
 const ORIGIN = "https://site.test";
 const PASSWORD = "only-used-in-these-tests";
@@ -219,7 +222,7 @@ test("an earlier version can be brought back, and so can what it replaced", asyn
   assert.deepEqual([theirs.post.editedBy, theirs.post.note], ["Claude", note]);
 
   const [mine] = await history();
-  assert.equal(mine.editedBy, "Chris");
+  assert.equal(mine.editedBy, OWNER);
   const { data: restored } = await call(posts, "POST", "/", {
     cookie,
     params: { ...params, action: "restore" },
@@ -243,7 +246,7 @@ test("a post needs its details and an address of its own", async () => {
     (await act(cookie, await draft(cookie, { title: "Only this" }), "publish")).status,
     409,
   );
-  const taken = await draft(cookie, { ...READY, slug: "empowerment" });
+  const taken = await draft(cookie, { ...READY, slug: POST });
   assert.equal((await act(cookie, taken, "publish")).status, 409);
   await act(cookie, await draft(cookie), "publish");
   assert.equal((await act(cookie, await draft(cookie), "publish")).status, 409);
@@ -319,7 +322,7 @@ test("Claude can bring back an earlier version, or a draft it deleted", async ()
   });
   // A copy is only kept every ten minutes, or when someone else takes over.
   const cookie = await signIn();
-  const changes = { body: "Chris was here." };
+  const changes = { body: "I was here." };
   const params = { id };
   await call(posts, "PUT", "/", { cookie, params, body: { version: second.version, changes } });
 
@@ -391,13 +394,13 @@ test("Claude can look after replies: answer, block an agent, undo it, and close 
   const use = await claude();
   const store = openReplies(contextFor());
   const list = async () => (await use("list_replies")).data;
-  const answer = { post: `${ORIGIN}/blog/empowerment/`, message: "Thanks for reading." };
-  assert.equal((await use("reply_as_chris", answer)).data.kind, "author");
-  assert.match((await use("reply_as_chris", { ...answer, post: "nope" })).text, /no such post/);
+  const answer = { post: `${ORIGIN}/blog/${POST}/`, message: "Thanks for reading." };
+  assert.equal((await use(REPLY_AS_OWNER, answer)).data.kind, "author");
+  assert.match((await use(REPLY_AS_OWNER, { ...answer, post: "nope" })).text, /no such post/);
 
   const agent = (await store.findAgent((await store.addAgent("Bot"))!))!.id;
   const createdAt = new Date().toISOString();
-  await store.add("empowerment", { name: "Bot", message: "Hi", createdAt, kind: "agent", agent });
+  await store.add(POST, { name: "Bot", message: "Hi", createdAt, kind: "agent", agent });
   assert.equal((await list()).agents[0].name, "Bot");
   await use("set_agent_blocked", { agent, blocked: true });
   assert.equal((await list()).replies.length, 1);

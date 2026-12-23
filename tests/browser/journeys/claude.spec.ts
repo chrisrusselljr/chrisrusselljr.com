@@ -132,7 +132,7 @@ test("Claude adds a picture to a draft and checks how it looks, in a browser of 
   expect(command).toContain("Content-Type: image/");
   const uploaded = await own.request.post(url, {
     // Netlify's local server decodes images from base64 without having encoded them first.
-    data: readFileSync("docs/studio.png", "base64"),
+    data: readFileSync("public/images/share.png", "base64"),
     headers: { "Content-Type": "image/png" },
   });
   expect(uploaded.ok(), await uploaded.text()).toBe(true);
