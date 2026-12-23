@@ -39,7 +39,11 @@ export default async function pictures(request: Request, context: Context): Prom
   const { part, atOnce, ...screen } = DEVICES[device];
   const browser = await openBrowser(context);
   try {
-    const page = await browser.newPage({ ...screen, colorScheme: theme });
+    const page = await browser.newPage({
+      ...screen,
+      colorScheme: theme,
+      reducedMotion: "reduce", // so that videos show their posters
+    });
     page.setDefaultTimeout(PATIENCE);
     // A picture from another site could tell that site about the draft, so it's left out.
     await page.route("**/*", (route) =>
@@ -50,7 +54,10 @@ export default async function pictures(request: Request, context: Context): Prom
       // Pictures further down only load once they're needed.
       const images = [...document.images];
       for (const image of images) image.loading = "eager";
-      await Promise.all(images.map((image) => image.decode().catch(() => {})));
+      const posters = [...document.querySelectorAll("video")].map(({ poster }) =>
+        Object.assign(new Image(), { src: poster }),
+      );
+      await Promise.all([...images, ...posters].map((image) => image.decode().catch(() => {})));
       // Code uses a font that readers' devices have, and Netlify's servers don't.
       const mono = new FontFace("Menlo", "url(/fonts/RobotoMono.woff2)");
       await mono.load().then(

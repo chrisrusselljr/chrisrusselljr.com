@@ -3,8 +3,10 @@
  * check what must never happen: strangers writing, and drafts being readable.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, mock, test } from "node:test";
+import { crc32 } from "node:zlib";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import { MarkdownManager } from "@tiptap/markdown";
@@ -19,11 +21,12 @@ import posts from "../netlify/functions/studio-posts.mts";
 import upload from "../netlify/functions/upload.mts";
 import { findHeading } from "../netlify/lib/posts/pictures.ts";
 import { renderMarkdown } from "../netlify/lib/posts/markdown.ts";
-import { imageMarkdown } from "../netlify/lib/posts/save-image.ts";
+import { isAnimated } from "../netlify/lib/posts/images.ts";
+import { imageMarkdown, saveImage } from "../netlify/lib/posts/save-image.ts";
 import { REPLY_AS_OWNER } from "../netlify/lib/studio-tools/visitors.ts";
 import { openTrash } from "../netlify/lib/storage/trash.ts";
 import { openBlobs, openBlog } from "../netlify/lib/posts/posts.ts";
-import { openReplies } from "../netlify/lib/visitors/replies.ts";
+import { findThread, openReplies } from "../netlify/lib/visitors/replies.ts";
 import { session } from "../netlify/lib/accounts/session.ts";
 import { openStore } from "../netlify/lib/visitors/notes.ts";
 import { FORMATS } from "../src/studio/formats.ts";
@@ -147,6 +150,15 @@ async function claude(canPublish = true) {
   const { trade } = await connect(await signIn(), canPublish);
   const token = (await trade()).data.access_token;
   return (name: string, args: object = {}) => useTool(token, name, args);
+}
+
+/** Presses "Approve this version" for me, and returns the version that apps can publish. */
+async function approve(id: string): Promise<string> {
+  const cookie = await signIn();
+  const { data } = await call(posts, "GET", "/", { cookie, params: { id } });
+  const { status, data: approved } = await act(cookie, data, "approve");
+  assert.equal(status, 200, approved.error);
+  return approved.version;
 }
 
 test("a missing or short password locks the studio", async () => {
@@ -292,7 +304,9 @@ test("Claude can write, preview and publish once connected", async () => {
   assert.equal((await useTool(token, "publish_post", { id, version })).failed, true);
 
   const { data: ready } = await useTool(token, "update_draft", { id, version, ...READY });
-  const { data: live } = await useTool(token, "publish_post", { id, version: ready.version });
+  assert.equal(ready.id, id);
+  const approved = await approve(id);
+  const { data: live } = await useTool(token, "publish_post", { id, version: approved });
   assert.equal(live.publicUrl, "https://site.test/blog/hi/");
 });
 
@@ -373,7 +387,7 @@ test("an edit saved while a draft is being deleted is in the copy that's kept", 
 test("a published post can't be deleted, and a deleted one is gone for good after 30 days", async (t) => {
   const use = await claude();
   const { data: live } = await use("create_draft", READY);
-  await use("publish_post", { id: live.id, version: live.version });
+  await use("publish_post", { id: live.id, version: await approve(live.id) });
   assert.equal((await use("delete_draft", { id: live.id })).failed, true);
 
   const { data } = await use("create_draft", { title: "Old" });
@@ -574,7 +588,7 @@ test("Claude sees what changed since the published post, or between two copies",
   const { data: made } = await use("create_draft", { ...READY, body });
   const { id } = made;
   assert.match((await use("compare_draft", { id })).text, /no earlier copy/);
-  const { data: live } = await use("publish_post", { id, version: made.version });
+  const { data: live } = await use("publish_post", { id, version: await approve(id) });
   assert.equal((await use("compare_draft", { id })).data.same, true);
 
   const title = "A better title";
@@ -627,7 +641,10 @@ test("only an image that nothing could still need can be deleted", async (t) => 
   });
   assert.equal((await use("get_post", { id: first.id })).data.body, "Without it.");
   const { data: shown } = await use("create_draft", { ...READY, body: live.markdown });
-  const { data: out } = await use("publish_post", { id: shown.id, version: shown.version });
+  const { data: out } = await use("publish_post", {
+    id: shown.id,
+    version: await approve(shown.id),
+  });
   await use("update_draft", { id: shown.id, version: out.version, body: "Without it." });
   const { data: gone } = await use("create_draft", { title: "Binned", body: binned.markdown });
   await use("delete_draft", { id: gone.id });
@@ -836,4 +853,393 @@ test("Claude's tokens renew, and stop working once disconnected", async () => {
   assert.equal(status, 401);
   assert.match(headers.get("www-authenticate")!, /oauth-protected-resource"$/);
   assert.equal((await renew(third.refresh_token)).status, 400);
+});
+
+/** Three frames of plain color, as an animated file. */
+async function moving(format: "webp" | "gif", side = 60) {
+  const frames = await Promise.all(
+    ["red", "lime", "blue"].map((background) =>
+      sharp({ create: { width: side, height: side / 2, channels: 3, background } })
+        .png()
+        .toBuffer(),
+    ),
+  );
+  const image = sharp(frames, { join: { animated: true } });
+  return image[format]({ delay: [100, 200, 300] }).toBuffer();
+}
+
+/** A PNG with an extra chunk after its header. Nothing here reads the checksum. */
+function addChunk(png: Buffer, type: string, content: Buffer) {
+  const chunk = Buffer.alloc(content.length + 12);
+  chunk.writeUInt32BE(content.length, 0);
+  chunk.write(type, 4, "latin1");
+  content.copy(chunk, 8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, 8 + content.length)), 8 + content.length);
+  return Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]);
+}
+
+const stored = async (address: string) => {
+  const name = address.slice("/media/".length);
+  const bytes = await openBlobs(contextFor()).get(`images/${name}`, { type: "arrayBuffer" });
+  return Buffer.from(bytes!);
+};
+
+test("an animated picture keeps moving, and the answer says so", async () => {
+  const use = await claude(false);
+  const add = async (bytes: Buffer) =>
+    (await use("add_image", { data: bytes.toString("base64"), alt: "Colors" })).data;
+
+  const { url, animated } = await add(await moving("webp", 2400));
+  assert.equal(animated, true);
+  assert.match(url, /-2000x1000\.webp$/);
+  const { pages, delay } = await sharp(await stored(url)).metadata();
+  assert.deepEqual([pages, delay], [3, [100, 200, 300]]);
+  assert.equal((await add(await moving("gif"))).animated, true);
+
+  const still = await sharp({ create: { width: 8, height: 6, channels: 3, background: "red" } })
+    .png()
+    .toBuffer();
+  assert.equal((await add(still)).animated, false);
+  assert.equal((await add(await sharp(still).gif().toBuffer())).animated, false);
+  assert.equal((await add(await sharp(still).webp().toBuffer())).animated, false);
+
+  // Two frames, says the chunk that makes a PNG an animated one.
+  const frames = Buffer.from("0000000200000000", "hex");
+  const secret = addChunk(still, "tEXt", Buffer.from("Comment\0Filmed at home"));
+  const png = await add(addChunk(secret, "acTL", frames));
+  assert.equal(png.animated, true);
+  assert.match(png.url, /-8x6\.png$/);
+  const kept = await stored(png.url);
+  assert.equal(isAnimated(kept), true);
+  assert.equal(kept.includes("Filmed at home"), false);
+  assert.equal((await sharp(kept).metadata()).width, 8);
+
+  const huge = addChunk(addChunk(still, "acTL", frames), "tEXt", Buffer.alloc(4_000_000));
+  await assert.rejects(saveImage(huge, contextFor()), /over 4 MB/);
+
+  const link = (await use("get_upload_link")).data.url.slice(ORIGIN.length);
+  const send = async (bytes: Buffer) =>
+    (await call(upload, "POST", link, { body: new Uint8Array(bytes) })).data.animated;
+  assert.deepEqual([await send(await moving("webp")), await send(still)], [true, false]);
+
+  // The studio sends these as they are.
+  const cookie = await signIn();
+  const body = new Uint8Array(await moving("webp"));
+  const path = "/api/studio/images?width=60&height=30";
+  const { data } = await call(media, "POST", path, { cookie, body });
+  assert.equal(isAnimated(await stored(data.url)), true);
+});
+
+test("see_draft says which pictures move", async () => {
+  const use = await claude(false);
+  const add = async (bytes: Buffer) =>
+    (await use("add_image", { data: bytes.toString("base64"), alt: "Colors" })).data;
+  const dot = { create: { width: 8, height: 6, channels: 3, background: "red" } } as const;
+  const [moves, still] = [
+    await add(await moving("webp")),
+    await add(await sharp(dot).png().toBuffer()),
+  ];
+  const see = async (body: string) => {
+    const { id } = (await use("create_draft", { title: "Look", body })).data;
+    const taken = { parts: 1, pictures: ["AAAA"] };
+    const { fetch } = globalThis;
+    const fake = mock.method(globalThis, "fetch", async (url: string, options: RequestInit) =>
+      String(url).startsWith(ORIGIN) ? Response.json(taken) : fetch(url, options),
+    );
+    const { data, text } = await use("see_draft", { id });
+    assert.ok(data, text);
+    fake.mock.restore();
+    return data;
+  };
+  const about = await see(`${moves.markdown}\n\n${still.markdown}`);
+  assert.deepEqual(about.animated, [moves.url]);
+  assert.match(about.note, /one frame/);
+  assert.equal("animated" in (await see(still.markdown)), false);
+  const clip = `/media/${"0".repeat(8)}-0000-0000-0000-${"0".repeat(12)}-16x9.mp4`;
+  assert.deepEqual((await see(`![A clip](${clip})`)).videos, [clip]);
+});
+
+test("Claude can only publish the version I approved", async () => {
+  const cookie = await signIn();
+  const use = await claude();
+  const { data: made } = await use("create_draft", READY);
+  const { id } = made;
+  const publish = (version: string) => use("publish_post", { id, version });
+  const read = async () => (await use("get_post", { id })).data;
+  assert.match((await publish(made.version)).text, /hasn't approved this version/);
+
+  // Neither a made-up field nor a tool can approve.
+  const { data: sneaky } = await use("update_draft", {
+    id,
+    version: made.version,
+    title: "Hello",
+    approvedAt: new Date().toISOString(),
+  });
+  assert.equal((await publish(sneaky.version)).failed, true);
+  const params = { id, action: "approve" };
+  const { trade } = await connect(cookie);
+  const token = (await trade()).data.access_token;
+  const body = { version: sneaky.version };
+  assert.equal((await call(posts, "POST", "/", { token, params, body })).status, 401);
+  assert.equal(
+    (await act(cookie, { post: { id }, version: made.version }, "approve")).status,
+    409,
+    "I saw an older version",
+  );
+
+  // Every kind of edit takes the approval away.
+  const edits = [
+    (version: string) => use("edit_draft", { id, version, find: "Hello.", replace: "Hello!" }),
+    (version: string) => use("update_draft", { id, version, slug: "hi-there" }),
+    (version: string) => use("update_draft", { id, version, note: "One more thing." }),
+    async (version: string) => {
+      const [{ at }] = JSON.parse((await use("list_versions", { id })).text);
+      return use("restore_version", { id, version, at });
+    },
+  ];
+  const second = { cookie, params: { id }, body: { version: (await read()).version, changes: {} } };
+  await call(posts, "PUT", "/", second); // so that there's an earlier copy to restore
+  for (const edit of edits) {
+    const version = await approve(id);
+    assert.ok((await read()).approvedAt);
+    const { failed, text, data } = await edit(version);
+    assert.equal(failed, false, text);
+    assert.equal((await read()).approvedAt, null);
+    assert.match((await publish(data.version)).text, /hasn't approved/);
+  }
+
+  // Putting Claude's note away changes nothing that readers see.
+  const withNote = { version: await approve(id), changes: { note: "" } };
+  const { data: tidied } = await call(posts, "PUT", "/", {
+    cookie,
+    params: { id },
+    body: withNote,
+  });
+  assert.equal((await publish(tidied.version)).failed, false);
+
+  const live = await read();
+  await act(cookie, { post: { id }, version: live.version }, "unpublish");
+  assert.match((await publish((await read()).version)).text, /hasn't approved/);
+
+  await approve(id);
+  await use("delete_draft", { id });
+  const [deleted] = JSON.parse((await use("list_deleted", { kind: "draft" })).text);
+  await use("restore_deleted", { kind: "draft", id: deleted.id });
+  assert.match((await publish((await read()).version)).text, /hasn't approved/);
+});
+
+test("an admin can publish in the studio, but only I can approve", async () => {
+  const cookie = await signIn();
+  const admin = await signInAs("admin", contextFor());
+  const saved = await draft(cookie);
+  assert.equal((await act(admin, saved, "approve")).status, 403);
+  assert.equal((await act(admin, saved, "publish")).status, 200);
+});
+
+test("publishing answers briefly, and a post can be read without its text", async () => {
+  const use = await claude();
+  const { data: made } = await use("create_draft", READY);
+  const { id } = made;
+  const { data: short } = await use("get_post", { id, withoutBody: true });
+  assert.equal("body" in short, false);
+  assert.deepEqual([short.title, short.version], [READY.title, made.version]);
+  assert.equal((await use("get_post", { id })).data.body, READY.body);
+
+  const { data: live } = await use("publish_post", { id, version: await approve(id) });
+  assert.deepEqual(Object.keys(live), ["id", "version", "publicUrl", "publishedAt"]);
+  assert.equal((await use("get_post", { id })).data.version, live.version);
+});
+
+const CLIP = readFileSync("tests/clip.mp4");
+/** The clip with something after it, so that it takes more than one part. */
+const longClip = (length: number) => {
+  const rest = Buffer.alloc(length - CLIP.length);
+  rest.writeUInt32BE(rest.length, 0);
+  rest.write("free", 4, "latin1");
+  rest.write("Left behind", 8, "latin1");
+  return Buffer.concat([CLIP, rest]);
+};
+
+test("a short video is uploaded in parts, checked, and plays from any point", async () => {
+  const use = await claude();
+  const still = { create: { width: 160, height: 90, channels: 3, background: "red" } } as const;
+  const data = (await sharp(still).jpeg().toBuffer()).toString("base64");
+  const poster = (await use("add_image", { data, alt: "Red" })).data.url;
+  const words = { poster, alt: "Colors changing", caption: "A test" };
+
+  /** Sends a video the way the command from the tool does. */
+  async function send(video: Buffer) {
+    const { upload: id, url, command } = (await use("get_video_upload_link")).data;
+    assert.ok(command.includes(url));
+    const answers = [];
+    for (let part = 0; part <= 5; part++) {
+      const body = new Uint8Array(video.subarray(part * 4_000_000, (part + 1) * 4_000_000));
+      answers.push(
+        await call(upload, "POST", `${url.slice(ORIGIN.length)}&part=${part}`, { body }),
+      );
+    }
+    return { id, last: answers.at(-1)! };
+  }
+
+  const video = longClip(9_000_000);
+  const { id: sent } = await send(video);
+  assert.equal(
+    (await use("add_video", { ...words, upload: sent, poster: "/media/x" })).failed,
+    true,
+  );
+  const { data: added, text } = await use("add_video", { ...words, upload: sent });
+  assert.match(added.url, /-160x90\.mp4$/, text);
+  assert.equal(added.poster, added.url.replace(".mp4", ".webp"));
+  assert.equal((await use("add_video", { ...words, upload: sent })).failed, true, "used up");
+
+  const html = await renderMarkdown(added.markdown);
+  assert.match(html, /^<figure><video [^>]*><\/video><figcaption>A test<\/figcaption><\/figure>$/);
+  for (const part of [
+    "controls",
+    "muted",
+    "playsinline",
+    `poster="${added.poster}"`,
+    'width="160"',
+  ]) {
+    assert.ok(html.includes(part), part);
+  }
+  assert.match(html, /aria-label="Colors changing"/);
+  assert.doesNotMatch(html, /autoplay/);
+  const studio = new MarkdownManager({ extensions: FORMATS });
+  assert.equal(await renderMarkdown(studio.serialize(studio.parse(added.markdown))), html);
+
+  const params = { name: added.url.slice("/media/".length) };
+  const get = async (range?: string) => {
+    const headers: Record<string, string> = range ? { range } : {};
+    const request = new Request(ORIGIN + added.url, { headers });
+    const response = await media(request, contextFor(params));
+    const bytes = Buffer.from(await response.arrayBuffer());
+    return { status: response.status, says: response.headers.get("content-range"), bytes };
+  };
+  assert.equal((await get()).status, 404, "it's private until it's published");
+  const { data: made } = await use("create_draft", { ...READY, body: added.markdown });
+  await use("publish_post", { id: made.id, version: await approve(made.id) });
+
+  const whole = await get();
+  assert.deepEqual([whole.status, whole.bytes.length], [200, video.length]);
+  assert.equal(whole.bytes.includes("SECRETPLACE"), false);
+  assert.equal(whole.bytes.includes("Left behind"), false);
+  const ranges = [
+    ["bytes=0-1", 0, 1],
+    ["bytes=0-", 0, 3_999_999],
+    ["bytes=3999990-8000009", 3_999_990, 8_000_009],
+    ["bytes=8500000-", 8_500_000, 8_999_999],
+    ["bytes=-10", 8_999_990, 8_999_999],
+  ] as const;
+  for (const [range, start, end] of ranges) {
+    const { status, says, bytes } = await get(range);
+    assert.deepEqual([status, says], [206, `bytes ${start}-${end}/9000000`]);
+    assert.ok(bytes.equals(whole.bytes.subarray(start, end + 1)), range);
+  }
+  assert.equal((await get("bytes=9000000-")).status, 416);
+  assert.equal(
+    (await call(media, "GET", added.poster, { params: { name: added.poster.slice(7) } })).status,
+    200,
+  );
+
+  assert.match((await send(longClip(20_000_001))).last.data.error, /over 20 MB/);
+  const refuse = async (bytes: Buffer, why: RegExp) => {
+    const { id } = await send(bytes);
+    assert.match((await use("add_video", { ...words, upload: id })).text, why);
+  };
+  const swap = (from: string, to: string) =>
+    Buffer.from(CLIP.toString("latin1").replaceAll(from, to), "latin1");
+  await refuse(Buffer.from("<svg/>"), /isn't an MP4/);
+  await refuse(CLIP.subarray(0, 2000), /damaged/);
+  await refuse(swap("avc1", "hvc1"), /H\.264/);
+  await refuse(swap("ftypisom", "ftypqt  "), /QuickTime/);
+});
+
+test("an unused video is listed once, and deleted with its poster and parts", async (t) => {
+  const cookie = await signIn();
+  const id = crypto.randomUUID();
+  const path = `/api/studio/videos?upload=${id}`;
+  const jpeg = await sharp({ create: { width: 16, height: 9, channels: 3, background: "red" } })
+    .jpeg()
+    .toBuffer();
+  const poster = new Uint8Array(jpeg);
+  assert.equal((await call(media, "POST", path, { body: poster })).status, 401);
+  assert.equal((await call(media, "POST", path, { cookie, body: poster })).status, 409);
+  await call(media, "POST", `${path}&part=0`, { cookie, body: new Uint8Array(CLIP) });
+  const { url } = (await call(media, "POST", path, { cookie, body: poster })).data;
+
+  const use = await claude();
+  assert.deepEqual((await use("list_unused_images")).data.images, [url]);
+  const { data: made } = await use("create_draft", { ...READY, body: `![Colors](${url})` });
+  assert.deepEqual((await use("list_unused_images")).data.images, []);
+  assert.deepEqual((await use("check_links", { id: made.id })).data.broken, []);
+
+  const other = { cookie, body: new Uint8Array(CLIP) };
+  await call(media, "POST", `/api/studio/videos?upload=${crypto.randomUUID()}&part=0`, other);
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 32 * 24 * 60 * 60 * 1000 });
+  await call(posts, "DELETE", "/", { cookie: await signIn(), params: { id: made.id } });
+  t.mock.timers.setTime(Date.now() + 31 * 24 * 60 * 60 * 1000);
+  await closeStats(new Request(ORIGIN), contextFor());
+  assert.equal((await (await claude())("delete_image", { image: url })).failed, false);
+  const { blobs } = await openBlobs(contextFor()).list();
+  const left = blobs.filter(({ key }) => /^(images|videos|uploads)\//.test(key));
+  assert.deepEqual(left, []);
+});
+
+test("a published post can move, and keeps its replies, its old address and its place", async () => {
+  const cookie = await signIn();
+  const blog = openBlog(contextFor());
+  const save = async (id: string, changes: object) => {
+    const { data } = await call(posts, "GET", "/", { cookie, params: { id } });
+    const body = { version: data.version, changes };
+    return (await call(posts, "PUT", "/", { cookie, params: { id }, body })).data;
+  };
+  const first = await draft(cookie);
+  const { id } = first.post;
+  await act(cookie, first, "publish");
+  // Posts published before addresses were kept don't have these.
+  const blobs = openBlobs(contextFor());
+  for (const [key, field] of [
+    [`drafts/${id}`, "addresses"],
+    ["published/hi", "firstSlug"],
+  ]) {
+    const { [field]: _gone, ...older } = await blobs.get(key, { type: "json" });
+    await blobs.setJSON(key, older);
+  }
+  const replies = openReplies(contextFor());
+  const add = async (post: string) =>
+    replies.add(await findThread(post, contextFor()), {
+      name: "Ada",
+      message: "Hello",
+      createdAt: new Date().toISOString(),
+      kind: "person",
+    });
+  await add("hi");
+
+  const moved = await save(id, { slug: "hello" });
+  assert.ok(await blog.get("hi"), "nothing moves until it's published again");
+  assert.equal(await blog.get("hello"), null);
+  assert.equal((await act(cookie, moved, "publish")).status, 200);
+  const live = await blog.get("hello");
+  assert.deepEqual([live?.firstSlug, await blog.get("hi")], ["hi", null]);
+  assert.equal(await blog.movedTo("hi"), "hello");
+  await add("hi");
+  await add("hello");
+  assert.equal((await replies.listFor(await findThread("hello", contextFor()))).length, 3);
+
+  // Nobody else can take the old address, and a second move leaves no chain of redirects.
+  assert.equal((await act(cookie, await draft(cookie), "publish")).status, 409);
+  await act(cookie, await save(id, { slug: "hey" }), "publish");
+  assert.deepEqual([await blog.movedTo("hi"), await blog.movedTo("hello")], ["hey", "hey"]);
+  assert.equal((await blog.get("hey"))?.publishedAt, live?.publishedAt);
+
+  // Going back mustn't send readers in circles.
+  const { data: back } = await act(cookie, await save(id, { slug: "hi" }), "publish");
+  assert.deepEqual([await blog.movedTo("hi"), await blog.movedTo("hey")], [null, "hi"]);
+  assert.equal((await blog.list()).length, 1);
+
+  await act(cookie, back, "unpublish");
+  assert.equal(await blog.movedTo("hey"), null);
+  await act(cookie, await save(id, { slug: "again" }), "publish");
+  assert.equal((await blog.get("again"))?.firstSlug, "hi");
 });

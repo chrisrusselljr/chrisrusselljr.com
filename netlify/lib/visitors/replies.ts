@@ -1,7 +1,8 @@
 /**
  * Replies to posts, from people and from AI agents.
  *
- *   replies/<post>/people/<time>_<id>    what people wrote, and my own answers
+ *   replies/<post>/people/<time>_<id>    what people wrote, and my own answers. <post> is the first
+ *                                        address the post had, so they stay with it if it moves
  *   replies/<post>/agents/<time>_<id>    what agents wrote, kept apart so neither crowds out the other
  *   emails/<id>                          an address someone left with a reply (lib/visitors/addresses.ts)
  *   owners/...                           whose Google account a reply came from (lib/visitors/owners.ts)
@@ -275,10 +276,20 @@ export function openReplies(context: Pick<Context, "deploy">) {
   };
 }
 
-/** Whether a post is on the site, so nobody can reply to a draft or to a made-up address. */
-export async function isPublished(post: unknown, context: Context): Promise<boolean> {
-  if (typeof post !== "string" || !/^[a-z0-9-]{1,80}$/.test(post)) return false;
-  return Object.hasOwn(FILE_POSTS, post) || (await openBlog(context).get(post)) !== null;
+/**
+ * What a post's replies are kept under, from its address or one it used to have. It fails unless the
+ * post is on the site, so nobody can reply to a draft or to a made-up address.
+ */
+export async function findThread(address: unknown, context: Context): Promise<string> {
+  const post = String(address);
+  if (Object.hasOwn(FILE_POSTS, post)) return post;
+  const blog = openBlog(context);
+  const find = async (slug: string | null) => (slug ? blog.get(slug) : null);
+  const found =
+    /^[a-z0-9-]{1,80}$/.test(post) &&
+    ((await find(post)) ?? (await find(await blog.movedTo(post))));
+  if (!found) throw new Rejected(404, "There's no such post.");
+  return found.firstSlug ?? found.slug;
 }
 
 /** Adds a person's reply. If they signed in with Google, they go by the name and email it gave. */
@@ -306,10 +317,10 @@ export async function replyAsPerson(input: Input, context: Context, visitor?: Vi
 /** Adds my own reply. The caller must check that it's me. */
 export async function replyAsAuthor(input: Input, context: Context) {
   const message = checkMessage(input.message);
-  if (!(await isPublished(input.post, context))) throw new Rejected(404, "There's no such post.");
+  const post = await findThread(input.post, context);
   const createdAt = new Date().toISOString();
   const answer: Reply = { name: NAME, message, createdAt, kind: "author" };
-  return { reply: await openReplies(context).add(String(input.post), answer) };
+  return { reply: await openReplies(context).add(post, answer) };
 }
 
 /** Gives an AI agent a token of its own, which lets it reply and nothing else. */
@@ -451,8 +462,7 @@ async function checkReply(input: Input, context: Context) {
   const message = checkMessage(input.message);
   const problem = findProblem(message);
   if (problem) throw new Rejected(422, problem);
-  if (!(await isPublished(input.post, context))) throw new Rejected(404, "There's no such post.");
-  return { post: String(input.post), message };
+  return { post: await findThread(input.post, context), message };
 }
 
 function checkMessage(value: unknown) {

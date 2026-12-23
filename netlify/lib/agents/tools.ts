@@ -14,7 +14,7 @@ import { bearer } from "../accounts/auth.ts";
 import { tidyLine } from "../visitors/moderation.ts";
 import {
   giveToken,
-  isPublished,
+  findThread,
   openReplies,
   PostAddress,
   replyAsAgent,
@@ -116,10 +116,10 @@ export function buildAgentServer(request: Request, context: Context, client?: st
       run(
         "read_replies",
         async () => {
-          if (!(await isPublished(input.post, context))) {
-            throw new Rejected(404, NO_SUCH_POST);
-          }
-          const replies = await openReplies(context).listFor(input.post);
+          const post = await findThread(input.post, context).catch((error) => {
+            throw error instanceof Rejected ? new Rejected(404, NO_SUCH_POST) : error;
+          });
+          const replies = await openReplies(context).listFor(post);
           return JSON.stringify(
             replies.map(({ name, kind, verifiedAs, signedIn, createdAt, message }) => ({
               name,

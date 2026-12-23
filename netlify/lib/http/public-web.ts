@@ -9,7 +9,7 @@ import * as https from "node:https";
 import { BlockList, isIP } from "node:net";
 import { PostError } from "../posts/posts.ts";
 
-const MAX_BYTES = 10_000_000;
+const MAX_IMAGE_BYTES = 10_000_000;
 const MAX_REDIRECTS = 3;
 const PATIENCE = 15_000;
 
@@ -69,17 +69,26 @@ const publicOnly: typeof lookup = ((
   });
 }) as typeof lookup;
 
+type FileKind = "image" | "video";
+
 /** A picture at a web address, or whatever else is there. The caller checks which. */
-export async function fetchImage(address: string): Promise<Buffer> {
+export const fetchImage = (address: string) => fetchFile(address, "image", MAX_IMAGE_BYTES);
+
+/** The same for a video. */
+export const fetchVideo = (address: string, most: number) => fetchFile(address, "video", most);
+
+async function fetchFile(address: string, kind: FileKind, most: number): Promise<Buffer> {
   const response = await openPublic(address, {
-    accept: "image/*",
+    accept: `${kind}/*`,
     signal: AbortSignal.timeout(PATIENCE),
   });
   if (response.statusCode !== 200) {
     response.destroy();
-    throw problem(`That address answered with ${response.statusCode}, not an image.`);
+    throw problem(
+      `That address answered with ${response.statusCode}, not ${kind === "image" ? "an image" : "a video"}.`,
+    );
   }
-  return read(response);
+  return read(response, kind, most);
 }
 
 interface Asked {
@@ -127,17 +136,17 @@ function open(url: URL, { accept, signal }: Asked) {
   });
 }
 
-async function read(response: http.IncomingMessage) {
+async function read(response: http.IncomingMessage, kind: FileKind, most: number) {
   const chunks: Buffer[] = [];
   let size = 0;
   try {
     for await (const chunk of response) {
       size += chunk.length;
-      if (size > MAX_BYTES) throw problem("That image is over 10 MB.");
+      if (size > most) throw problem(`That ${kind} is over ${most / 1_000_000} MB.`);
       chunks.push(chunk);
     }
   } catch (error) {
-    throw error instanceof PostError ? error : problem("That image stopped arriving partway.");
+    throw error instanceof PostError ? error : problem(`That ${kind} stopped arriving partway.`);
   } finally {
     response.destroy();
   }

@@ -33,7 +33,7 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
       openBlog(context).list(),
     ]);
     const titles = new Map(Object.entries(FILE_POSTS));
-    for (const { slug, title } of posts) titles.set(slug, title);
+    for (const { slug, firstSlug, title } of posts) titles.set(firstSlug ?? slug, title);
     return reply({
       from,
       agents,
