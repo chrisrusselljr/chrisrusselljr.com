@@ -4,13 +4,23 @@
  *   GitHub           followers, stars and forks. With GITHUB_STATS_TOKEN, also views and clones,
  *                    which GitHub itself forgets after 14 days
  *   Google Search    how often each page was shown and clicked, with GOOGLE_SEARCH_KEY
+ *   LinkedIn and X   in lib/social.ts
  *   Email            how many people asked for new posts
  */
 import { importPKCS8, SignJWT } from "jose";
 import { GITHUB } from "../../src/config.ts";
 import type { Site } from "./auth.ts";
-import { type Days, openGrowth, type Source, type SourceName } from "./growth.ts";
+import {
+  type Days,
+  type Found,
+  openGrowth,
+  Problem,
+  readKey,
+  type Source,
+  type SourceName,
+} from "./growth.ts";
 import { openRemembered } from "./remembered.ts";
+import { readLinkedIn, readX } from "./social.ts";
 
 const MAX_REPOS = 30;
 /** Google fills in the last few days late, so they're asked for again each time. */
@@ -21,14 +31,6 @@ const TIMEOUT = 10_000;
 const DAY = 86_400_000;
 
 type Numbers = Source["numbers"];
-/** What a check found. With a problem too, only some of it could be read. */
-interface Found {
-  numbers: Numbers;
-  problem?: string;
-}
-
-/** Something I can fix. The message is shown on the page. */
-class Problem extends Error {}
 
 const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 const daysAgo = (days: number) => dayOf(Date.now() - days * DAY);
@@ -52,6 +54,8 @@ export async function collect(site: Site) {
   await Promise.all([
     check("github", () => readGitHub(sources.github)),
     check("search", () => readSearch(sources.search)),
+    check("linkedin", () => readLinkedIn(sources.linkedin)),
+    check("x", () => readX(site, sources.x)),
     check("email", async () => {
       const { length } = await openRemembered(site).listSubscribers();
       return { numbers: { subscribers: { [daysAgo(0)]: length } } };
@@ -68,10 +72,15 @@ interface Repo {
 }
 
 async function readGitHub({ numbers: known }: Source): Promise<Found> {
-  let token = process.env.GITHUB_STATS_TOKEN;
   const user = new URL(GITHUB).pathname.slice(1);
   const today = daysAgo(0);
   let problem: string | undefined;
+  let token: string | undefined;
+  try {
+    token = readKey("GITHUB_STATS_TOKEN");
+  } catch (error) {
+    problem = (error as Problem).message; // the rest doesn't need it
+  }
 
   async function ask<T>(path: string, accept = "application/vnd.github+json"): Promise<T> {
     const used = token;

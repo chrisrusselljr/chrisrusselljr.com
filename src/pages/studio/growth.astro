@@ -106,7 +106,7 @@ import { pathTo, place, STAGES } from "../../lib/flight";
       <ul id="sources" class="box"></ul>
       <p class="actions">
         <button type="button" id="check" class="plain">
-          Check GitHub and Google now
+          Check all of them now
         </button>
         <button type="button" id="download" class="plain">
           Download as a spreadsheet
@@ -192,6 +192,7 @@ import { pathTo, place, STAGES } from "../../lib/flight";
 
 <script>
   import type { Growth } from "../../../netlify/lib/growth-report";
+  import { X } from "../../config";
   import { pathTo, place, progress, stageOf } from "../../lib/flight";
   import { call, find, make, timeAgo } from "../../studio/api";
   import { drawChart, shortDay } from "../../studio/chart";
@@ -272,7 +273,8 @@ import { pathTo, place, STAGES } from "../../lib/flight";
 
     find("#audience").replaceChildren(
       ...growth.audience.map(({ id, name, now, asOf, gained, points }) => {
-        const byHand = id === "linkedin" || id === "x";
+        const byHand =
+          (id === "linkedin" && !growth.canSee.linkedin) || (id === "x" && !growth.canSee.x);
         const change = gained === null ? "" : plus(gained);
         const about = byHand && asOf ? `${change} as of ${shortDay(asOf)}`.trim() : change;
         return drawChart({
@@ -322,6 +324,10 @@ import { pathTo, place, STAGES } from "../../lib/flight";
     );
   }
 
+  /** My posts on X are read again for a month, so one that I removed would be back the next day. */
+  const comesBack = (url: string, day: string) =>
+    growth.canSee.x && url.startsWith(`${X}/`) && Date.parse(day) > Date.now() - 31 * 86_400_000;
+
   function showShares() {
     const { count, goal } = growth.sharesThisWeek;
     find("#week").hidden = Boolean(growth.page);
@@ -353,7 +359,7 @@ import { pathTo, place, STAGES } from "../../lib/flight";
           results.reactions ?? null,
           results.comments ?? null,
           results.reposts ?? null,
-          remove,
+          comesBack(url, day) ? "" : remove,
         ];
       }),
       "None yet. Add one to see how it does beside your visits.",
@@ -438,11 +444,14 @@ import { pathTo, place, STAGES } from "../../lib/flight";
   }
 
   function showSources() {
-    const { traffic, search } = growth.canSee;
+    const { linkedin, x, traffic, search } = growth.canSee;
     const about = {
-      linkedin:
-        "Entered by you, or from LinkedIn’s export. LinkedIn only lets companies read this automatically.",
-      x: "Entered by you. X charges for reading this automatically.",
+      linkedin: linkedin
+        ? "Followers and daily impressions, four times a day, through Zernio."
+        : "Entered by you, or from LinkedIn’s export. To make it automatic, set ZERNIO_API_KEY in Netlify.",
+      x: x
+        ? "Followers and how your posts did, once a day, because X charges for each number."
+        : "Entered by you. To make it automatic, set X_API_TOKEN in Netlify.",
       github: traffic
         ? "Followers, stars, forks, views and clones, four times a day."
         : "Followers, stars and forks, four times a day. To add views and clones, set GITHUB_STATS_TOKEN in Netlify.",
@@ -459,8 +468,9 @@ import { pathTo, place, STAGES } from "../../lib/flight";
       email: "Email signups",
     };
     find("#sources").replaceChildren(
-      ...growth.sources.map(({ name, checkedAt, problem }) =>
-        make(
+      ...growth.sources.map(({ name, checkedAt, problem, isAutomatic }) => {
+        const needsMe = name === "linkedin" && linkedin && (problem || !isAutomatic);
+        return make(
           "li",
           {},
           make("div", {}, names[name], make("small", {}, about[name])),
@@ -469,9 +479,22 @@ import { pathTo, place, STAGES } from "../../lib/flight";
             { className: problem ? "problem" : "" },
             problem ?? (checkedAt ? `Updated ${timeAgo(checkedAt)}` : "Nothing yet"),
           ),
-        ),
-      ),
+          ...(needsMe ? [connectButton()] : []),
+        );
+      }),
     );
+  }
+
+  function connectButton() {
+    const button = make("button", { type: "button", className: "plain" }, "Connect LinkedIn");
+    button.addEventListener("click", () => {
+      button.disabled = true;
+      attempt(async () => {
+        const { url } = await call<{ url: string }>("POST", "growth", { connect: "linkedin" });
+        location.assign(url);
+      }).finally(() => (button.disabled = false));
+    });
+    return button;
   }
 
   /** Keeps the page's list up to date, without losing the one that's picked. */
@@ -638,7 +661,16 @@ import { pathTo, place, STAGES } from "../../lib/flight";
     }).finally(() => (button.disabled = false));
   });
   for (const filter of [range, pagePicker]) filter.addEventListener("change", () => attempt(load));
-  attempt(load);
+
+  // LinkedIn sends me back here, with how it went in the address.
+  const cameBackWith = new URLSearchParams(location.search);
+  const isConnected = cameBackWith.has("connected");
+  if (isConnected || cameBackWith.has("error")) history.replaceState(null, "", location.pathname);
+  attempt(async () => {
+    if (isConnected) await call("POST", "growth", { check: true });
+    await load();
+    if (cameBackWith.has("error")) throw new Error("LinkedIn wasn’t connected. Please try again.");
+  });
 </script>
 
 <style>
