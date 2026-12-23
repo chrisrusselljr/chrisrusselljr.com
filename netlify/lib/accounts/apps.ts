@@ -7,6 +7,7 @@
  * https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration
  */
 import { z } from "zod";
+import { readUpTo } from "../http/body.ts";
 import { Refused } from "./studio.ts";
 
 const MAX_BYTES = 20_000;
@@ -81,28 +82,17 @@ async function readMetadata(id: string) {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(5000),
   })
-    .then((response) => (response.ok ? readUpTo(response, MAX_BYTES) : null))
+    .then((response) => (response.ok ? readUpTo(response.body ?? [], MAX_BYTES) : null))
     .catch(() => null);
   if (text === null) throw unreadable;
 
   try {
-    const metadata = Metadata.parse(JSON.parse(text));
+    const metadata = Metadata.parse(JSON.parse(text.toString()));
     if (metadata.client_id === id) return metadata;
   } catch {
     // Not JSON, or something is missing.
   }
   throw unreadable;
-}
-
-async function readUpTo(response: Response, limit: number) {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of response.body ?? []) {
-    size += chunk.length;
-    if (size > limit) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString();
 }
 
 const isLoopback = ({ protocol, hostname }: URL) =>

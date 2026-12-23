@@ -12,13 +12,14 @@
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
 import type { Me } from "../lib/accounts/auth.ts";
+import { mustBeOwner, signedInOnly } from "../lib/accounts/studio.ts";
+import { Fixable } from "../lib/fixable.ts";
 import { collect } from "../lib/growth/collect.ts";
-import { Entry, openGrowth, Problem, Share } from "../lib/growth/growth.ts";
+import { Entry, openGrowth, Share } from "../lib/growth/growth.ts";
 import { describeGrowth, GrowthRequest } from "../lib/growth/report.ts";
-import { fail, reply, withCookies } from "../lib/http/reply.ts";
 import { finishSearch, leaveForSearch } from "../lib/growth/search.ts";
 import { linkedInConnectUrl } from "../lib/growth/social.ts";
-import { mustBeOwner, signedInOnly } from "../lib/accounts/studio.ts";
+import { fail, reply, withCookies } from "../lib/http/reply.ts";
 
 export const config: Config = { path: "/api/studio/growth" };
 
@@ -50,7 +51,7 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
         return withCookies(reply({ ok: true }), await finishSearch(request, context, allowed));
       }
     } catch (error) {
-      if (error instanceof Problem) return fail(400, error.message);
+      if (error instanceof Fixable) return fail(400, error.message);
       throw error;
     }
     if (entries.length) await growth.enter(entries);

@@ -7,9 +7,9 @@ import { scryptSync } from "node:crypto";
 import type { Context } from "@netlify/functions";
 import { OWNER } from "../../../src/config.ts";
 import { openAccounts, OWNER_ID, type Person } from "./accounts.ts";
-import { record } from "./activity.ts";
+import { record, warnMe } from "./activity.ts";
 import { isPassword, type Me, ownerKey } from "./auth.ts";
-import { hostOf, warnMe } from "./passkeys.ts";
+import { hostOf } from "./passkeys.ts";
 import { mustBeOwner, Refused } from "./studio.ts";
 
 /** Slow on purpose, so that a copy of the store wouldn't help anyone guess it. */

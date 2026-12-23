@@ -3,9 +3,7 @@
  *
  *   deleted/<time>/<key>    the entry that was at <key>
  */
-import type { getStore } from "@netlify/blobs";
-
-type Store = ReturnType<typeof getStore>;
+import type { Store } from "./store.ts";
 
 const PREFIX = "deleted/";
 const DAYS_KEPT = 30;

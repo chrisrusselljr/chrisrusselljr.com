@@ -12,3 +12,18 @@ export async function readJson(request: Request, maxLength: number) {
     return null;
   }
 }
+
+/** Everything in the answer from another site, or null as soon as there's more than `max` of it. */
+export async function readUpTo(
+  body: AsyncIterable<Uint8Array> | Iterable<Uint8Array>,
+  max: number,
+) {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of body) {
+    size += chunk.length;
+    if (size > max) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}

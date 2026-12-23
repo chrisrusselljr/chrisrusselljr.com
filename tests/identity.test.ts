@@ -9,17 +9,17 @@ import type { Context } from "@netlify/functions";
 import { sign } from "web-bot-auth";
 import { signerFromJWK } from "web-bot-auth/crypto";
 import agentsMcp from "../netlify/functions/agents-mcp.mts";
+import agentsSend from "../netlify/functions/agents-send.mts";
 import guestbook from "../netlify/functions/guestbook.mts";
 import repliesApi from "../netlify/functions/replies.mts";
 import studioContacts from "../netlify/functions/studio-contacts.mts";
 import studioReplies from "../netlify/functions/studio-replies.mts";
-import agentsSend from "../netlify/functions/agents-send.mts";
 import submit from "../netlify/functions/submit.mts";
 import { openAccounts, OWNER_ID } from "../netlify/lib/accounts/accounts.ts";
-import { openReplies } from "../netlify/lib/visitors/replies.ts";
 import { forgetKeys } from "../netlify/lib/agents/signature.ts";
-import { openStore } from "../netlify/lib/visitors/notes.ts";
 import { buildServer } from "../netlify/lib/studio-tools/index.ts";
+import { openGuestbook } from "../netlify/lib/visitors/guestbook.ts";
+import { openReplies } from "../netlify/lib/visitors/replies.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
 import { POST } from "./posts.ts";
@@ -298,7 +298,7 @@ test("an address is never shown to anyone else, or to an AI agent", async () => 
 test("deleting a note or reply deletes the address, and I can delete just the address", async () => {
   const { note, reply } = await leaveAddresses();
   await contacts("DELETE", { source: "guestbook", id: note.id });
-  assert.equal((await openStore(from()).list(10)).length, 1);
+  assert.equal((await openGuestbook(from()).list(10)).length, 1);
   assert.equal((await contacts()).contacts.length, 1);
 
   await openReplies(from()).remove(reply.id);

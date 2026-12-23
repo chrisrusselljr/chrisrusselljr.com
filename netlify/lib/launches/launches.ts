@@ -6,13 +6,13 @@
  * How each one did isn't kept here. report.ts works it out from the site's own counts.
  */
 import { randomUUID } from "node:crypto";
-import { getStore } from "@netlify/blobs";
 import { z } from "zod";
 import { lengthAt, PLACES } from "../../../src/lib/places.ts";
 import { pathOf } from "../../../src/lib/projects.ts";
 import { PROJECTS } from "../../../src/projects.ts";
-import { isLive, type Site } from "../accounts/auth.ts";
+import { Fixable } from "../fixable.ts";
 import { isImageName, isVideoAddress } from "../posts/images.ts";
+import { changeEntry, openStore, type Site } from "../storage/store.ts";
 
 const KEY = "launches";
 const MAX_LAUNCHES = 200;
@@ -78,28 +78,13 @@ export interface Launch extends Required<Plan> {
   posts: Record<string, Prepared>;
 }
 
-/** Something about a launch that can be fixed. The message is shown as it is. */
-export class LaunchError extends Error {}
-
 type Saved = Record<string, Launch>;
 
 /** Previews get their own store, so testing never touches the real ones. */
 export function openLaunches(site: Site) {
-  const store = getStore({
-    name: isLive(site) ? "launches" : "launches-preview",
-    consistency: "strong",
-  });
+  const store = openStore(site, "launches");
 
-  /** Changes them, and tries again if another change got in first. */
-  async function change(edit: (launches: Saved) => Saved) {
-    for (let tries = 0; tries < 5; tries++) {
-      const entry = await store.getWithMetadata(KEY, { type: "json" });
-      const condition = entry?.etag ? { onlyIfMatch: entry.etag } : { onlyIfNew: true as const };
-      const { modified } = await store.setJSON(KEY, edit(entry?.data ?? {}), condition);
-      if (modified) return;
-    }
-    throw new Error("The launches kept changing.");
-  }
+  const change = (edit: (launches: Saved) => Saved) => changeEntry(store, KEY, {}, edit);
 
   return {
     /** Newest first. */
@@ -111,7 +96,7 @@ export function openLaunches(site: Site) {
     async save({ id: given, ...plan }: Plan) {
       const id = given ?? randomUUID();
       await change((launches) => {
-        if (given && !launches[given]) throw new LaunchError("There's no launch with that id.");
+        if (given && !launches[given]) throw new Fixable("There's no launch with that id.");
         const next = { ...launches, [id]: { ...plan, id, posts: launches[id]?.posts ?? {} } };
         const newest = Object.entries(next).sort(([, a], [, b]) => b.day.localeCompare(a.day));
         return Object.fromEntries(newest.slice(0, MAX_LAUNCHES));
@@ -124,10 +109,10 @@ export function openLaunches(site: Site) {
       const savedAt = new Date().toISOString();
       await change((launches) => {
         const launch = launches[id];
-        if (!launch) throw new LaunchError("There's no launch with that id.");
+        if (!launch) throw new Fixable("There's no launch with that id.");
         const before = launch.posts[place];
         if (before?.savedAt !== replaces) {
-          throw new LaunchError("This post changed since you read it. Read it again first.");
+          throw new Fixable("This post changed since you read it. Read it again first.");
         }
         checkPost(launch, place, changes, isApp);
         const empty = { title: "", text: "", notes: "", video: "", pictures: [] };
@@ -148,20 +133,20 @@ function checkPost(
   isApp: boolean,
 ) {
   const place = PLACES.find((place) => place.id === id)!;
-  if (!places.includes(id)) throw new LaunchError(`This launch isn't planned for ${place.name}.`);
-  if (isApp && place.isByHand && (title || text)) {
-    throw new LaunchError(
+  if (!places.includes(id)) throw new Fixable(`This launch isn't planned for ${place.name}.`);
+  if (isApp && place.postsByHand && (title || text)) {
+    throw new Fixable(
       `${place.name} doesn't allow AI-written posts. Put facts in notes instead, not sentences to copy.`,
     );
   }
-  if (title && !place.title) throw new LaunchError(`A post on ${place.name} has no title.`);
+  if (title && !place.title) throw new Fixable(`A post on ${place.name} has no title.`);
   for (const [field, value] of [
     [place.title, title],
     [place.text, text],
   ] as const) {
     const length = lengthAt(place, value ?? "");
     if (field && length > field.max) {
-      throw new LaunchError(
+      throw new Fixable(
         `${field.name} on ${place.name} can have ${field.max} characters, and this has ${length}.`,
       );
     }
@@ -170,7 +155,7 @@ function checkPost(
   const page = pathOf(PROJECTS.find(({ slug }) => slug === project)!);
   for (const [link] of (text ?? "").matchAll(/https?:\/\/[^\s)\]]+/g)) {
     if (link.includes(page) && !link.includes(`utm_source=${id}`)) {
-      throw new LaunchError(`Use this place's own link, which ends in ?utm_source=${id}.`);
+      throw new Fixable(`Use this place's own link, which ends in ?utm_source=${id}.`);
     }
   }
 }

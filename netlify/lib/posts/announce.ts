@@ -6,8 +6,8 @@
  */
 import type { Context } from "@netlify/functions";
 import { HOST, INDEXNOW_KEY, SITE } from "../../../src/config.ts";
-import { isLive } from "../accounts/auth.ts";
 import { resubmitSitemap } from "../growth/search.ts";
+import { isLive } from "../storage/store.ts";
 import type { Post } from "./posts.ts";
 
 const TIMEOUT = 10_000;

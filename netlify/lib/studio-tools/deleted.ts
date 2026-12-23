@@ -1,7 +1,7 @@
 /** Tools for bringing back what was deleted in the last 30 days. */
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { PostError } from "../posts/posts.ts";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { Fixable } from "../fixable.ts";
 import { answer, type Desk, UNTRUSTED } from "./desk.ts";
 
 const DELETED = {
@@ -48,9 +48,7 @@ export function addDeletedTools(server: McpServer, { can, studio, notes, replies
     ({ kind, id }) =>
       answer(async () => {
         if (!(await stores[kind].putBack(id))) {
-          throw new PostError(
-            `None of the deleted ${DELETED[kind]} have that id. See list_deleted.`,
-          );
+          throw new Fixable(`None of the deleted ${DELETED[kind]} have that id. See list_deleted.`);
         }
         await did(`brought back a deleted ${kind}`);
         // The id it had before, which starts after the time and the folder.

@@ -1,10 +1,10 @@
 /** The rules for what visitors can send: guestbook notes and private messages. */
 import type { Context } from "@netlify/functions";
 import { emailMe } from "../email.ts";
-import { findProblem, tidy, tidyLine } from "./moderation.ts";
 import { type Limits, secondsLeftToday } from "../storage/slots.ts";
-import { type Note, openStore } from "./notes.ts";
 import { isPosingAsMe, type Visitor } from "./google.ts";
+import { type Note, openGuestbook } from "./guestbook.ts";
+import { findProblem, tidy, tidyLine } from "./moderation.ts";
 
 type Input = Record<string, unknown>;
 
@@ -93,7 +93,7 @@ export async function leaveNote(
   if (visitor && isPosingAsMe(visitor)) throw new Rejected(422, NOT_MY_NAME);
   const email = visitor ? visitor.email : checkOptionalEmail(input.email);
 
-  const store = openStore(context);
+  const store = openGuestbook(context);
   await claim(store, "notes", NOTE.perDay, context);
   const added = await store.add(note);
   if (visitor) await keepQuietly(() => store.keepOwner(added.id, visitor.account));
@@ -127,7 +127,7 @@ export async function sendMessage(input: Input, context: Context, via?: string) 
   checkLength(name, MESSAGE.name);
   checkLength(message, MESSAGE.message);
 
-  const store = openStore(context);
+  const store = openGuestbook(context);
   const slot = await claim(store, "messages", MESSAGE.perDay, context);
 
   try {
@@ -146,7 +146,10 @@ export async function sendMessage(input: Input, context: Context, via?: string) 
 /** Emails me a message from an AI agent, labeled as one, within the agents' own daily limit. */
 export async function sendAgentMessage(input: Input, context: Context, verifiedAs?: string) {
   if (isBot(input)) return { ok: true }; // before it can use up a place meant for real messages
-  const slot = await openStore(context).takeSlot("messages-from-agents", AGENT_MESSAGES_PER_DAY);
+  const slot = await openGuestbook(context).takeSlot(
+    "messages-from-agents",
+    AGENT_MESSAGES_PER_DAY,
+  );
   if (!slot) {
     throw new Rejected(503, "Agents have sent a lot of messages today. Please email me instead.");
   }

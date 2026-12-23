@@ -1,8 +1,8 @@
 /** Tells one AI agent from another, by what each says about itself, and gathers what it did. */
 import { z } from "zod";
-import type { Site } from "../accounts/auth.ts";
-import { purposeOf } from "./known.ts";
 import { type AgentRequest as Entry, openStats } from "../stats/stats.ts";
+import type { Site } from "../storage/store.ts";
+import { purposeOf } from "./known.ts";
 
 export const AgentRequest = z.object({
   days: z.coerce.number().int().min(1).max(365).default(30),

@@ -1,10 +1,7 @@
 /** Daily limits that hold even when many requests arrive at the same moment. */
 import { createHmac, randomBytes } from "node:crypto";
-import type { getStore } from "@netlify/blobs";
-
-const DAY = 24 * 60 * 60 * 1000;
-
-type Store = ReturnType<typeof getStore>;
+import { DAY } from "../days.ts";
+import type { Store } from "./store.ts";
 
 export type Limits = ReturnType<typeof openLimits>;
 

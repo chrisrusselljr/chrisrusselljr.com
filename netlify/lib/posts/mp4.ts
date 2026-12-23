@@ -1,8 +1,8 @@
+import { Fixable } from "../fixable.ts";
 /**
  * Reads just enough of an MP4 to know its size, that browsers can play it, and what it hides. An MP4
  * is made of boxes, and each starts with its length and a four-letter type.
  */
-import { PostError } from "./posts.ts";
 
 interface Box {
   type: string;
@@ -21,7 +21,7 @@ export const CONVERT =
   "-pix_fmt yuv420p -vf \"scale='min(1280,iw)':-2\" -c:a aac -movflags +faststart video.mp4";
 
 const damaged = () =>
-  new PostError("That video is damaged, or part of it is missing. Send it again.");
+  new Fixable("That video is damaged, or part of it is missing. Send it again.");
 
 function boxesIn(bytes: Buffer, start = 0, end = bytes.length): Box[] {
   const found: Box[] = [];
@@ -47,9 +47,9 @@ function boxesIn(bytes: Buffer, start = 0, end = bytes.length): Box[] {
  * the rest of the file is found by counting from the start.
  */
 export function prepareVideo(bytes: Buffer) {
-  if (bytes.toString("latin1", 4, 8) !== "ftyp") throw new PostError("That isn't an MP4 video.");
+  if (bytes.toString("latin1", 4, 8) !== "ftyp") throw new Fixable("That isn't an MP4 video.");
   if (bytes.toString("latin1", 8, 12) === "qt  ") {
-    throw new PostError(
+    throw new Fixable(
       `That's a QuickTime movie. Convert it to MP4 first, such as with: ${CONVERT}`,
     );
   }
@@ -87,7 +87,7 @@ function checkBoxes(bytes: Buffer) {
     const kind = handler && bytes.toString("latin1", handler.start + 8, handler.start + 12);
     // A drone can write its position as subtitles, for one.
     if (kind !== "vide" && kind !== "soun") {
-      throw new PostError(
+      throw new Fixable(
         `That video holds more than picture and sound, which can say where it was filmed. Take the rest out with: ${CONVERT}`,
       );
     }
@@ -96,14 +96,14 @@ function checkBoxes(bytes: Buffer) {
     const table = inside(inside(media, "minf"), "stbl").find(({ type }) => type === "stsd");
     const codec = table && bytes.toString("latin1", table.start + 12, table.start + 16);
     if (codec !== "avc1" && codec !== "avc3") {
-      throw new PostError(
+      throw new Fixable(
         `Not every browser can play that kind of video. Convert it to H.264 first, such as with: ${CONVERT}`,
       );
     }
     const header = parts.find(({ type }) => type === "tkhd");
     if (header) size = shownSize(bytes, header.start);
   }
-  if (!size?.width || !size.height) throw new PostError("There's no picture in that video.");
+  if (!size?.width || !size.height) throw new Fixable("There's no picture in that video.");
   return size;
 }
 

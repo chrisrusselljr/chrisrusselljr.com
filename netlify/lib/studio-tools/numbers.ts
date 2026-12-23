@@ -5,7 +5,12 @@ import { OWNER } from "../../../src/config.ts";
 import { agentHistory, AgentRequest } from "../agents/history.ts";
 import { collect } from "../growth/collect.ts";
 import { Entry, openGrowth, Share } from "../growth/growth.ts";
-import { describeGrowth, GrowthRequest, hideSmallGroups } from "../growth/report.ts";
+import {
+  describeGrowth,
+  describeSources,
+  GrowthRequest,
+  hideSmallGroups,
+} from "../growth/report.ts";
 import { StatsRequest, summarize, summarizePost } from "../stats/report.ts";
 import { answer, type Desk } from "./desk.ts";
 
@@ -69,7 +74,10 @@ export function addGrowthTools(server: McpServer, { context, can, did }: Desk) {
       answer(async () => {
         await collect(context);
         await did("checked for new growth numbers");
-        const { sources, canSee } = await describeGrowth(context, GrowthRequest.parse({}));
+        const { sources, canSee } = await describeSources(
+          context,
+          await openGrowth(context).readSources(),
+        );
         return { sources, canSee };
       }),
   );

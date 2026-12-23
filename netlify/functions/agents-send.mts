@@ -17,7 +17,7 @@ import { recordAgentAction } from "../lib/agents/record.ts";
 import { findSigner } from "../lib/agents/signature.ts";
 import { tidyLine } from "../lib/visitors/moderation.ts";
 import { type Body, receive } from "../lib/visitors/receive.ts";
-import { giveToken, replyAsAgent } from "../lib/visitors/replies.ts";
+import { giveToken, replyAsAgent } from "../lib/visitors/send-reply.ts";
 import { explainToAgent, sendAgentMessage } from "../lib/visitors/submissions.ts";
 
 export const config: Config = {

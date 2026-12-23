@@ -9,7 +9,7 @@
  * my password.
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import type { Context } from "@netlify/functions";
+import { isLive, type Site } from "../storage/store.ts";
 import { openAccounts, type Person, type Way } from "./accounts.ts";
 
 const MIN_KEY_LENGTH = 12;
@@ -32,7 +32,6 @@ type Kind =
   | "visitor"
   | "search"
   | "search-key";
-export type Site = Pick<Context, "deploy">;
 
 /** Someone who's signed in. */
 export interface Me {
@@ -46,7 +45,6 @@ export interface Me {
   passkey?: string;
 }
 
-export const isLive = (site: Site) => site.deploy?.context === "production";
 export const hashOf = (secret: string) => createHash("sha256").update(secret).digest("hex");
 export const newSecret = () => randomBytes(32).toString("base64url");
 

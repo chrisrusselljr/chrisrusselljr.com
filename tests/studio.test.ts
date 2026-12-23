@@ -11,30 +11,31 @@ import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import { MarkdownManager } from "@tiptap/markdown";
 import sharp from "sharp";
+import { OWNER } from "../src/config.ts";
+import { PROJECTS } from "../src/projects.ts";
+import { FORMATS } from "../src/studio/formats.ts";
 import closeStats from "../netlify/functions/close-stats.mts";
 import mcp from "../netlify/functions/mcp.mts";
 import media from "../netlify/functions/media.mts";
-import pictures from "../netlify/functions/pictures.mts";
 import oauth from "../netlify/functions/oauth.mts";
+import pictures from "../netlify/functions/pictures.mts";
 import connections from "../netlify/functions/studio-connections.mts";
 import posts from "../netlify/functions/studio-posts.mts";
 import upload from "../netlify/functions/upload.mts";
-import { compareText, countChanges } from "../netlify/lib/posts/changes.ts";
-import { findHeading } from "../netlify/lib/posts/pictures.ts";
-import { renderMarkdown } from "../netlify/lib/posts/markdown.ts";
-import { isAnimated } from "../netlify/lib/posts/images.ts";
-import { imageMarkdown, saveImage } from "../netlify/lib/posts/save-image.ts";
-import { REPLY_AS_OWNER } from "../netlify/lib/studio-tools/visitors.ts";
-import { openTrash } from "../netlify/lib/storage/trash.ts";
-import { openBlobs, openBlog } from "../netlify/lib/posts/posts.ts";
-import { findThread, openReplies } from "../netlify/lib/visitors/replies.ts";
 import { session } from "../netlify/lib/accounts/session.ts";
-import { openStore } from "../netlify/lib/visitors/notes.ts";
-import { FORMATS } from "../src/studio/formats.ts";
+import { compareText, countChanges } from "../netlify/lib/posts/changes.ts";
+import { isAnimated } from "../netlify/lib/posts/images.ts";
+import { renderMarkdown } from "../netlify/lib/posts/markdown.ts";
+import { findHeading } from "../netlify/lib/posts/pictures.ts";
+import { openBlobs, openBlog } from "../netlify/lib/posts/posts.ts";
+import { imageMarkdown, saveImage } from "../netlify/lib/posts/save-image.ts";
+import { openTrash } from "../netlify/lib/storage/trash.ts";
+import { REPLY_AS_OWNER } from "../netlify/lib/studio-tools/visitors.ts";
+import { openGuestbook } from "../netlify/lib/visitors/guestbook.ts";
+import { openReplies } from "../netlify/lib/visitors/replies.ts";
+import { findThread } from "../netlify/lib/visitors/send-reply.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
-import { OWNER } from "../src/config.ts";
-import { PROJECTS } from "../src/projects.ts";
 import { POST } from "./posts.ts";
 
 const ORIGIN = "https://site.test";
@@ -321,7 +322,7 @@ test("Claude can write, preview and publish once connected", async () => {
 
 test("Claude can read the guestbook and delete a note", async () => {
   const note = { name: "Ada", message: "Hello!", createdAt: new Date().toISOString() };
-  await openStore(contextFor()).add(note);
+  await openGuestbook(contextFor()).add(note);
   const { trade } = await connect(await signIn());
   const token = (await trade()).data.access_token;
 
@@ -331,7 +332,7 @@ test("Claude can read the guestbook and delete a note", async () => {
   // Asking twice has to say so, or Claude would tell me it deleted something it didn't.
   assert.equal((await useTool(token, "delete_guestbook_note", { id: found.id })).failed, true);
   assert.equal((await useTool(token, "delete_reply", { id: "no/such/reply" })).failed, true);
-  assert.deepEqual(await openStore(contextFor()).list(10), []);
+  assert.deepEqual(await openGuestbook(contextFor()).list(10), []);
 });
 
 test("Claude can bring back an earlier version, or a draft it deleted", async () => {
@@ -442,11 +443,15 @@ test("Claude can look after replies: answer, block an agent, undo it, and close 
 
 test("a deleted note leaves the site, and only a connection that can publish brings it back", async () => {
   const createdAt = new Date().toISOString();
-  const { id } = await openStore(contextFor()).add({ name: "Ada", message: "Hello!", createdAt });
-  await openStore(contextFor()).keepAddress(id, "ada@example.com");
+  const { id } = await openGuestbook(contextFor()).add({
+    name: "Ada",
+    message: "Hello!",
+    createdAt,
+  });
+  await openGuestbook(contextFor()).keepAddress(id, "ada@example.com");
   const use = await claude();
   await use("delete_guestbook_note", { id });
-  assert.deepEqual(await openStore(contextFor()).list(10), []);
+  assert.deepEqual(await openGuestbook(contextFor()).list(10), []);
 
   const [deleted] = JSON.parse((await use("list_deleted", { kind: "note" })).text);
   const input = { kind: "note", id: deleted.id };
@@ -454,9 +459,9 @@ test("a deleted note leaves the site, and only a connection that can publish bri
   // One kind's id must not open another's, or a drafts-only connection could publish with it.
   assert.equal((await use("restore_deleted", { ...input, kind: "reply" })).failed, true);
   await use("restore_deleted", input);
-  assert.equal((await openStore(contextFor()).list(10))[0].id, id);
+  assert.equal((await openGuestbook(contextFor()).list(10))[0].id, id);
   // The privacy page says an address goes when its note does, so it never comes back.
-  assert.deepEqual(await openStore(contextFor()).listAddresses(), []);
+  assert.deepEqual(await openGuestbook(contextFor()).listAddresses(), []);
 });
 
 test("a preview link opens one draft's images, until Claude is disconnected", async () => {

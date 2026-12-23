@@ -11,20 +11,14 @@
  * A connection from before that, or a service account's key in GOOGLE_SEARCH_KEY, can only read.
  */
 import { createHash } from "node:crypto";
-import { CompactEncrypt, compactDecrypt, importPKCS8, SignJWT } from "jose";
+import { compactDecrypt, CompactEncrypt, importPKCS8, SignJWT } from "jose";
 import { SITE } from "../../../src/config.ts";
-import {
-  cookie,
-  newSecret,
-  readCookie,
-  sameText,
-  seal,
-  sign,
-  type Site,
-  unseal,
-} from "../accounts/auth.ts";
+import { cookie, newSecret, readCookie, sameText, seal, sign, unseal } from "../accounts/auth.ts";
+import { DAY, dayOf, daysAgo } from "../days.ts";
+import { Fixable } from "../fixable.ts";
+import type { Site } from "../storage/store.ts";
 import { settings } from "../visitors/google.ts";
-import { type Found, openGrowth, Problem, type Source } from "./growth.ts";
+import { type Found, openGrowth, type Source } from "./growth.ts";
 
 const READ_ONLY = "https://www.googleapis.com/auth/webmasters.readonly";
 const READ_AND_SEND = "https://www.googleapis.com/auth/webmasters";
@@ -32,7 +26,6 @@ const TOKENS = "https://oauth2.googleapis.com/token";
 const TRIP = "__Host-search";
 const TRIP_SECONDS = 10 * 60;
 const TIMEOUT = 10_000;
-const DAY = 86_400_000;
 /** Google fills in the last few days late, so they're asked for again each time. */
 const LATE_DAYS = 10;
 /** The first check goes back as far as Google keeps. */
@@ -44,9 +37,6 @@ interface Trip {
   verifier: string;
 }
 
-const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
-const daysAgo = (days: number) => dayOf(Date.now() - days * DAY);
-
 export const canConnectSearch = () => settings() !== null;
 
 /** Whether there's anything to read it with. */
@@ -55,7 +45,7 @@ export const isSearchOn = async (site: Site) =>
 
 function client() {
   const google = settings();
-  if (!google) throw new Problem("Set up signing in with Google first.");
+  if (!google) throw new Fixable("Set up signing in with Google first.");
   return google;
 }
 
@@ -91,7 +81,7 @@ export async function finishSearch(
 ) {
   const trip = await unseal<Trip>("search", readCookie(request, TRIP), site);
   if (!trip || !sameText(state, trip.state)) {
-    throw new Problem("That took too long, or started somewhere else. Please connect it again.");
+    throw new Fixable("That took too long, or started somewhere else. Please connect it again.");
   }
   const { id, secret } = client();
   const { access_token, refresh_token, scope } = await askForToken(
@@ -106,11 +96,11 @@ export async function finishSearch(
     "Google didn’t accept that. Please connect it again.",
   );
   if (!refresh_token || !scope?.split(" ").includes(READ_AND_SEND)) {
-    throw new Problem("Google didn’t let the site use Search Console. Please connect it again.");
+    throw new Fixable("Google didn’t let the site use Search Console. Please connect it again.");
   }
   const property = await findProperty(access_token);
   if (!property) {
-    throw new Problem(
+    throw new Fixable(
       "That Google account can’t see this site in Search Console. Connect it again with the one that can.",
     );
   }
@@ -124,7 +114,7 @@ export async function readSearch(site: Site, { numbers: known }: Source): Promis
   if (!token) return null;
   const property = await findProperty(token);
   if (!property) {
-    throw new Problem("Google answered, but Search Console hasn’t given it access to this site.");
+    throw new Fixable("Google answered, but Search Console hasn’t given it access to this site.");
   }
 
   // Starts before the last saved day, however long ago that was, so that no day goes unasked. A day
@@ -187,7 +177,7 @@ async function send(token: string, path: string, method: string, body?: object) 
     signal: AbortSignal.timeout(TIMEOUT),
   });
   if (response.status === 403) {
-    throw new Problem("Google said no. Check that the Search Console API is on in Google Cloud.");
+    throw new Fixable("Google said no. Check that the Search Console API is on in Google Cloud.");
   }
   if (!response.ok) throw new Error(`Google Search answered ${response.status}`);
   return response;
@@ -215,7 +205,7 @@ async function getToken(site: Site) {
   if (locked) {
     const again = "Google stopped letting the site read Search Console. Please connect it again.";
     const refresh_token = await unlock(locked, site);
-    if (!refresh_token) throw new Problem(again);
+    if (!refresh_token) throw new Fixable(again);
     const { id, secret } = client();
     const { access_token } = await askForToken(
       { grant_type: "refresh_token", refresh_token, client_id: id, client_secret: secret },
@@ -237,7 +227,7 @@ async function getToken(site: Site) {
       .setExpirationTime("10m")
       .sign(await importPKCS8(private_key, "RS256"));
   } catch {
-    throw new Problem("GOOGLE_SEARCH_KEY should be the whole JSON file that Google gave you.");
+    throw new Fixable("GOOGLE_SEARCH_KEY should be the whole JSON file that Google gave you.");
   }
   const { access_token } = await askForToken(
     { grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion },
@@ -256,7 +246,7 @@ async function askForToken(body: Record<string, string>, refused: string) {
   if (response.status >= 500 || response.status === 429) {
     throw new Error(`Google answered ${response.status} for a token`);
   }
-  if (!response.ok) throw new Problem(refused);
+  if (!response.ok) throw new Fixable(refused);
   return response.json() as Promise<{
     access_token: string;
     refresh_token?: string;

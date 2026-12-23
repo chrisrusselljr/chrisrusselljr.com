@@ -6,10 +6,11 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { cacheAs } from "../lib/http/cache.ts";
-import { findThread, openReplies, REPLIES_TAG } from "../lib/visitors/replies.ts";
-import { Rejected } from "../lib/visitors/submissions.ts";
-import { removeWritten } from "../lib/visitors/removals.ts";
 import { fail, reply } from "../lib/http/reply.ts";
+import { removeWritten } from "../lib/visitors/removals.ts";
+import { openReplies, REPLIES_TAG } from "../lib/visitors/replies.ts";
+import { findThread } from "../lib/visitors/send-reply.ts";
+import { Rejected } from "../lib/visitors/submissions.ts";
 
 export const config: Config = { path: "/api/replies" };
 

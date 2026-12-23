@@ -17,11 +17,12 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { isSameOrigin, whoIs } from "../lib/accounts/auth.ts";
-import { replyAsAuthor, replyAsPerson, replyAsSigner } from "../lib/visitors/replies.ts";
-import { type Body, receive } from "../lib/visitors/receive.ts";
-import { findSigner } from "../lib/agents/signature.ts";
 import { session } from "../lib/accounts/session.ts";
+import { findSigner } from "../lib/agents/signature.ts";
 import { linkAddress, subscribe } from "../lib/stats/remembered.ts";
+import { whoIsPosting } from "../lib/visitors/google.ts";
+import { type Body, receive } from "../lib/visitors/receive.ts";
+import { replyAsAuthor, replyAsPerson, replyAsSigner } from "../lib/visitors/send-reply.ts";
 import {
   checkOptionalEmail,
   isBot,
@@ -31,7 +32,6 @@ import {
   sendAgentMessage,
   sendMessage,
 } from "../lib/visitors/submissions.ts";
-import { whoIsPosting } from "../lib/visitors/google.ts";
 
 /** Forms where someone can leave an address, and what each is called in the studio. */
 const FORMS: Record<string, string | undefined> = {

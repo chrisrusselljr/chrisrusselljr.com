@@ -6,16 +6,16 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { cacheAs } from "../lib/http/cache.ts";
-import { removeWritten } from "../lib/visitors/removals.ts";
 import { fail, reply } from "../lib/http/reply.ts";
-import { GUESTBOOK_TAG, openStore } from "../lib/visitors/notes.ts";
+import { GUESTBOOK_TAG, openGuestbook } from "../lib/visitors/guestbook.ts";
+import { removeWritten } from "../lib/visitors/removals.ts";
 
 const NOTES_SHOWN = 100;
 
 export const config: Config = { path: "/api/guestbook" };
 
 export default async function guestbook(request: Request, context: Context): Promise<Response> {
-  const store = openStore(context);
+  const store = openGuestbook(context);
 
   switch (request.method) {
     // The same for everyone, me included, so that it can be cached.

@@ -1,3 +1,4 @@
+import { openStore, type Site } from "./storage/store.ts";
 /**
  * The latest release of each project, from GitHub.
  *
@@ -6,9 +7,6 @@
  * GitHub answers 60 times an hour for everyone on the same Netlify address, so it's asked at most once
  * an hour for each project, and what it said last is used whenever it doesn't answer.
  */
-import { getStore } from "@netlify/blobs";
-import type { Context } from "@netlify/functions";
-import { isLive } from "./accounts/auth.ts";
 
 const HOUR = 60 * 60 * 1000;
 const TIMEOUT = 3000;
@@ -27,11 +25,11 @@ interface Kept {
 }
 
 /** Undefined if there's no release yet, or GitHub has never answered. It never fails. */
-export async function latestRelease(repo: string, context: Pick<Context, "deploy">) {
+export async function latestRelease(repo: string, context: Site) {
   const name = new URL(repo).pathname.slice(1);
   let release: Release | undefined;
   try {
-    const store = getStore(isLive(context) ? "releases" : "releases-preview");
+    const store = openStore(context, "releases");
     const kept: Kept | null = await store.get(name, { type: "json" });
     release = kept?.release;
     if (kept && Date.now() - kept.checkedAt < HOUR) return release;

@@ -5,11 +5,10 @@
  *
  *   <job>    how its last runs went, in the "jobs" store
  */
-import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import { isBackupOn } from "./backup/settings.ts";
-import { isLive } from "./accounts/auth.ts";
 import { emailMe } from "./email.ts";
+import { openStore, type Site } from "./storage/store.ts";
 
 /** Every scheduled function, by its file's name. Each runs at least once a day. */
 export const JOBS = ["close-stats", "collect-growth", "collect-comments", "back-up"] as const;
@@ -27,11 +26,8 @@ interface Runs {
   emailedOn?: string;
 }
 
-type Site = Pick<Context, "deploy">;
-
 /** Previews get their own store, so trying a job there never hides that the live one is late. */
-const openJobs = (site: Site) =>
-  getStore({ name: isLive(site) ? "jobs" : "jobs-preview", consistency: "strong" });
+const openJobs = (site: Site) => openStore(site, "jobs");
 
 const read = async (site: Site, job: Job): Promise<Runs> =>
   (await openJobs(site).get(job, { type: "json" })) ?? {};

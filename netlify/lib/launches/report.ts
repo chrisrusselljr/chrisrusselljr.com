@@ -9,11 +9,11 @@ import { SITE } from "../../../src/config.ts";
 import { placeOf } from "../../../src/lib/places.ts";
 import { pathOf } from "../../../src/lib/projects.ts";
 import { PROJECTS } from "../../../src/projects.ts";
+import { DAY, dayOf } from "../days.ts";
 import { type Days, openGrowth } from "../growth/growth.ts";
 import { openStats, sum, THIS_SITE, type Totals } from "../stats/stats.ts";
 import { FURTHEST_DAYS, type Launch, openLaunches } from "./launches.ts";
 
-const DAY = 86_400_000;
 /** How long after a launch I look at it. The day itself is the first. */
 export const SPANS = [1, 7, 30] as const;
 
@@ -44,7 +44,6 @@ export interface Launches {
   projects: { slug: string; name: string; page: string; video?: string; pictures: string[] }[];
 }
 
-const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 const addDays = (day: string, count: number) => dayOf(Date.parse(day) + count * DAY);
 
 export async function describeLaunches(context: Context): Promise<Launches> {

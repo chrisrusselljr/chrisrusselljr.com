@@ -8,7 +8,7 @@ import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import guestbook from "../netlify/functions/guestbook.mts";
 import submit from "../netlify/functions/submit.mts";
-import { openStore } from "../netlify/lib/visitors/notes.ts";
+import { openGuestbook } from "../netlify/lib/visitors/guestbook.ts";
 import { sendMessage } from "../netlify/lib/visitors/submissions.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
@@ -192,7 +192,7 @@ test("no address is kept, and each night the day's limits are deleted", async ()
   assert.doesNotMatch(JSON.stringify(await stored()), /1\.1\.1\.1/);
 
   mock.timers.enable({ apis: ["Date"], now: Date.now() + 24 * 60 * 60 * 1000 });
-  await openStore(context).clearOldDays();
+  await openGuestbook(context).clearOldDays();
   mock.timers.reset();
   const keys = (await stored()).blobs.map(({ key }) => key.split("/")[0]);
   assert.deepEqual(keys, ["notes"]);

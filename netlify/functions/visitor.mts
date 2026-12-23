@@ -9,10 +9,8 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { isSameOrigin } from "../lib/accounts/auth.ts";
-import { openReplies } from "../lib/visitors/replies.ts";
 import { fail, reply, withCookies } from "../lib/http/reply.ts";
 import { linkAtSignIn } from "../lib/stats/remembered.ts";
-import { openStore } from "../lib/visitors/notes.ts";
 import {
   fetchPicture,
   forgetVisitor,
@@ -22,6 +20,8 @@ import {
   returnFromGoogle,
   whichVisitor,
 } from "../lib/visitors/google.ts";
+import { openGuestbook } from "../lib/visitors/guestbook.ts";
+import { openReplies } from "../lib/visitors/replies.ts";
 
 export const config: Config = {
   path: ["/api/visitor", "/api/visitor/picture", "/api/visitor/google", "/api/visitor/google/done"],
@@ -55,7 +55,7 @@ export default async function visitor(request: Request, context: Context): Promi
       if (!visitor) return reply({ visitor: null, wrote: [] });
       const { account, name, email } = visitor;
       const picture = pictureAddress(visitor);
-      const stores = [openStore(context), openReplies(context)];
+      const stores = [openGuestbook(context), openReplies(context)];
       const wrote = await Promise.all(stores.map((store) => store.listOwned(account)));
       const answer = reply({ visitor: { name, email, picture }, wrote: wrote.flat() });
       return withCookies(answer, ...(await renew(visitor, context)));

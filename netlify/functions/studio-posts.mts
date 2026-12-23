@@ -17,15 +17,16 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
+import { rightsOf } from "../lib/accounts/accounts.ts";
 import { record } from "../lib/accounts/activity.ts";
 import type { Me } from "../lib/accounts/auth.ts";
-import { announce } from "../lib/posts/announce.ts";
-import { Fields, Note, findBlockers, findSuggestions } from "../lib/posts/check.ts";
-import { countWaiting } from "../lib/posts/changes.ts";
-import { openStudio, type Post, PostError, type Versioned } from "../lib/posts/posts.ts";
-import { rightsOf } from "../lib/accounts/accounts.ts";
-import { fail, reply } from "../lib/http/reply.ts";
 import { mustBeOwner, mustHave, signedInOnly } from "../lib/accounts/studio.ts";
+import { Fixable } from "../lib/fixable.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { announce } from "../lib/posts/announce.ts";
+import { countWaiting } from "../lib/posts/changes.ts";
+import { Fields, findBlockers, findSuggestions, Note } from "../lib/posts/check.ts";
+import { openStudio, type Post, type Versioned } from "../lib/posts/posts.ts";
 
 export const config: Config = {
   path: ["/api/studio/posts", "/api/studio/posts/:id", "/api/studio/posts/:id/:action"],
@@ -81,7 +82,7 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
     }
     case "GET :id live": {
       const copy = await studio.readLive((await studio.get(id)).post);
-      if (!copy) throw new PostError("That post isn't published.");
+      if (!copy) throw new Fixable("That post isn't published.");
       const { title, slug, description, body } = copy;
       return reply({ title, slug, description, body });
     }

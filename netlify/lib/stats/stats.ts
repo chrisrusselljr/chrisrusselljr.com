@@ -13,10 +13,9 @@
  * Blobs can't safely add one to a shared number, which is why each view gets its own entry.
  */
 import { randomUUID } from "node:crypto";
-import { getStore } from "@netlify/blobs";
-import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import { isLive } from "../accounts/auth.ts";
+import { dayOf, daysAgo } from "../days.ts";
+import { isLive, openStore, type Site } from "../storage/store.ts";
 import type { Visitor } from "./device.ts";
 
 /** Posts are measured in this many equal parts, from top to bottom. */
@@ -35,8 +34,6 @@ export const TEST = "test";
 const TRY = "try-";
 /** Stands for this site among a page's sources. No real source has a slash in it. */
 export const THIS_SITE = "/";
-
-type Site = Pick<Context, "deploy">;
 
 /** What a page sends about itself. Everything is short and plain, because anyone can send it. */
 export const View = z.object({
@@ -134,15 +131,9 @@ const TRAITS = ["place", "device", "browser", "system", "campaign"] as const;
 export type Trait = (typeof TRAITS)[number];
 type CountedView = Omit<View, "id" | "day"> & Partial<Visitor>;
 
-export const dayOf = (date: Date) => date.toISOString().slice(0, 10);
-const daysAgo = (count: number) => dayOf(new Date(Date.now() - count * 86_400_000));
-
 /** Previews get their own store, so testing never touches the real numbers. */
 export function openStats(site: Site) {
-  const store = getStore({
-    name: isLive(site) ? "stats" : "stats-preview",
-    consistency: "strong",
-  });
+  const store = openStore(site, "stats");
 
   /** Skips the write once a day is full, so a flood can't fill the store. */
   async function add(kind: "views" | "agents", day: string, id: string, entry: object) {
@@ -190,7 +181,7 @@ export function openStats(site: Site) {
 
     async addAgentRequest(request: AgentRequest) {
       const at = new Date().toISOString();
-      await add("agents", dayOf(new Date(at)), randomUUID(), { ...request, at });
+      await add("agents", dayOf(Date.parse(at)), randomUUID(), { ...request, at });
     },
 
     /** Each day's totals, oldest first, ending today. Days are in UTC. */

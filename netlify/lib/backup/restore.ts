@@ -1,10 +1,8 @@
 /** Puts a backup back. scripts/backup.ts runs this on my computer, because only I have the key. */
-import type { getStore } from "@netlify/blobs";
 import { eachOf } from "../each-of.ts";
+import type { Store } from "../storage/store.ts";
 import { type Entry, unlock, unpackSnapshot } from "./snapshot.ts";
 import type { Vault } from "./vault.ts";
-
-type Store = ReturnType<typeof getStore>;
 
 const AT_ONCE = 8;
 const SNAPSHOT = /^snapshots\/(.+)\.age$/;

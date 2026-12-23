@@ -38,7 +38,7 @@ function preparedPost(launch: LaunchReport, place: Place) {
   const describe = () => {
     const { title, text } = launch.posts[place.id] ?? {};
     if (title || text) return "Your post";
-    return place.isByHand ? "Your post, for you to write" : "Your post, not written yet";
+    return place.postsByHand ? "Your post, for you to write" : "Your post, not written yet";
   };
   const heading = make("summary", {}, describe());
 
@@ -92,7 +92,7 @@ function box(
 ) {
   const field = document.createElement(kind);
   field.value = value;
-  field.placeholder = place.isByHand ? "In your own words" : "";
+  field.placeholder = place.postsByHand ? "In your own words" : "";
   if (field instanceof HTMLTextAreaElement) field.rows = value.length > 300 ? 12 : 4;
   const count = make("small");
   const showCount = () => {

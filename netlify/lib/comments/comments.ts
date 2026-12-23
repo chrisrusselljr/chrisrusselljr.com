@@ -9,14 +9,15 @@
  * replaces what the one before it found, so a comment that its writer deletes is gone from here too.
  */
 import { createHash } from "node:crypto";
-import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import { FILE_POSTS } from "../../../src/file-posts.ts";
-import { PLACES, placeAt } from "../../../src/lib/places.ts";
-import { isLive, type Site } from "../accounts/auth.ts";
-import { openBlog } from "../posts/posts.ts";
-import { openReplies, replyAsAuthor, type StoredReply } from "../visitors/replies.ts";
+import { placeAt, PLACES } from "../../../src/lib/places.ts";
+import { DAY } from "../days.ts";
+import { Fixable } from "../fixable.ts";
+import { openBlog, titlesOf } from "../posts/posts.ts";
+import { changeEntry, openStore, type Site } from "../storage/store.ts";
+import { openReplies, type StoredReply } from "../visitors/replies.ts";
+import { replyAsAuthor } from "../visitors/send-reply.ts";
 
 /** The ones that are read by themselves. My Claude adds the rest. */
 export const CHECKED = ["hacker-news", "github"] as const;
@@ -24,15 +25,11 @@ export type Checked = (typeof CHECKED)[number];
 const ADDED = "added";
 type Source = Checked | typeof ADDED;
 
-const DAY = 86_400_000;
 /** Older comments are forgotten, because nobody expects an answer by then. */
 export const KEPT_DAYS = 60;
 export const keptSince = () => new Date(Date.now() - KEPT_DAYS * DAY).toISOString();
 const MAX_COMMENTS = 500;
 const MAX_TEXT = 5000;
-
-/** Something about a comment that can be fixed. The message is shown as it is. */
-export class CommentError extends Error {}
 
 export interface Comment {
   id: string;
@@ -101,24 +98,13 @@ export const idFor = (url: string) => createHash("sha256").update(url).digest("h
 
 /** Previews get their own store, so testing never touches the real ones. */
 export function openComments(site: Site) {
-  const store = getStore({
-    name: isLive(site) ? "comments" : "comments-preview",
-    consistency: "strong",
-  });
+  const store = openStore(site, "comments");
 
   const read = async <T>(key: string, empty: T): Promise<T> =>
     (await store.get(key, { type: "json" })) ?? empty;
 
-  /** Changes one entry, and tries again if another change got in first. */
-  async function change<T>(key: string, empty: T, edit: (value: T) => T) {
-    for (let tries = 0; tries < 5; tries++) {
-      const entry = await store.getWithMetadata(key, { type: "json" });
-      const condition = entry?.etag ? { onlyIfMatch: entry.etag } : { onlyIfNew: true as const };
-      const { modified } = await store.setJSON(key, edit(entry?.data ?? empty), condition);
-      if (modified) return;
-    }
-    throw new Error("The comments kept changing.");
-  }
+  const change = <T>(key: string, empty: T, edit: (value: T) => T) =>
+    changeEntry(store, key, empty, edit);
 
   const readFound = async (source: Source) =>
     (await read<Comment[]>(`found/${source}`, [])).filter(({ at }) => at > keptSince());
@@ -158,9 +144,9 @@ export function openComments(site: Site) {
     async add(comments: NewComment[]) {
       const added = comments.map((comment): Comment => {
         const place = placeAt(comment.url);
-        if (!place) throw new CommentError(`${comment.url} isn't at a place that's known here.`);
+        if (!place) throw new Fixable(`${comment.url} isn't at a place that's known here.`);
         if ((CHECKED as readonly string[]).includes(place.id)) {
-          throw new CommentError(`Comments on ${place.name} arrive by themselves.`);
+          throw new Fixable(`Comments on ${place.name} arrive by themselves.`);
         }
         const at = new Date(comment.at).toISOString();
         return { ...comment, at, place: place.id, id: idFor(comment.url) };
@@ -182,7 +168,7 @@ export function openComments(site: Site) {
       await change<Record<string, SavedAnswer>>("answers", {}, (answers) => {
         const before = answers[id];
         if (hasWords && before?.savedAt !== replaces) {
-          throw new CommentError("This reply changed since you read it. Read it again first.");
+          throw new Fixable("This reply changed since you read it. Read it again first.");
         }
         // Only for its words, so that pressing Done can't get in the way of a reply that's being saved.
         savedAt = hasWords ? new Date().toISOString() : before?.savedAt;
@@ -201,8 +187,7 @@ async function listFromSite(context: Context): Promise<Comment[]> {
     openReplies(context).listAll(),
     openBlog(context).list(),
   ]);
-  const titles = new Map(Object.entries(FILE_POSTS));
-  for (const { slug, firstSlug, title } of posts) titles.set(firstSlug ?? slug, title);
+  const titles = titlesOf(posts);
   const isMine = ({ kind }: StoredReply) => kind === "author";
   return replies
     .filter((reply) => !isMine(reply) && reply.createdAt > keptSince())
@@ -254,9 +239,9 @@ export async function describeComments(context: Context): Promise<Comments> {
 export async function prepareAnswer(answer: Answer, context: Context, isApp = false) {
   const all = await listAll(context);
   const comment = all.find(({ id }) => id === answer.id);
-  if (!comment) throw new CommentError("That comment isn't here any more.");
+  if (!comment) throw new Fixable("That comment isn't here any more.");
   if (isApp && answer.reply && isByHand(comment.place)) {
-    throw new CommentError(
+    throw new Fixable(
       `${placeNamed(comment.place)!.name} doesn't allow AI-written replies. Put facts in note instead, not sentences to copy.`,
     );
   }
@@ -266,7 +251,7 @@ export async function prepareAnswer(answer: Answer, context: Context, isApp = fa
 /** Puts my reply under my post. Only I can press the button for it. */
 export async function postOnSite(id: string, message: string, context: Context) {
   const comment = (await listFromSite(context)).find((comment) => comment.id === id);
-  if (!comment) throw new CommentError("That reply isn't on your site any more.");
+  if (!comment) throw new Fixable("That reply isn't on your site any more.");
   await replyAsAuthor({ post: id.split("/")[0], message }, context);
   await prepareAnswer({ id, isDone: true }, context);
 }

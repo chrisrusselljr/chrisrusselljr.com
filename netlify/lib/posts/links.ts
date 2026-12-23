@@ -3,11 +3,11 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
+import { Fixable } from "../fixable.ts";
+import { openPublic } from "../http/public-web.ts";
 import { isImageName, isVideoName } from "./images.ts";
 import { renderMarkdown } from "./markdown.ts";
 import type { openBlobs } from "./posts.ts";
-import { PostError } from "./posts.ts";
-import { openPublic } from "../http/public-web.ts";
 
 /** Netlify stops a function after a minute, so this ends well before. */
 const PATIENCE = 8_000;
@@ -119,6 +119,6 @@ async function checkOutside(url: URL) {
     return { state: "fine" as const };
   } catch (error) {
     if (signal.aborted) return unsure("The site took too long to answer.");
-    return broken(error instanceof PostError ? error.message : "That address couldn't be reached.");
+    return broken(error instanceof Fixable ? error.message : "That address couldn't be reached.");
   }
 }

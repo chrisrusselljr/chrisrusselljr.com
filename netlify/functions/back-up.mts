@@ -4,11 +4,11 @@
  * runs after it find nothing to do.
  */
 import type { Config, Context } from "@netlify/functions";
-import { isLive } from "../lib/accounts/auth.ts";
 import { backUp } from "../lib/backup/backup.ts";
 import { isBackupOn, readSettings } from "../lib/backup/settings.ts";
 import { openVault } from "../lib/backup/vault.ts";
 import { hasWorked, runJob } from "../lib/jobs.ts";
+import { isLive } from "../lib/storage/store.ts";
 
 // From 4:00 to 4:50 AM UTC, after close-stats.mts has added up the day and deleted its page views.
 export const config: Config = { schedule: "*/10 4 * * *" };

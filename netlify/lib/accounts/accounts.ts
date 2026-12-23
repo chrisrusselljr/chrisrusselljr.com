@@ -14,8 +14,8 @@
  * has changed it since it was read.
  */
 import { randomBytes } from "node:crypto";
-import { getStore } from "@netlify/blobs";
-import type { Context } from "@netlify/functions";
+import { DAY } from "../days.ts";
+import { openStore, type Site } from "../storage/store.ts";
 
 /**
  *   owner     me. The only one who can let people in, change them or remove them
@@ -92,16 +92,12 @@ export interface Invite {
 
 const newSigningSecret = () => randomBytes(32).toString("base64url");
 
-const DAY = 24 * 60 * 60 * 1000;
 const ACTIVITY_DAYS = 180;
 
 /** Previews get their own store, so nobody let in to a preview is let in to the live site. */
-export function openAccountBlobs(site: Pick<Context, "deploy">) {
-  const isLive = site.deploy?.context === "production";
-  return getStore({ name: isLive ? "accounts" : "accounts-preview", consistency: "strong" });
-}
+export const openAccountBlobs = (site: Site) => openStore(site, "accounts");
 
-export function openAccounts(site: Pick<Context, "deploy">) {
+export function openAccounts(site: Site) {
   const blobs = openAccountBlobs(site);
 
   async function keys(prefix: string) {

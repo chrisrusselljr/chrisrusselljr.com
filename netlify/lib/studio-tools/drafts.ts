@@ -3,12 +3,13 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { OWNER } from "../../../src/config.ts";
 import { slugify } from "../../../src/lib/text.ts";
+import { Fixable } from "../fixable.ts";
 import { announce } from "../posts/announce.ts";
-import { Fields, findBlockers, findSuggestions, Note } from "../posts/check.ts";
 import { countWaiting } from "../posts/changes.ts";
+import { Fields, findBlockers, findSuggestions, Note } from "../posts/check.ts";
 import { compare } from "../posts/compare.ts";
 import { checkLinks } from "../posts/links.ts";
-import { openBlobs, openBlog, PostError, type Versioned } from "../posts/posts.ts";
+import { openBlobs, openBlog, type Versioned } from "../posts/posts.ts";
 import { answer, type Desk, id, version } from "./desk.ts";
 
 /** How much of the text on each side of an edit to show. */
@@ -119,14 +120,14 @@ export function addReadingTools(server: McpServer, { context, origin, studio, de
         const { post } = await studio.get(id);
         const older = from ?? (post.live ? "published" : (await studio.history(id))[0]?.at);
         if (!older) {
-          throw new PostError(
+          throw new Fixable(
             "This draft has no earlier copy yet. Edits by the same writer within 10 minutes are kept " +
               "as one, so compare it again after a later edit.",
           );
         }
         const readPublished = async () => {
           const published = post.live && (await openBlog(context).get(post.live.slug));
-          if (!published) throw new PostError("That post isn't published.");
+          if (!published) throw new Fixable("That post isn't published.");
           return published;
         };
         const [before, after] = await Promise.all([
@@ -225,10 +226,10 @@ export function addWritingTools(server: McpServer, { name, studio, did, describe
       answer(async () => {
         const { post } = await studio.get(id);
         const [before, after, ...more] = post.body.split(find);
-        if (after === undefined) throw new PostError("That text isn't in the post. See get_post.");
-        if (more.length) throw new PostError("That text appears more than once. Include more.");
+        if (after === undefined) throw new Fixable("That text isn't in the post. See get_post.");
+        if (more.length) throw new Fixable("That text appears more than once. Include more.");
         const body = Fields.shape.body.safeParse(before + replace + after);
-        if (!body.success) throw new PostError("That would make the post too long.");
+        if (!body.success) throw new Fixable("That would make the post too long.");
         const saved = await studio.update(id, version, { body: body.data });
         await did(`edited “${saved.post.title || "Untitled"}”`);
         const around = `${before.slice(-AROUND)}${shorten(replace)}${after.slice(0, AROUND)}`;

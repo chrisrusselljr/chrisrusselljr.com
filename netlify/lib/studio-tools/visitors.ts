@@ -3,8 +3,9 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { OWNER } from "../../../src/config.ts";
 import { slugify } from "../../../src/lib/text.ts";
-import { PostError } from "../posts/posts.ts";
-import { PostAddress, replyAsAuthor, WhoMayReply } from "../visitors/replies.ts";
+import { Fixable } from "../fixable.ts";
+import { PostAddress, WhoMayReply } from "../visitors/replies.ts";
+import { replyAsAuthor } from "../visitors/send-reply.ts";
 import { answer, type Desk, UNTRUSTED } from "./desk.ts";
 
 /** Such as "reply_as_sam". It has a name in it, so that Claude knows whose words it posts. */
@@ -59,7 +60,7 @@ export function addModerationTools(server: McpServer, desk: Desk) {
     ({ id }) =>
       answer(async () => {
         if (!(await notes.remove(id))) {
-          throw new PostError("There's no note with that id. See list_guestbook_notes.");
+          throw new Fixable("There's no note with that id. See list_guestbook_notes.");
         }
         await did("deleted a guestbook note");
         return { deleted: id };
@@ -78,7 +79,7 @@ export function addModerationTools(server: McpServer, desk: Desk) {
     ({ id }) =>
       answer(async () => {
         if (!(await replies.remove(id))) {
-          throw new PostError("There's no reply with that id. See list_replies.");
+          throw new Fixable("There's no reply with that id. See list_replies.");
         }
         await did("deleted a reply");
         return { deleted: id };
@@ -118,7 +119,7 @@ export function addModerationTools(server: McpServer, desk: Desk) {
     ({ agent, blocked }) =>
       answer(async () => {
         const found = await (blocked ? replies.blockAgent(agent) : replies.unblockAgent(agent));
-        if (!found) throw new PostError("There's no agent with that id. See list_replies.");
+        if (!found) throw new Fixable("There's no agent with that id. See list_replies.");
         await did(blocked ? "blocked an AI agent" : "unblocked an AI agent");
         return { agent, blocked };
       }),

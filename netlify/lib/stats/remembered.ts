@@ -16,16 +16,17 @@
  * The privacy page promises all of this, so change them together.
  */
 import { randomUUID } from "node:crypto";
-import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
-import { cookie, hashOf, isLive, readCookie, type Site, whoIs } from "../accounts/auth.ts";
-import { openReplies } from "../visitors/replies.ts";
+import { cookie, hashOf, readCookie, whoIs } from "../accounts/auth.ts";
+import { DAY, dayOf } from "../days.ts";
 import { openLimits } from "../storage/slots.ts";
-import type { View } from "./stats.ts";
-import { openStore } from "../visitors/notes.ts";
+import { openStore, type Site } from "../storage/store.ts";
+import type { Visitor as GoogleVisitor } from "../visitors/google.ts";
+import { openGuestbook } from "../visitors/guestbook.ts";
+import { openReplies } from "../visitors/replies.ts";
 import { checkOptionalEmail, claim, isBot, Rejected } from "../visitors/submissions.ts";
 import { describeVisitor, type Visitor } from "./device.ts";
-import type { Visitor as GoogleVisitor } from "../visitors/google.ts";
+import type { View } from "./stats.ts";
 
 const COOKIE = "__Host-reader";
 /** The notice asks again a little before this. See src/lib/remember.ts. */
@@ -37,9 +38,6 @@ const SHOWN = 200;
 
 const YES_PER_DAY = { each: 10, all: 300 };
 const SUBSCRIBERS_PER_DAY = { each: 5, all: 100 };
-
-const DAY = 86_400_000;
-const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 
 interface Person extends Visitor {
   city?: string;
@@ -77,10 +75,7 @@ const hashEmail = (email: string) => hashOf(email.toLowerCase());
 
 /** Previews get their own store, so testing never touches real people. */
 export function openRemembered(site: Site) {
-  const store = getStore({
-    name: isLive(site) ? "remembered" : "remembered-preview",
-    consistency: "strong",
-  });
+  const store = openStore(site, "remembered");
   const get = <T>(key: string): Promise<T | null> => store.get(key, { type: "json" });
 
   async function keysOf(prefix: string) {
@@ -433,7 +428,7 @@ export async function subscribe(input: Record<string, unknown>, context: Context
 
 /** The notes and replies someone wrote while signed in to a Google account, newest first. */
 export async function listWritten(account: string, context: Context) {
-  const [notes, replies] = [openStore(context), openReplies(context)];
+  const [notes, replies] = [openGuestbook(context), openReplies(context)];
   const [noteIds, replyIds] = await Promise.all([
     notes.listOwned(account),
     replies.listOwned(account),
@@ -458,7 +453,7 @@ export async function forgetEverything(id: string, context: Context) {
   const history = await remembered.fullHistory(id);
   if (!history) return false;
   const emails = new Set(history.emails.map(({ email }) => email.toLowerCase()));
-  for (const store of [openStore(context), openReplies(context)]) {
+  for (const store of [openGuestbook(context), openReplies(context)]) {
     const theirs = (await store.listAddresses()).filter(({ email }) =>
       emails.has(email?.toLowerCase()),
     );

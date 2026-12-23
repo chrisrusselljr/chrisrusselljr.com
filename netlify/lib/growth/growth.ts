@@ -10,9 +10,8 @@
  * empty, because a guess would look just like a fact.
  */
 import { createHash } from "node:crypto";
-import { getStore } from "@netlify/blobs";
 import { z } from "zod";
-import { isLive, type Site } from "../accounts/auth.ts";
+import { changeEntry, openStore, type Site } from "../storage/store.ts";
 
 const SOURCES = ["linkedin", "x", "github", "search", "email"] as const;
 export type SourceName = (typeof SOURCES)[number];
@@ -36,21 +35,6 @@ export interface Source {
 export interface Found {
   numbers: Source["numbers"];
   problem?: string;
-}
-
-/** Something I can fix. The message is shown on the page. */
-export class Problem extends Error {}
-
-/**
- * A key from the settings, if it's there. One with a line break pasted into it would make fetch fail with
- * the whole key in its message, which would then be in the log.
- */
-export function readKey(name: string) {
-  const key = process.env[name]?.trim();
-  if (key && !/^[\x21-\x7e]+$/.test(key)) {
-    throw new Problem(`${name} has a space or a line break inside it. Please paste it again.`);
-  }
-  return key || undefined;
 }
 
 const Count = z.number().int().min(0).max(1_000_000_000);
@@ -101,21 +85,10 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 /** Previews get their own store, so testing never touches the real numbers. */
 export function openGrowth(site: Site) {
-  const store = getStore({
-    name: isLive(site) ? "growth" : "growth-preview",
-    consistency: "strong",
-  });
+  const store = openStore(site, "growth");
 
-  /** Changes one entry, and tries again if another change got in first. */
-  async function change<T>(key: string, empty: T, edit: (value: T) => T) {
-    for (let tries = 0; tries < 5; tries++) {
-      const entry = await store.getWithMetadata(key, { type: "json" });
-      const condition = entry?.etag ? { onlyIfMatch: entry.etag } : { onlyIfNew: true as const };
-      const { modified } = await store.setJSON(key, edit(entry?.data ?? empty), condition);
-      if (modified) return;
-    }
-    throw new Error("Those numbers kept changing.");
-  }
+  const change = <T>(key: string, empty: T, edit: (value: T) => T) =>
+    changeEntry(store, key, empty, edit);
 
   const readShares = async (): Promise<Record<string, SavedShare>> =>
     (await store.get("shares", { type: "json" })) ?? {};

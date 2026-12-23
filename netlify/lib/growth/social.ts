@@ -7,20 +7,13 @@
  *   X          sells its numbers by the piece, so they're read once a day, with X_API_TOKEN.
  */
 import { SITE, X_NAME } from "../../../src/config.ts";
-import {
-  type Days,
-  type Found,
-  idOf,
-  openGrowth,
-  Problem,
-  readKey,
-  type Share,
-  type Source,
-} from "./growth.ts";
-import type { Site } from "../accounts/auth.ts";
+import { DAY, daysAgo } from "../days.ts";
+import { Fixable } from "../fixable.ts";
+import { readKey } from "../keys.ts";
+import type { Site } from "../storage/store.ts";
+import { type Days, type Found, idOf, openGrowth, type Share, type Source } from "./growth.ts";
 
 const TIMEOUT = 10_000;
-const DAY = 86_400_000;
 /** LinkedIn can still correct the last few days, so they're asked for again each time. */
 const LATE_DAYS = 10;
 const FIRST_DAYS = 364;
@@ -28,26 +21,23 @@ const FIRST_DAYS = 364;
 const X_POSTS = 10;
 const X_POST_DAYS = 30;
 
-const daysAgo = (days: number, from = Date.now()) =>
-  new Date(from - days * DAY).toISOString().slice(0, 10);
-
 async function askZernio<T>(path: string, query: Record<string, string> = {}): Promise<T> {
   const response = await fetch(`https://zernio.com/api/v1/${path}?${new URLSearchParams(query)}`, {
     headers: { authorization: `Bearer ${readKey("ZERNIO_API_KEY")}` },
     signal: AbortSignal.timeout(TIMEOUT),
   });
   if (response.ok) return response.json();
-  if (response.status === 401) throw new Problem("Zernio didn’t accept ZERNIO_API_KEY.");
-  if (response.status === 402) throw new Problem("Zernio says this needs a paid plan.");
-  if (response.status === 403) throw new Problem("Zernio can’t read that. Connect LinkedIn again.");
+  if (response.status === 401) throw new Fixable("Zernio didn’t accept ZERNIO_API_KEY.");
+  if (response.status === 402) throw new Fixable("Zernio says this needs a paid plan.");
+  if (response.status === 403) throw new Fixable("Zernio can’t read that. Connect LinkedIn again.");
   throw new Error(`Zernio answered ${response.status} for ${path}`);
 }
 
 /** Where I let Zernio read my LinkedIn numbers. Afterwards LinkedIn sends me back to the growth page. */
 export async function linkedInConnectUrl() {
-  if (!process.env.ZERNIO_API_KEY) throw new Problem("Set ZERNIO_API_KEY in Netlify first.");
+  if (!process.env.ZERNIO_API_KEY) throw new Fixable("Set ZERNIO_API_KEY in Netlify first.");
   const { profiles } = await askZernio<{ profiles: { _id: string }[] }>("profiles");
-  if (!profiles.length) throw new Problem("Zernio has no profile yet. Make one there first.");
+  if (!profiles.length) throw new Fixable("Zernio has no profile yet. Make one there first.");
   const { authUrl } = await askZernio<{ authUrl: string }>("connect/linkedin", {
     profileId: profiles[0]._id,
     scopes: "read", // Zernio then refuses to post, reply or send anything
@@ -55,7 +45,7 @@ export async function linkedInConnectUrl() {
   });
   const { protocol, hostname } = new URL(authUrl);
   if (protocol !== "https:" || !/(^|\.)(linkedin|zernio)\.com$/.test(hostname)) {
-    throw new Problem("Zernio gave an address that isn’t LinkedIn’s, so I didn’t open it.");
+    throw new Fixable("Zernio gave an address that isn’t LinkedIn’s, so I didn’t open it.");
   }
   return authUrl;
 }
@@ -84,8 +74,8 @@ export async function readLinkedIn({ numbers: known, isAutomatic }: Source): Pro
   if (!process.env.ZERNIO_API_KEY) return null;
   const { accounts } = await askZernio<{ accounts: Account[] }>("accounts");
   const mine = accounts.find(({ platform }) => platform === "linkedin");
-  if (!mine) throw new Problem("Connect LinkedIn, so its numbers can be read.");
-  if (!mine.isActive || mine.needsReconnection) throw new Problem("Connect LinkedIn again.");
+  if (!mine) throw new Fixable("Connect LinkedIn, so its numbers can be read.");
+  if (!mine.isActive || mine.needsReconnection) throw new Fixable("Connect LinkedIn again.");
 
   // Until a check has worked, what's there is from an export, and there may be more before it.
   const last =
@@ -140,7 +130,7 @@ export async function readLinkedIn({ numbers: known, isAutomatic }: Source): Pro
   if (!failed.length) return { numbers };
   const { reason } = failed[0] as PromiseRejectedResult;
   const missing = followers.status === "rejected" ? "followers" : "impressions";
-  const why = reason instanceof Problem ? reason.message : "I’ll try again.";
+  const why = reason instanceof Fixable ? reason.message : "I’ll try again.";
   return { numbers, problem: `LinkedIn’s ${missing} didn’t arrive. ${why}` };
 }
 
@@ -176,8 +166,8 @@ export async function readX(site: Site, { readAt }: Source): Promise<Found | nul
       },
     );
     if (response.ok) return response.json();
-    if (response.status === 401) throw new Problem("X didn’t accept X_API_TOKEN.");
-    if (response.status === 402) throw new Problem("Your X API credit has run out.");
+    if (response.status === 401) throw new Fixable("X didn’t accept X_API_TOKEN.");
+    if (response.status === 402) throw new Fixable("Your X API credit has run out.");
     throw new Error(`X answered ${response.status} for users/${path}`);
   }
 
