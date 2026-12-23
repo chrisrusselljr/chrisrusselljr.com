@@ -15,7 +15,7 @@
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { getStore } from "@netlify/blobs";
-import { generateX25519Identity, identityToRecipient } from "age-encryption";
+import { generateIdentity, identityToRecipient } from "age-encryption";
 import {
   findDifferences,
   listSnapshots,
@@ -67,18 +67,14 @@ function describe({ takenAt, entries }: Snapshot) {
   for (const [store, { length }] of counts) console.log(`  ${store}: ${length}`);
 }
 
-/**
- * The older kind of key. The newer one, made for quantum computers, is about 2,000 characters, and
- * Netlify gives a site's functions 4 KB for all of their settings. Backups are gone after 35 days.
- */
 async function makeKey() {
-  const privateKey = await generateX25519Identity();
+  const privateKey = await generateIdentity();
   console.log(`Private key. Save it in your password manager, and a second copy somewhere else.
 Without it, nobody can open the backups:
 
   ${privateKey}
 
-Public key, for BACKUP_PUBLIC_KEY in Netlify:
+Public key, for BACKUP_PUBLIC_KEY in Netlify. It's long, so copy all of it:
 
   ${await identityToRecipient(privateKey)}`);
 }

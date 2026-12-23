@@ -95,7 +95,7 @@ long it took. The live site isn't touched.
 7. After losing everything: sign in again, reconnect Claude and other apps, and reconnect Google Search.
 8. Delete the Netlify token, and `.env`.
 
-If this code is ever gone too, any [age](https://age-encryption.org) tool opens a file from the bucket:
+If this code is ever gone too, [age](https://age-encryption.org) 1.3 or later opens a file from the bucket:
 `age --decrypt -i key.txt <file> | gunzip`.
 
 ## Choices that are hard to undo

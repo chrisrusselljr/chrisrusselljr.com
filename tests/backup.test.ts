@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
-import { generateX25519Identity, identityToRecipient } from "age-encryption";
+import { generateIdentity, identityToRecipient } from "age-encryption";
 import backUpSite from "../netlify/functions/back-up.mts";
 import jobs from "../netlify/functions/jobs.mts";
 import { backUp } from "../netlify/lib/backup/backup.ts";
@@ -22,7 +22,7 @@ const preview = { deploy: { context: "deploy-preview" } } as unknown as Context;
 const NIGHT = new Date("2026-12-24T04:00:00.000Z");
 const PICTURE = new Uint8Array([0, 255, 254, 128, 10, 13, 0]);
 
-const privateKey = await generateX25519Identity();
+const privateKey = await generateIdentity();
 const publicKey = await identityToRecipient(privateKey);
 
 let stopBlobs: () => Promise<void>;
@@ -124,7 +124,7 @@ test("what's stored can't be read without the private key, or after it's damaged
   }
 
   const [takenAt] = await listSnapshots(vault);
-  const stranger = await generateX25519Identity();
+  const stranger = await generateIdentity();
   await assert.rejects(readSnapshot({ vault, privateKey: stranger }, takenAt));
 
   const name = `snapshots/${takenAt}.age`;
