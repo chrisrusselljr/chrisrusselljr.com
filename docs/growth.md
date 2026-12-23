@@ -27,7 +27,9 @@ flowchart LR
 - **Why not a ready-made tool?** They count visits, but don't have followers, stars or AI agents beside
   them. This also needs no new account and no script from another company.
 
-To turn on Google Search, make a service account in [Google Cloud](https://console.cloud.google.com/iam-admin/serviceaccounts)
+## Turn on the optional numbers
+
+For Google Search, make a service account in [Google Cloud](https://console.cloud.google.com/iam-admin/serviceaccounts)
 with the Search Console API enabled, and make a JSON key for it. Add its email address as a restricted user in
 [Search Console](https://search.google.com/search-console), and put the whole file in `GOOGLE_SEARCH_KEY`.
 For repository views, make a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for my

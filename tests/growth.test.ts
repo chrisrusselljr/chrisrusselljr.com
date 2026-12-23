@@ -9,6 +9,7 @@ import { collect } from "../netlify/lib/collect.ts";
 import { openGrowth } from "../netlify/lib/growth.ts";
 import { describeGrowth } from "../netlify/lib/growth-report.ts";
 import { openStats } from "../netlify/lib/stats.ts";
+import { GITHUB } from "../src/config.ts";
 import { progress, stageOf } from "../src/lib/flight.ts";
 import { readLinkedInExport } from "../src/studio/linkedin-export.ts";
 import { startBlobs } from "./blobs.ts";
@@ -17,6 +18,7 @@ import { makeSpreadsheet } from "./spreadsheet.ts";
 
 const ORIGIN = "https://site.test";
 const POST = "/blog/a-post/";
+const login = new URL(GITHUB).pathname.slice(1);
 const context = {
   deploy: { context: "deploy-preview" },
   waitUntil: () => {},
@@ -99,12 +101,12 @@ test("days that haven't happened and numbers below zero are refused", async () =
 });
 
 test("the same post is updated, and an export that covers less can't lower it", async () => {
-  const url = "https://www.linkedin.com/posts/chris_an-idea-activity-1";
+  const url = "https://www.linkedin.com/posts/someone_an-idea-activity-1";
   const share = { url, day: ago(3), about: "An idea", page: POST };
   const send = (body: object) => studio("POST", { shares: [body] });
   await send({ ...share, results: { impressions: 500, reposts: 2 } });
   await send({ url: `${url}/?utm_source=share`, day: ago(3), results: { impressions: 90 } });
-  await send({ url: "https://x.com/chris/status/1", day: ago(1) });
+  await send({ url: "https://x.com/someone/status/1", day: ago(1) });
 
   const { shares, pages, sharesThisWeek } = await describe();
   assert.equal(shares.length, 2);
@@ -187,17 +189,17 @@ test("GitHub's numbers are saved by day, with the stars from before", async () =
   const traffic = [{ timestamp: `${ago(1)}T00:00:00Z`, count: 12, uniques: 3 }];
   const repo = { fork: false, private: false, stargazers_count: 2, forks_count: 1 };
   answerFor({
-    "api.github.com/users/chrisrusselljr": () => ({ followers: 9 }),
-    "api.github.com/users/chrisrusselljr/repos": () => [
+    [`api.github.com/users/${login}`]: () => ({ followers: 9 }),
+    [`api.github.com/users/${login}/repos`]: () => [
       { ...repo, name: "app" },
       { ...repo, name: "someone-elses", fork: true },
     ],
-    "api.github.com/repos/chrisrusselljr/app/stargazers": () => [
+    [`api.github.com/repos/${login}/app/stargazers`]: () => [
       { starred_at: `${ago(9)}T10:00:00Z` },
       { starred_at: `${ago(4)}T10:00:00Z` },
     ],
-    "api.github.com/repos/chrisrusselljr/app/traffic/views": () => ({ views: traffic }),
-    "api.github.com/repos/chrisrusselljr/app/traffic/clones": () => ({ clones: [] }),
+    [`api.github.com/repos/${login}/app/traffic/views`]: () => ({ views: traffic }),
+    [`api.github.com/repos/${login}/app/traffic/clones`]: () => ({ clones: [] }),
   });
   await collect(context);
   const { repos, audience } = await describe();

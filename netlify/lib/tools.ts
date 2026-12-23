@@ -470,7 +470,7 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
       "get_growth",
       {
         description:
-          "See how Chris's audience grows, day by day: people and AI agents on the site, followers, " +
+          `See how ${OWNER}'s audience grows, day by day: people and AI agents on the site, followers, ` +
           "posts on LinkedIn and X, stars, Google Search, and how many readers come back. Give a page " +
           "for that page alone. Null means there's no number, never zero, so say so instead of " +
           "guessing. Only readers who agreed to be remembered can be seen coming back. Names of " +
@@ -488,7 +488,7 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
       {
         description:
           "Save numbers that the site can't look up: followers on LinkedIn or X for a day, or how a " +
-          "post there did. Use it when Chris tells you them or shows you a screenshot. Only save " +
+          `post there did. Use it when ${OWNER} tells you them or shows you a screenshot. Only save ` +
           "what you were given or can read clearly, and leave the rest out. Sending the same day " +
           "or address again updates it.",
         inputSchema: {
