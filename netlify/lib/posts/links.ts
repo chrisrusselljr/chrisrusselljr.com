@@ -3,7 +3,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
-import { isImageName } from "./images.ts";
+import { isImageName, isVideoName } from "./images.ts";
 import { renderMarkdown } from "./markdown.ts";
 import type { openBlobs } from "./posts.ts";
 import { PostError } from "./posts.ts";
@@ -57,8 +57,9 @@ export async function checkLinks(
     const [, folder, name] = url.pathname.split("/");
     if (folder === "media") {
       // A draft's pictures are private, so asking the site for one wouldn't find it.
-      const isThere = isImageName(name) && (await blobs.getMetadata(`images/${name}`));
-      return isThere ? { state: "fine" } : broken("There's no picture at that address.");
+      const isName = isImageName(name) || isVideoName(name);
+      const isThere = isName && (await blobs.getMetadata(`images/${name}`));
+      return isThere ? { state: "fine" } : broken("There's no picture or video at that address.");
     }
     return checkHere(url);
   }

@@ -13,11 +13,11 @@ flowchart LR
   app -- "/mcp" --> site[What they can both do]
 ```
 
-| Who        | Can do                                                           |
-| ---------- | ---------------------------------------------------------------- |
-| **Me**     | Everything, and I alone decide who gets in                       |
-| **Admin**  | Write, publish, and look after the guestbook and replies         |
-| **Writer** | Write drafts, and see everything, but not change the public site |
+| Who        | Can do                                                               |
+| ---------- | -------------------------------------------------------------------- |
+| **Me**     | Everything, and I alone decide who gets in and what apps may publish |
+| **Admin**  | Write, publish, and look after the guestbook and replies             |
+| **Writer** | Write drafts, and see everything, but not change the public site     |
 
 - **My password** (`GUESTBOOK_KEY`) signs me in until I've used a passkey. Then I turn it off at
   `/studio/account/`, and there's nothing left to guess. A passkey can turn it back on.

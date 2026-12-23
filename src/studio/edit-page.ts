@@ -5,7 +5,7 @@ import { showToast } from "../scripts/toast";
 import { countWords, readingTime, slugify } from "../lib/text";
 import { askClaude, call, type Draft, find, make, type PostState, timeAgo } from "./api";
 import { createEditor } from "./editor";
-import { uploadImage } from "./images";
+import { uploadImage, uploadVideo } from "./images";
 import type { SignedIn } from "./passkeys";
 import { createPreview, type Device } from "./preview";
 
@@ -21,6 +21,7 @@ const slug = find<HTMLInputElement>("#slug");
 const description = find<HTMLTextAreaElement>("#description");
 const status = find("#status");
 const publish = find<HTMLButtonElement>("#publish");
+const approve = find<HTMLButtonElement>("#approve");
 const publishing = find<HTMLDialogElement>("#publishing");
 const history = find<HTMLDialogElement>("#history");
 
@@ -28,6 +29,8 @@ type Text = Pick<Draft, "title" | "slug" | "description" | "body">;
 
 let editor: Editor;
 let mayPublish = true;
+/** Only I can approve. */
+let isMine = false;
 /** What the server calls whoever is signed in. */
 let myName: string;
 let preview: ReturnType<typeof createPreview>;
@@ -130,13 +133,17 @@ async function afterSaving(action: () => Promise<void>) {
 function show(next: PostState) {
   state = next;
   find("#problem").textContent = "";
-  const { live, note } = state.post;
-  if (!live) say("Draft saved", "waiting");
-  else if (state.edited) say("Saved, not on the site yet", "waiting");
-  else say("On the site", "live");
+  const { live, note, approvedAt } = state.post;
+  const isWaiting = !live || state.edited;
+  if (!isWaiting) say("On the site", "live");
+  else if (approvedAt) say("Approved, not on the site yet", "waiting");
+  else say(live ? "Saved, not on the site yet" : "Draft saved", "waiting");
   publish.textContent = live ? "Publish changes" : "Publish";
   publish.disabled = !mayPublish || state.blockers.length > 0 || (live !== null && !state.edited);
-  slug.readOnly = live !== null;
+  approve.hidden = !isMine || !isWaiting;
+  approve.disabled = Boolean(approvedAt) || state.blockers.length > 0;
+  approve.textContent = approvedAt ? "Approved" : "Approve this version";
+  find("#approving").hidden = approve.hidden;
 
   find("#note").hidden = !note;
   find("#note-text").textContent = note ?? "";
@@ -171,6 +178,8 @@ function load(next: PostState) {
 /** Roughly how a search engine would list the post. */
 function showSearchResult() {
   find("#result-title").textContent = title.value || "Untitled";
+  const { live } = state.post;
+  find("#moving").hidden = !live || slugify(slug.value) === live.slug;
   find("#result-address").textContent = `${DOMAIN} › blog › ${slug.value || "…"}`;
   find("#result-description").textContent = description.value || "Add a description below.";
   const body = editor.getMarkdown();
@@ -192,11 +201,12 @@ async function checkForChanges() {
 
 // Buttons
 
-async function addImages(files: File[]) {
+async function addFiles(files: File[]) {
   try {
     for (const file of files) {
-      say("Uploading image…", "busy");
-      const src = await uploadImage(file);
+      const isVideo = file.type.startsWith("video/");
+      say(isVideo ? "Uploading video…" : "Uploading image…", "busy");
+      const src = await (isVideo ? uploadVideo : uploadImage)(file);
       editor.chain().focus().setImage({ src }).run();
     }
   } catch (error) {
@@ -250,7 +260,7 @@ function connectButtons() {
   const picker = find<HTMLInputElement>("#image-file");
   find("#image-button").addEventListener("click", () => picker.click());
   picker.addEventListener("change", async () => {
-    await addImages([...(picker.files ?? [])]);
+    await addFiles([...(picker.files ?? [])]);
     picker.value = "";
   });
 
@@ -311,6 +321,18 @@ function connectButtons() {
       });
     }),
   );
+  approve.addEventListener("click", () =>
+    afterSaving(async () => {
+      approve.disabled = true;
+      try {
+        show(await call<PostState>("POST", `${path}/approve`, { version: state.version }));
+      } catch (error) {
+        approve.disabled = false;
+        throw error;
+      }
+      showToast("Approved. Claude can publish this version if you ask.");
+    }),
+  );
   find("#unpublish").addEventListener("click", () =>
     afterSaving(async () => {
       if (!confirm("Take this post off the site? Links to it will stop working.")) return;
@@ -347,12 +369,13 @@ async function start() {
   ]);
   myName = account.me.name;
   mayPublish = account.me.role !== "writer";
+  isMine = account.me.role === "owner";
   find<HTMLAnchorElement>("#ask-claude").href = askClaude(
     `Work with me on a draft for ${DOMAIN}. Read it with get_post (id ${id}), then tell me what you'd improve before you change anything.`,
   );
   editor = createEditor({
     onChange: changed,
-    onFiles: addImages,
+    onFiles: addFiles,
     chooseImage: () => find("#image-file").click(),
   });
   preview = createPreview(id, editor, onScreen);

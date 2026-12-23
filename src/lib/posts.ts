@@ -1,6 +1,6 @@
 /** Every public post: the older ones kept as files, and the ones published from the studio. */
 import type { Context } from "@netlify/functions";
-import type { MarkdownInstance } from "astro";
+import type { APIContext, MarkdownInstance } from "astro";
 import { cacheAs } from "../../netlify/lib/http/cache.ts";
 import { CACHE_TAG, openBlog } from "../../netlify/lib/posts/posts.ts";
 
@@ -8,6 +8,8 @@ export interface PostSummary {
   title: string;
   description: string;
   url: string;
+  /** The first address it had, if that was another one. */
+  firstUrl?: string;
   publishedAt: Date;
   updatedAt?: Date;
 }
@@ -46,6 +48,7 @@ export async function listPosts(context: Context): Promise<PostSummary[]> {
     title: post.title,
     description: post.description,
     url: `/blog/${post.slug}/`,
+    firstUrl: post.firstSlug && `/blog/${post.firstSlug}/`,
     publishedAt: new Date(post.publishedAt),
     updatedAt: new Date(post.updatedAt),
   }));
@@ -69,6 +72,22 @@ export async function readPost(context: Context, slug: string) {
   const body = file ? file.rawContent() : (await openBlog(context).get(slug))?.body;
   return body === undefined ? null : { ...post, body: body.trim() };
 }
+
+/**
+ * Sends a reader on from an address that a post used to have, or returns null if there was none.
+ * `end` is what follows the post's name, such as "/". What follows the "?" says where they came from,
+ * so it's kept. Browsers have to ask each time, because a post can go back to an address it had.
+ */
+export async function followMove({ url, params, locals }: Asked, end: string) {
+  const to = await openBlog(locals.netlify.context).movedTo(params.slug!);
+  if (!to) return null;
+  const headers = {
+    Location: `/blog/${to}${end}${url.search}`,
+    "Cache-Control": "public, max-age=0, must-revalidate",
+  };
+  return new Response(null, { status: 301, headers });
+}
+type Asked = Pick<APIContext, "url" | "params" | "locals">;
 
 /** Readers rarely wait for a function to run, and publishing clears the cache. */
 export const cachePage = (headers: Headers) => cacheAs(CACHE_TAG, headers);

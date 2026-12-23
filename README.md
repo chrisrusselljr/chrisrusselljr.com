@@ -111,7 +111,7 @@ netlify/
     agents/                   what visiting AI agents can do, and how they're recognized
     growth/                   followers, stars and posts elsewhere
     http/                     requests, replies, caching, and opening other sites safely
-    posts/                    drafts, publishing, Markdown and images
+    posts/                    drafts, publishing, Markdown, images and videos
     stats/                    page views, and readers who said I can remember them
     storage/                  daily limits, and 30 days to undo a delete
     studio-tools/             what Claude can do in the studio

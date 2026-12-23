@@ -74,12 +74,14 @@ const within = (can: Right[], person: Person) =>
   rightsOf(person).filter((right) => can.includes(right));
 
 /**
- * What a link made for an app opens, for half an hour: one draft's preview, or image uploads. It's
- * for the app's browser or shell, which don't have its token.
+ * What a link made for an app opens, for half an hour: one draft's preview, image uploads, or the
+ * upload of one video, by the id it's given while it arrives. It's for the app's browser or shell,
+ * which don't have its token.
  */
 interface Pass {
   connection: string;
   post?: string;
+  video?: string;
 }
 type PassKind = "preview" | "upload";
 

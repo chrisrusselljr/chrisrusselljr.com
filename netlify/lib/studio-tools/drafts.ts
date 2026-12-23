@@ -48,6 +48,7 @@ export function addReadingTools(server: McpServer, { context, origin, studio }: 
           editedBy: post.editedBy,
           publicUrl: post.live && `${origin}/blog/${post.live.slug}/`,
           hasUnpublishedEdits: hasUnpublishedEdits(post),
+          approvedAt: post.approvedAt ?? null,
         })),
       ),
   );
@@ -56,11 +57,22 @@ export function addReadingTools(server: McpServer, { context, origin, studio }: 
     "get_post",
     {
       description:
-        "Read one post in full, with its preview link and a check of what to fix before publishing.",
-      inputSchema: { id },
+        "Read one post in full, with its preview link, a check of what to fix before publishing, and " +
+        `when ${OWNER} approved it, if this version is approved.`,
+      inputSchema: {
+        id,
+        withoutBody: z
+          .boolean()
+          .default(false)
+          .describe("Leaves out the text, for when you only need the version or the rest."),
+      },
       annotations: { readOnlyHint: true },
     },
-    ({ id }) => answer(async () => describe(await studio.get(id), origin)),
+    ({ id, withoutBody }) =>
+      answer(async () => {
+        const { body, ...others } = describe(await studio.get(id), origin);
+        return withoutBody ? others : { ...others, body };
+      }),
   );
 
   server.registerTool(
@@ -171,7 +183,8 @@ export function addWritingTools(server: McpServer, { origin, name, studio, did }
     {
       description:
         "Change parts of a post. Only the fields you send are replaced, and body replaces the " +
-        "whole text. Earlier copies are kept, and restore_version brings one back. If the " +
+        `whole text. Any change takes away ${OWNER}'s approval to publish. Earlier copies are kept, ` +
+        "and restore_version brings one back. If the " +
         "post is published, the site keeps the old copy until it's published again. The answer has " +
         "the new version and what to fix, not the whole post.",
       inputSchema: { id, version, ...Fields.partial().shape, note: Note.optional() },
@@ -192,7 +205,8 @@ export function addWritingTools(server: McpServer, { origin, name, studio, did }
     {
       description:
         "Change one place in a post and leave the rest exactly as it is. Use it to add an image " +
-        "or fix a sentence, instead of sending a long post again with update_draft. The answer " +
+        "or fix a sentence, instead of sending a long post again with update_draft. It " +
+        `takes away ${OWNER}'s approval to publish, like any edit. The answer ` +
         "shows the new text with a little of what's around it.",
       inputSchema: {
         id,
@@ -271,16 +285,19 @@ export function addPublishingTools(server: McpServer, { origin, name, studio, di
     "publish_post",
     {
       description:
-        `Put a post on the public site under ${OWNER}'s name, right away. Only do this when ` +
-        `${name} has seen this version and told you to publish it.`,
+        `Put a post on the public site under ${OWNER}'s name, right away. It only works for a version ` +
+        `that ${OWNER} approved with the button in the studio, and no tool can approve one. Approving ` +
+        "gives the post a new version, so read it again first, with get_post and withoutBody. Only do " +
+        `this when ${name} told you to publish it.`,
       inputSchema: { id, version },
       annotations: { destructiveHint: true, openWorldHint: true },
     },
     ({ id, version }) =>
       answer(async () => {
-        const saved = await studio.publish(id, version);
-        await did(`published “${saved.post.title}”`);
-        return describe(saved, origin);
+        const { post, version: published } = await studio.publish(id, version, true);
+        await did(`published “${post.title}”`);
+        const { slug, at } = post.live!;
+        return { id, version: published, publicUrl: `${origin}/blog/${slug}/`, publishedAt: at };
       }),
   );
 

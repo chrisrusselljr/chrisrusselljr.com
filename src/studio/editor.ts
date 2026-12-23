@@ -14,9 +14,9 @@ interface Options {
 }
 
 export function createEditor({ onChange, onFiles, chooseImage }: Options) {
-  /** Takes over a paste or drop only when it holds image files. */
-  const takeImages = (data: DataTransfer | null) => {
-    const files = [...(data?.files ?? [])].filter((file) => file.type.startsWith("image/"));
+  /** Takes over a paste or drop only when it holds images or videos. */
+  const takeFiles = (data: DataTransfer | null) => {
+    const files = [...(data?.files ?? [])].filter(({ type }) => /^(image|video)\//.test(type));
     if (files.length) onFiles(files);
     return files.length > 0;
   };
@@ -39,8 +39,8 @@ export function createEditor({ onChange, onFiles, chooseImage }: Options) {
         role: "textbox",
         "aria-multiline": "true",
       },
-      handlePaste: (_view, event) => takeImages(event.clipboardData),
-      handleDrop: (_view, event) => takeImages(event.dataTransfer),
+      handlePaste: (_view, event) => takeFiles(event.clipboardData),
+      handleDrop: (_view, event) => takeFiles(event.dataTransfer),
     },
     onUpdate: onChange,
   });

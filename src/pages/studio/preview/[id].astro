@@ -14,9 +14,9 @@ const { post, pass } = preview;
 /** The editor shows this page beside the text, and updates it while I type. */
 const isInEditor = Astro.url.searchParams.has("live");
 const rendered = await renderMarkdown(post.body);
-// A draft's images are private too, so each one needs the pass.
+// A draft's images and videos are private too, so each one needs the pass.
 const html = pass
-  ? rendered.replace(/src="(\/media\/[^"?]+)"/g, `src="$1?pass=${pass}"`)
+  ? rendered.replace(/(src|poster)="(\/media\/[^"?]+)"/g, `$1="$2?pass=${pass}"`)
   : rendered;
 ---
 

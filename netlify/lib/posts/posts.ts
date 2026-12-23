@@ -5,18 +5,21 @@
  *   history/<id>/<time>_<author>    earlier copies of the draft
  *   deleted/...             drafts deleted in the last 30 days. lib/storage/trash.ts explains it
  *   published/<slug>        a snapshot taken when I publish, which the public pages read
+ *   moved/<slug>            { id, to }: where a published post went from an earlier address
  *   images/<name>           every upload
  *   published-images/<name> the uploads that a published post uses
+ *   uploads/, videos/       videos, in parts. videos.ts explains them
  *
  * Public pages only ever open the "published" half, so a draft can't leak through them.
  */
 import { randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
+import { OWNER } from "../../../src/config.ts";
 import { isLive } from "../accounts/auth.ts";
 import { refreshCache } from "../http/cache.ts";
 import { type Fields, findBlockers } from "./check.ts";
-import { imagesIn } from "./images.ts";
+import { imagesIn, isVideoName, posterOf } from "./images.ts";
 import { openTrash } from "../storage/trash.ts";
 
 export const CACHE_TAG = "blog";
@@ -35,6 +38,10 @@ export interface Post extends Fields {
   updatedAt: string;
   /** The published copy, or null while the post is only a draft. */
   live: { slug: string; firstAt: string; at: string } | null;
+  /** When I approved it as it is now, which lets an app publish it. Any edit takes that away. */
+  approvedAt?: string | null;
+  /** Every address it's been published at, first to last. Posts from before this was kept have none. */
+  addresses?: string[];
 }
 
 /** A post and the version it was read at. Saving needs the version, to catch clashes. */
@@ -47,6 +54,13 @@ export interface PublishedPost extends Fields {
   id: string;
   publishedAt: string;
   updatedAt: string;
+  /** The first address it had. Its replies and its place in RSS go by this, so it never changes. */
+  firstSlug?: string;
+}
+
+interface Moved {
+  id: string;
+  to: string;
 }
 
 /** Something the writer can fix. The message is shown as it is. */
@@ -63,7 +77,7 @@ export function openBlobs(context: Pick<Context, "deploy">) {
 type Blobs = ReturnType<typeof openBlobs>;
 
 /** Notes when a picture was added, because it may not be in a saved post yet. */
-export const storeImage = (blobs: Blobs, name: string, bytes: ArrayBuffer) =>
+export const storeImage = (blobs: Blobs, name: string, bytes: ArrayBuffer | string) =>
   blobs.set(`images/${name}`, bytes, { metadata: { addedAt: Date.now() } });
 
 /** The public half: published posts only. */
@@ -72,6 +86,12 @@ export function openBlog(context: Pick<Context, "deploy">) {
   return {
     get: (slug: string): Promise<PublishedPost | null> =>
       blobs.get(`published/${slug}`, { type: "json" }),
+
+    /** The end of the address that a post has now, if it used to be at this one. */
+    async movedTo(slug: string): Promise<string | null> {
+      const moved: Moved | null = await blobs.get(`moved/${slug}`, { type: "json" });
+      return moved && moved.to;
+    },
 
     /** Newest first. */
     async list() {
@@ -143,14 +163,32 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
 
   async function update(id: string, version: string, changes: Changes, alwaysKeep = false) {
     const { post } = await get(id);
-    if (post.live && changes.slug !== undefined && changes.slug !== post.live.slug) {
-      throw new PostError("The address can't change while the post is published.");
-    }
     const updatedAt = new Date().toISOString();
-    const saved = await write({ ...post, ...changes, editedBy: author, updatedAt }, version);
+    // Putting away Claude's note is the only change that leaves the post as I approved it.
+    const isOnlyNote = Object.keys(changes).length === 1 && changes.note === "";
+    const approvedAt = isOnlyNote ? post.approvedAt : null;
+    const saved = await write(
+      { ...post, ...changes, editedBy: author, updatedAt, approvedAt },
+      version,
+    );
     // Only once the save has worked, so a refused one leaves nothing behind.
     await keepCopy(post, alwaysKeep);
     return saved;
+  }
+
+  /** The id of the post that an address belongs to: the one that's there, or that moved from there. */
+  async function ownerOf(slug: string) {
+    const there = await blog.get(slug);
+    if (there) return there.id;
+    const moved: Moved | null = await blobs.get(`moved/${slug}`, { type: "json" });
+    return moved?.id;
+  }
+
+  /** The addresses a post has had, without any that another post has taken since. */
+  async function addressesOf({ id, live, addresses }: Post) {
+    const had = addresses ?? (live ? [live.slug] : []);
+    const owners = await Promise.all(had.map(ownerOf));
+    return had.filter((_, index) => [id, undefined].includes(owners[index]));
   }
 
   /** Makes the public images match what published posts use, then refreshes the site. */
@@ -172,7 +210,8 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
 
   /**
    * Pictures that no post uses. Earlier copies, deleted drafts and published posts count too,
-   * because each of those can come back or is on the site now.
+   * because each of those can come back or is on the site now. A video stands for its poster too, and
+   * a post that only shows the poster still needs both.
    */
   async function unusedImages() {
     const { blobs: entries } = await blobs.list({ prefix: "images/" });
@@ -180,7 +219,11 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     const prefixes = ["drafts/", "history/", "deleted/", "published/"];
     const posts = await Promise.all(prefixes.map((prefix) => readAll<Post>(blobs, prefix)));
     const used = new Set(posts.flat().flatMap((post) => imagesIn(JSON.stringify(post))));
-    return names.filter((name) => !used.has(name));
+    const videos = names.filter(isVideoName);
+    const posters = new Set(videos.map(posterOf));
+    return names.filter(
+      (name) => !used.has(name) && !used.has(posterOf(name)) && !posters.has(name),
+    );
   }
 
   return {
@@ -202,6 +245,10 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
         );
       }
       await blobs.delete(`images/${name}`);
+      if (!isVideoName(name)) return;
+      await blobs.delete(`images/${posterOf(name)}`);
+      const { blobs: parts } = await blobs.list({ prefix: `videos/${name}/` });
+      await Promise.all(parts.map(({ key }) => blobs.delete(key)));
     },
 
     /** Most recently edited first. */
@@ -233,27 +280,50 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     history,
     readCopy,
 
-    /** Brings an earlier copy back. What it replaces is kept too. */
-    async restore(id: string, version: string, at: string) {
-      const { title, slug, description, body } = await readCopy(id, at);
-      const current = (await get(id)).post;
-      const address = current.live ? {} : { slug };
-      return update(id, version, { title, description, body, ...address }, true);
-    },
-
-    /** Puts the current draft on the site, replacing any earlier published copy. */
-    async publish(id: string, version: string) {
+    /** Lets an app publish the post as it is now. The caller must check that it's me. */
+    async approve(id: string, version: string) {
       const { post } = await get(id);
       const [blocker] = findBlockers(post);
       if (blocker) throw new PostError(blocker);
+      return write({ ...post, approvedAt: new Date().toISOString() }, version);
+    },
 
-      const taken = await blog.get(post.slug);
-      if (taken && taken.id !== id) throw new PostError("Another post already has that address.");
+    /**
+     * Brings an earlier copy back. What it replaces is kept too. A published post stays where it is,
+     * because an old copy can have an old address.
+     */
+    async restore(id: string, version: string, at: string) {
+      const { title, slug, description, body } = await readCopy(id, at);
+      const current = (await get(id)).post;
+      const address = current.live?.slug ?? slug;
+      return update(id, version, { title, description, body, slug: address }, true);
+    },
+
+    /**
+     * Puts the current draft on the site, replacing any earlier published copy. If its address
+     * changed, the earlier ones lead to it from then on.
+     */
+    async publish(id: string, version: string, needsApproval = false) {
+      const { post } = await get(id);
+      if (needsApproval && !post.approvedAt) {
+        throw new PostError(
+          `${OWNER} hasn't approved this version. Ask ${OWNER} to open the draft's editUrl and press ` +
+            "“Approve this version”. Then read the post again, because approving it gives it a new " +
+            "version. Any edit takes the approval away.",
+        );
+      }
+      const [blocker] = findBlockers(post);
+      if (blocker) throw new PostError(blocker);
+
+      const owner = await ownerOf(post.slug);
+      if (owner && owner !== id) throw new PostError("Another post already has that address.");
+      const addresses = [...new Set([...(await addressesOf(post)), post.slug])];
 
       const at = new Date().toISOString();
       const firstAt = post.live?.firstAt ?? at;
       // Saving the draft first proves that this is still the version that was reviewed.
-      const saved = await write({ ...post, live: { slug: post.slug, firstAt, at } }, version);
+      const live = { slug: post.slug, firstAt, at };
+      const saved = await write({ ...post, live, addresses }, version);
       const { title, slug, description, body } = post;
       const copy: PublishedPost = {
         id,
@@ -263,8 +333,15 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
         body,
         publishedAt: firstAt,
         updatedAt: at,
+        firstSlug: addresses[0],
       };
       await blobs.setJSON(`published/${slug}`, copy);
+      await blobs.delete(`moved/${slug}`); // it may be back at an address it had before
+      for (const old of addresses.filter((address) => address !== slug)) {
+        const moved: Moved = { id, to: slug };
+        await blobs.setJSON(`moved/${old}`, moved);
+        await blobs.delete(`published/${old}`);
+      }
       await refreshSite();
       return saved;
     },
@@ -273,15 +350,22 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     async unpublish(id: string, version: string) {
       const { post } = await get(id);
       if (!post.live) throw new PostError("That post isn't published.");
-      const saved = await write({ ...post, live: null }, version);
-      await blobs.delete(`published/${post.live.slug}`);
+      const addresses = await addressesOf(post);
+      const saved = await write({ ...post, live: null, approvedAt: null, addresses }, version);
+      // All of them, in case an earlier move stopped halfway and left a copy behind.
+      for (const address of addresses) {
+        await blobs.delete(`published/${address}`);
+        await blobs.delete(`moved/${address}`);
+      }
       await refreshSite();
       return saved;
     },
 
     async remove(id: string) {
-      const { post } = await get(id);
+      const { post, version } = await get(id);
       if (post.live) throw new PostError("Unpublish the post before deleting it.");
+      // An app could bring it back, and I didn't approve that.
+      if (post.approvedAt) await write({ ...post, approvedAt: null }, version);
       await trash.moveIn(`drafts/${id}`);
     },
 

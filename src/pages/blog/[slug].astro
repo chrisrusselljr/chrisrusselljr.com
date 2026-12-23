@@ -3,13 +3,15 @@
 import Replies from "../../components/Replies.astro";
 import Article from "../../layouts/Article.astro";
 import NotFound from "../../layouts/NotFound.astro";
-import { cachePage } from "../../lib/posts";
+import { cachePage, followMove } from "../../lib/posts";
 import { renderMarkdown } from "../../../netlify/lib/posts/markdown.ts";
 import { openBlog } from "../../../netlify/lib/posts/posts.ts";
 
 export const prerender = false;
 
 const post = await openBlog(Astro.locals.netlify.context).get(Astro.params.slug!);
+const moved = post ? null : await followMove(Astro, "/");
+if (moved) return moved;
 const html = post && (await renderMarkdown(post.body));
 
 if (post) cachePage(Astro.response.headers);
