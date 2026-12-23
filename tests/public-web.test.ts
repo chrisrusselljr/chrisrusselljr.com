@@ -1,5 +1,6 @@
 /** Opening web addresses for Claude, without ever reaching this server's own network. */
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import dns from "node:dns";
 import http from "node:http";
 import https from "node:https";
@@ -180,6 +181,14 @@ test("a link check says which links are broken, and which sites wouldn't say", a
     asked.every((host) => host !== "inside.test"),
     "nothing private was opened",
   );
+});
+
+test("a link isn't called broken because storage didn't answer", async () => {
+  mock.method(console, "error", () => {});
+  const blobs = { getMetadata: async () => Promise.reject(new Error("down")) } as never;
+  const name = `/media/${randomUUID()}-10x10.webp`;
+  const report = await checkLinks(`[1](${name}) [2](#%E0%A4%A)`, "https://site.test", blobs);
+  assert.deepEqual([report.unsure[0].link, report.broken[0].link], [name, "#%E0%A4%A"]);
 });
 
 test("a link check stops at 50, and says what's left", async () => {

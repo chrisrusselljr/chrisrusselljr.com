@@ -10,6 +10,7 @@ export const config: Config = {
   path: ["/", "/blog/*", "/projects/*"],
   method: "GET",
   header: { accept: "text/markdown" },
+  onError: "bypass", // they get the normal page instead
 };
 
 export default asMarkdown;

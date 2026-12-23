@@ -1,6 +1,6 @@
 import type { APIContext } from "astro";
 import rss from "@astrojs/rss";
-import { NAME } from "../config";
+import { BLOG_TITLE, NAME } from "../config";
 import { cachePage, listPosts } from "../lib/posts";
 
 export const prerender = false;
@@ -9,7 +9,7 @@ export async function GET({ site, locals }: APIContext) {
   const posts = await listPosts(locals.netlify.context);
   const response = await rss({
     title: NAME,
-    description: "Notes on work, teams and building software.",
+    description: `${BLOG_TITLE}.`,
     site: site!,
     items: posts.map(({ title, description, url, firstUrl, publishedAt }) => ({
       title,

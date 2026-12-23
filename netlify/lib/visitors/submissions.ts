@@ -145,6 +145,7 @@ export async function sendMessage(input: Input, context: Context, via?: string) 
 
 /** Emails me a message from an AI agent, labeled as one, within the agents' own daily limit. */
 export async function sendAgentMessage(input: Input, context: Context, verifiedAs?: string) {
+  if (isBot(input)) return { ok: true }; // before it can use up a place meant for real messages
   const slot = await openStore(context).takeSlot("messages-from-agents", AGENT_MESSAGES_PER_DAY);
   if (!slot) {
     throw new Rejected(503, "Agents have sent a lot of messages today. Please email me instead.");
@@ -186,7 +187,11 @@ export function checkOptionalEmail(value: unknown) {
 
 /** What they wrote is already up, so failing to keep who they are shouldn't look like it isn't. */
 export async function keepQuietly(keep: () => Promise<void>) {
-  await keep().catch((error) => console.error("Couldn't keep who wrote something:", error.message));
+  try {
+    await keep();
+  } catch (error) {
+    console.error("Couldn't keep who wrote something:", (error as Error).message);
+  }
 }
 
 export function checkLength(text: string, limit: number) {

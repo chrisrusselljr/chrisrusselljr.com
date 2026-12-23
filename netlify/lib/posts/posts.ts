@@ -10,6 +10,7 @@
  *   images/<name>           every upload
  *   published-images/<name> the uploads that a published post uses
  *   uploads/, videos/       videos, in parts. videos.ts explains them
+ *   connections/<id>        the apps that can get in. lib/accounts/connections.ts explains them
  *
  * Public pages only ever open the "published" half, so a draft can't leak through them.
  */

@@ -81,7 +81,10 @@ test("when GitHub doesn't answer, the last release it gave is still there", asyn
   const working = github;
   github = () => new Response("{}", { status: 403 });
   assert.equal(await latestRelease(project.repo, context), undefined);
+  assert.equal(await latestRelease(project.repo, context), undefined);
+  assert.equal(asked.length, 1, "a failed check also waits an hour");
   github = working;
+  mock.timers.tick(HOUR + 1);
   assert.deepEqual(await latestRelease(project.repo, context), release);
   mock.timers.tick(HOUR + 1);
   github = () => new Response("not JSON");

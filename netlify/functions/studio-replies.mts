@@ -52,7 +52,7 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
     return reply({ from });
   }
   if (request.method === "DELETE" && agent) {
-    await store.blockAgent(agent);
+    if (!(await store.blockAgent(agent))) return fail(404, "There's no agent with that id.");
     await record(context, { who, did: "blocked an AI agent and deleted its replies" });
     return reply({ ok: true });
   }

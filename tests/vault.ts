@@ -5,8 +5,12 @@ import type { AddressInfo } from "node:net";
 /** Returns what it holds, the settings that lead to it, and what stops it. */
 export async function startVault(publicKey: string) {
   const files = new Map<string, Buffer>();
-  /** Set to make it refuse everything, like a wrong password would. */
-  const state = { isRefusing: false };
+  const state = {
+    /** Set to make it refuse everything, like a wrong password would. */
+    isRefusing: false,
+    /** Set to make it take requests and never answer. */
+    isStuck: false,
+  };
 
   const server = createServer(async (request, response) => {
     const chunks: Buffer[] = [];
@@ -16,6 +20,7 @@ export async function startVault(publicKey: string) {
     const send = (status: number, body: string | Buffer = "") =>
       response.writeHead(status, { "Content-Type": "application/xml" }).end(body);
 
+    if (state.isStuck) return;
     if (state.isRefusing) return send(403, "<Error><Code>AccessDenied</Code></Error>");
     if (request.method === "PUT") {
       files.set(name, Buffer.concat(chunks));

@@ -58,7 +58,9 @@ async function readHackerNews(): Promise<Comment[]> {
 
   const since = Math.floor(Date.parse(keptSince()) / 1000);
   const stories = new Map<string, Story>();
-  for (const address of [DOMAIN, ...repos.map((repo) => `github.com/${repo}`)]) {
+  const addresses = [DOMAIN, ...repos.map((repo) => `github.com/${repo}`)];
+  // All at once, because Netlify stops a job after 30 seconds.
+  const searches = addresses.map(async (address) => {
     const query = new URLSearchParams({
       query: address,
       tags: "story",
@@ -71,7 +73,8 @@ async function readHackerNews(): Promise<Comment[]> {
       const links = `${story.url ?? ""} ${toText(story.story_text ?? "")}`.toLowerCase();
       if (links.includes(address.toLowerCase())) stories.set(story.objectID, story);
     }
-  }
+  });
+  await Promise.all(searches);
 
   const found = await Promise.all(
     [...stories.values()].slice(0, MAX_STORIES).map(async ({ objectID, title }) => {

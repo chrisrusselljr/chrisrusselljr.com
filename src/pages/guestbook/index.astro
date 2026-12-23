@@ -114,7 +114,8 @@ import { NAME } from "../../config";
   });
 
   owner.querySelector("button")!.addEventListener("click", async () => {
-    await fetch("/api/studio/session", { method: "DELETE" });
+    const res = await fetch("/api/studio/session", { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) return showToast("That didn’t work. Please try again.", { isProblem: true });
     setRole(null);
     await showNotes();
   });

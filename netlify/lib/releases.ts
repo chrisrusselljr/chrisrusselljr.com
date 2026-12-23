@@ -22,25 +22,34 @@ export interface Release {
 
 interface Kept {
   checkedAt: number;
-  release: Release;
+  /** Missing if GitHub has never given one. */
+  release?: Release;
 }
 
 /** Undefined if there's no release yet, or GitHub has never answered. It never fails. */
 export async function latestRelease(repo: string, context: Pick<Context, "deploy">) {
   const name = new URL(repo).pathname.slice(1);
-  let kept: Kept | null = null;
+  let release: Release | undefined;
   try {
     const store = getStore(isLive(context) ? "releases" : "releases-preview");
-    kept = await store.get(name, { type: "json" });
-    if (kept && Date.now() - kept.checkedAt < HOUR) return kept.release;
-    const release = await askGitHub(name);
+    const kept: Kept | null = await store.get(name, { type: "json" });
+    release = kept?.release;
+    if (kept && Date.now() - kept.checkedAt < HOUR) return release;
+    try {
+      release = await askGitHub(name);
+    } catch (error) {
+      warn(name, error);
+    }
+    // Also when it failed, so that a page never waits for GitHub more than once an hour.
     await store.setJSON(name, { checkedAt: Date.now(), release } satisfies Kept);
-    return release;
   } catch (error) {
-    console.warn(`Couldn't check the latest release of ${name}:`, (error as Error).message);
-    return kept?.release;
+    warn(name, error);
   }
+  return release;
 }
+
+const warn = (name: string, error: unknown) =>
+  console.warn(`Couldn't check the latest release of ${name}:`, (error as Error).message);
 
 async function askGitHub(name: string): Promise<Release> {
   const response = await fetch(`https://api.github.com/repos/${name}/releases/latest`, {

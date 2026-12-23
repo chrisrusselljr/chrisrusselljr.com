@@ -59,7 +59,7 @@ const QUESTIONS: Record<string, Question> = {
   },
   github: {
     ask: "The address of your GitHub profile",
-    tidy: withHttps,
+    tidy: (text) => withHttps(text).replace(/\/+$/, ""), // what's after the last slash is the name
     isRight: (text) => isAddress(withHttps(text)),
   },
 };
