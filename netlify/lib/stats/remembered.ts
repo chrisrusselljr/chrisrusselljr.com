@@ -2,13 +2,14 @@
  * Readers who said I can remember them, and people who want new posts by email.
  *
  * Saying yes puts a random id in a cookie. Everything here hangs on that id, so without a yes there
- * is no cookie and nothing in this store. An address is linked to an id only if its owner sent it in a form,
- * and a Google account only if they ticked the box for that. Signing in isn't a yes.
+ * is no cookie and nothing in this store. An address is linked to an id only if its owner sent it in a form.
+ * A Google account is linked when someone with a yes signs in, or someone signed in says yes. Signing in
+ * isn't a yes, so after a no, or no answer, nothing is kept here.
  *
  *   people/<id>                     someone who said yes, and what they came with
  *   visits/<id>/<day>_<view>        one page they opened, replaced as they get further
  *   linked/<id>/<hash of address>   an address they gave me, and where
- *   accounts/<id>                   the Google account they asked me to link
+ *   accounts/<id>                   the Google account they signed in with
  *   subscribers/<hash of address>   someone who asked for new posts by email
  *   daily/<day>/...                 what has been used of each daily limit (lib/storage/slots.ts)
  *
@@ -17,7 +18,7 @@
 import { randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
-import { cookie, hashOf, isLive, readCookie, type Site } from "../accounts/auth.ts";
+import { cookie, hashOf, isLive, readCookie, type Site, whoIs } from "../accounts/auth.ts";
 import { openReplies } from "../visitors/replies.ts";
 import { openLimits } from "../storage/slots.ts";
 import type { View } from "./stats.ts";
@@ -43,6 +44,8 @@ const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 interface Person extends Visitor {
   city?: string;
   agreedAt: string;
+  /** Their yes covers a Google account. The notice didn't always say so. */
+  coversGoogle?: boolean;
 }
 
 export type Visit = Omit<View, "id" | "day"> & Visitor & { at: string; city?: string };
@@ -149,6 +152,26 @@ export function openRemembered(site: Site) {
       const id = randomUUID();
       await store.setJSON(`people/${id}`, person);
       return id;
+    },
+
+    /** Notes that someone has now said yes to linking a Google account too. */
+    async coverGoogle(id: string) {
+      const person = await get<Person>(`people/${id}`);
+      if (!person || person.coversGoogle) return;
+      // Only if they're still there, so that this can't bring back someone being forgotten.
+      const { etag } = (await store.getMetadata(`people/${id}`)) ?? {};
+      if (!etag) return;
+      const covered = { ...person, coversGoogle: true };
+      await store.setJSON(`people/${id}`, covered, { onlyIfMatch: etag });
+    },
+
+    /** Whether they agreed to that, with the notice or, before it said so, with a box of its own. */
+    async mayLinkGoogle(id: string) {
+      const [person, linked] = await Promise.all([
+        get<Person>(`people/${id}`),
+        get<Account>(`accounts/${id}`),
+      ]);
+      return person !== null && (person.coversGoogle === true || linked !== null);
     },
 
     /** Saves a page view, or a newer copy of one. Someone who's been forgotten stays forgotten. */
@@ -336,9 +359,13 @@ export async function findReader(request: Request, site: Site) {
 
 /**
  * Remembers someone who said yes, and returns their cookie. Saying yes again keeps their history.
- * With an account, they said yes to linking that too.
+ * With `coversGoogle`, the yes was also to linking a Google account, now or when they sign in.
  */
-export async function remember(request: Request, context: Context, account?: GoogleVisitor) {
+export async function remember(
+  request: Request,
+  context: Context,
+  { coversGoogle = false, account = null as GoogleVisitor | null } = {},
+) {
   const remembered = openRemembered(context);
   let id = await findReader(request, context);
   // Two people can share a browser. The second one starts their own history.
@@ -347,14 +374,36 @@ export async function remember(request: Request, context: Context, account?: Goo
     await claim(remembered, "yes", YES_PER_DAY, context);
     const city = context.geo?.city;
     const agreedAt = new Date().toISOString();
-    id = await remembered.add({ ...describeVisitor(request, context), city, agreedAt });
+    const visitor = describeVisitor(request, context);
+    id = await remembered.add({ ...visitor, city, agreedAt, coversGoogle });
+  } else if (coversGoogle) {
+    await remembered.coverGoogle(id);
   }
-  if (account) await remembered.linkAccount(id, account);
+  if (coversGoogle && account) await remembered.linkAccount(id, account);
   return cookie(COOKIE, id, COOKIE_DAYS * 24 * 60 * 60);
 }
 
 /** A cookie that takes the place of someone's, and is gone at once. */
 export const noCookie = () => cookie(COOKIE, "", 0);
+
+/**
+ * Links the account someone just signed in with, if they said yes to that. Returns any cookies to set.
+ * If the history in this browser is someone else's, it lets go of it, and the notice asks again.
+ */
+export async function linkAtSignIn(request: Request, context: Context, account: GoogleVisitor) {
+  try {
+    const id = await findReader(request, context);
+    if (!id) return [];
+    const remembered = openRemembered(context);
+    if (await remembered.isSomeoneElse(id, account)) return [noCookie()];
+    if (saysNo(request) || (await whoIs(request, context))) return [];
+    if (await remembered.mayLinkGoogle(id)) await remembered.linkAccount(id, account);
+  } catch (error) {
+    // They're signed in all the same.
+    console.error("Couldn't link a Google account:", (error as Error).message);
+  }
+  return [];
+}
 
 /** Links an address to the history of whoever sent it, if they said I can remember them. */
 export async function linkAddress(

@@ -6,7 +6,8 @@
  * own kind of token, so it can't open the studio, not even with my own email address.
  *
  * Nothing is stored here. Google gives a name and an email, and those stay in a signed cookie in
- * the visitor's browser until they sign out, or post something with them.
+ * the visitor's browser until they sign out, or don't come back for a year. Signing in says nothing
+ * about their visits: lib/stats/remembered.ts only adds the account to a history they said yes to.
  *
  * This is Google's server flow, so no page loads any script of theirs:
  * https://developers.google.com/identity/openid-connect/openid-connect
@@ -36,6 +37,8 @@ export interface Visitor {
   email?: string;
   /** The address of their picture, on Google's server. */
   picture?: string;
+  /** When their cookie was last made. Sign-ins from before people stayed signed in don't have it. */
+  renewedAt?: number;
 }
 
 /** What has to be the same when someone comes back from Google. */
@@ -47,8 +50,12 @@ interface Trip {
 }
 
 const VISITOR = "__Host-visitor";
+/** Tells the page's scripts that there's a sign-in to ask about. Must match src/lib/visitor.ts. */
+const SIGNED_IN = "__Host-signed-in";
 const TRIP = "__Host-google";
-const VISITOR_SECONDS = 30 * 24 * 60 * 60;
+/** Counted from their last visit, give or take a week. Browsers don't keep a cookie much longer. */
+const VISITOR_SECONDS = 365 * 24 * 60 * 60;
+const RENEW_AFTER = 7 * 24 * 60 * 60 * 1000;
 const TRIP_SECONDS = 10 * 60;
 const MAX_NAME = 60;
 const MAX_PICTURE_BYTES = 1_000_000;
@@ -111,13 +118,31 @@ export async function returnFromGoogle(request: Request, site: Site) {
 
   try {
     const visitor = await askGoogle(answer.get("code"), trip, request);
-    const token = await seal("visitor", visitor, VISITOR_SECONDS, site);
-    cookies.push(cookie(VISITOR, token, VISITOR_SECONDS));
-    return { to: `${trip.next}#signed-in`, cookies };
+    cookies.push(...(await keepSignedIn(visitor, site)));
+    return { to: `${trip.next}#signed-in`, cookies, visitor };
   } catch (error) {
     console.error("Couldn't finish a Google sign-in:", (error as Error).message);
     return { to: `${trip.next}#sign-in-failed`, cookies };
   }
+}
+
+/** The cookies that keep someone signed in until they sign out. */
+async function keepSignedIn(visitor: Visitor, site: Site) {
+  const token = await seal("visitor", { ...visitor, renewedAt: Date.now() }, VISITOR_SECONDS, site);
+  // In this order, because Netlify's local server only passes on the last one.
+  return [
+    cookie(SIGNED_IN, "1", VISITOR_SECONDS, { forScripts: true }),
+    cookie(VISITOR, token, VISITOR_SECONDS),
+  ];
+}
+
+/**
+ * New cookies for someone who's still coming back, about once a week. Not on every page, or one still
+ * loading could undo a sign-out. A sign-in from before this ends after 30 days, as people were told.
+ */
+export async function renew(visitor: Visitor, site: Site) {
+  const isDue = visitor.renewedAt && Date.now() - visitor.renewedAt > RENEW_AFTER;
+  return isDue ? keepSignedIn(visitor, site) : [];
 }
 
 /** Swaps the code Google sent for who it was, and checks that the answer is Google's and for us. */
@@ -209,7 +234,10 @@ async function readUpTo(max: number, body: AsyncIterable<Uint8Array>) {
 export const whoIsPosting = async (request: Request, site: Site) =>
   isSameOrigin(request) ? whichVisitor(request, site) : null;
 
-export const forgetVisitor = () => cookie(VISITOR, "", 0);
+export const forgetVisitor = () => [
+  cookie(SIGNED_IN, "", 0, { forScripts: true }),
+  cookie(VISITOR, "", 0),
+];
 
 /** A Google account can have any name, so one with mine has to have my address too. */
 export const isPosingAsMe = ({ name, email }: Pick<Visitor, "name" | "email">) =>
