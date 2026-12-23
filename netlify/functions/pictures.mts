@@ -106,9 +106,12 @@ export default async function pictures(request: Request, context: Context): Prom
   }
 }
 
-/** Netlify's servers have no browser, so one comes with this function. Here, it's Playwright's. */
+/**
+ * Netlify's servers have no browser, so one comes with this function. It only runs on Linux, so the
+ * local server uses Playwright's. There, the deploy's context is empty, or "dev" in Netlify's CLI.
+ */
 async function openBrowser(context: Context): Promise<Browser> {
-  if (context.deploy.context === "dev") return chromium.launch();
+  if (["", "dev"].includes(context.deploy.context)) return chromium.launch();
   // Says which system this is, because Netlify doesn't. The package reads it as it's imported.
   process.env.AWS_LAMBDA_JS_RUNTIME ??= "nodejs24.x";
   const { default: bundled } = await import("@sparticuz/chromium");
