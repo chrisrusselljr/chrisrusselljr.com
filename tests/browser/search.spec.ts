@@ -1,7 +1,7 @@
 /** What search engines and link previews get. New pages in src/pages are covered by themselves. */
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-import { NAME, SITE } from "../../src/config.ts";
+import { INDEXNOW_KEY, NAME, SITE } from "../../src/config.ts";
 import { PROJECTS } from "../../src/projects.ts";
 
 const PAGES = globSync("src/pages/**/*.{astro,md}")
@@ -76,6 +76,19 @@ test("search engines are told about every public page, and nothing else", async 
     (path) => SITE + path,
   );
   expect(addresses(readFileSync(built, "utf8"), "loc").sort()).toEqual(others.sort());
+});
+
+test("agents get real addresses, and a date for each change", async ({ request }) => {
+  const guide = await read(request, "/llms.txt");
+  expect(guide).not.toMatch(/https?:\/\/\S*\{/);
+  const example = guide.match(/read_post, or GET \S+(\/blog\/\S+\.md)/)![1];
+  expect((await request.get(example)).ok(), example).toBe(true);
+
+  const posts = await (await request.get("/blog/posts.json")).json();
+  for (const { updatedAt, publishedAt } of posts) {
+    expect(Date.parse(updatedAt)).toBeGreaterThanOrEqual(Date.parse(publishedAt));
+  }
+  expect(await read(request, "/indexnow.txt")).toBe(INDEXNOW_KEY);
 });
 
 test("the home page and posts say who wrote them, in the form search engines read", async ({

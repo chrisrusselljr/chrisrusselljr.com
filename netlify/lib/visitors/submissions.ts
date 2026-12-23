@@ -2,7 +2,7 @@
 import type { Context } from "@netlify/functions";
 import { emailMe } from "../email.ts";
 import { findProblem, tidy, tidyLine } from "./moderation.ts";
-import type { Limits } from "../storage/slots.ts";
+import { type Limits, secondsLeftToday } from "../storage/slots.ts";
 import { type Note, openStore } from "./notes.ts";
 import { isPosingAsMe, type Visitor } from "./google.ts";
 
@@ -28,11 +28,21 @@ export const NOT_MY_NAME = "That's my name. Please use yours.";
 /** Something was wrong with what was sent. The message is safe to show the sender. */
 export class Rejected extends Error {
   readonly status: number;
+  /** Seconds until it's worth trying again. Every limit that ends in one of these is for a day. */
+  readonly retryAfter?: number;
 
   constructor(status: number, message: string) {
     super(message);
     this.status = status;
+    if (status === 429 || status === 503) this.retryAfter = secondsLeftToday();
   }
+}
+
+/** An agent can't tell when tomorrow is here, so it's told that too. */
+export function explainToAgent({ message, retryAfter }: Rejected) {
+  if (!retryAfter) return message;
+  const hours = Math.ceil(retryAfter / 3600);
+  return `${message} The limits start over at 00:00 UTC, in ${hours === 1 ? "less than an hour" : `about ${hours} hours`}.`;
 }
 
 /** Takes a place in today's limit, for this visitor and for everyone, or says why there isn't one. */

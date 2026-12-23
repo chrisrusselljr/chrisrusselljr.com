@@ -112,6 +112,22 @@ test("a video plays silently on screen, but waits for people who ask for less mo
   }
   const part = await page.request.get(url, { headers: { Range: "bytes=4-7" } });
   expect([part.status(), await part.text()]).toEqual([206, "ftyp"]);
+
+  // Agents and search engines are told that it's a video, and where to find it.
+  const markdown = await (await page.request.get(`/blog/${slug}.md`)).text();
+  const { origin } = new URL(page.url());
+  expect(markdown).toContain(`[Video: Colors changing](${origin}${url} "A test")`);
+  const data = await page.locator('script[type="application/ld+json"]').textContent();
+  const [found] = JSON.parse(data!).video;
+  expect(found).toMatchObject({
+    "@type": "VideoObject",
+    name: "A test",
+    description: "Colors changing",
+    contentUrl: SITE + url,
+    thumbnailUrl: SITE + url.replace(".mp4", ".webp"),
+  });
+  expect(Date.parse(found.uploadDate)).toBeLessThanOrEqual(Date.now());
+  expect((await page.request.get(new URL(found.thumbnailUrl).pathname)).ok()).toBe(true);
 });
 
 test("I approve a version in the studio, and typing takes that back", async ({ page }) => {

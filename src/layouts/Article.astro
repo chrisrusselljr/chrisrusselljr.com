@@ -4,6 +4,8 @@ import Base from "./Base.astro";
 import ReadNext from "../components/ReadNext.astro";
 import ShareLinks from "../components/ShareLinks.astro";
 import Subscribe from "../components/Subscribe.astro";
+import { findEmbedded } from "../../netlify/lib/posts/embedded.ts";
+import { posterOf } from "../../netlify/lib/posts/images.ts";
 import { NAME } from "../config";
 import { author } from "../lib/person";
 import { curlQuotes, readingTime } from "../lib/text";
@@ -33,6 +35,18 @@ const longDate = (date: Date) =>
   });
 const wasUpdated = updatedAt && day(updatedAt) !== day(publishedAt);
 
+const full = (address: string) => new URL(address, Astro.site).href;
+const videos = findEmbedded(body)
+  .filter(({ isVideo }) => isVideo)
+  .map(({ src, description: shows, caption }) => ({
+    "@type": "VideoObject",
+    name: caption || shows || title,
+    description: shows || description,
+    thumbnailUrl: full(posterOf(src)),
+    contentUrl: full(src),
+    uploadDate: publishedAt.toISOString(),
+  }));
+
 // Tells search engines who wrote this and when.
 const details = {
   "@context": "https://schema.org",
@@ -41,9 +55,11 @@ const details = {
   description,
   datePublished: publishedAt.toISOString(),
   dateModified: (updatedAt ?? publishedAt).toISOString(),
-  mainEntityOfPage: new URL(path, Astro.site).href,
-  image: new URL(image, Astro.site).href,
+  mainEntityOfPage: full(path),
+  image: full(image),
   author: author(Astro.site!),
+  // Left out when there are none. A video goes up with its post, so they share a date.
+  video: videos.length ? videos : undefined,
 };
 // "<" is escaped so that no title can close the script tag early.
 const structuredData = JSON.stringify(details).replaceAll("<", "\\u003c");

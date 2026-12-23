@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { OWNER } from "../../../src/config.ts";
 import { slugify } from "../../../src/lib/text.ts";
+import { announce } from "../posts/announce.ts";
 import { Fields, findBlockers, findSuggestions, Note } from "../posts/check.ts";
 import { compare } from "../posts/compare.ts";
 import { checkLinks } from "../posts/links.ts";
@@ -280,7 +281,10 @@ export function addWritingTools(server: McpServer, { origin, name, studio, did }
 }
 
 /** For apps that may change what's on the site. */
-export function addPublishingTools(server: McpServer, { origin, name, studio, did }: Desk) {
+export function addPublishingTools(
+  server: McpServer,
+  { context, origin, name, studio, did }: Desk,
+) {
   server.registerTool(
     "publish_post",
     {
@@ -295,6 +299,7 @@ export function addPublishingTools(server: McpServer, { origin, name, studio, di
     ({ id, version }) =>
       answer(async () => {
         const { post, version: published } = await studio.publish(id, version, true);
+        announce(context, post);
         await did(`published “${post.title}”`);
         const { slug, at } = post.live!;
         return { id, version: published, publicUrl: `${origin}/blog/${slug}/`, publishedAt: at };

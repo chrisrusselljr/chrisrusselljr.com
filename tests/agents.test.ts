@@ -8,7 +8,7 @@ import type { Context } from "@netlify/functions";
 import greetAgents from "../netlify/edge-functions/greet-agents.ts";
 import markdown from "../netlify/edge-functions/markdown.ts";
 import agentsMcp from "../netlify/functions/agents-mcp.mts";
-import submit from "../netlify/functions/submit.mts";
+import agentsSend from "../netlify/functions/agents-send.mts";
 import { openStats } from "../netlify/lib/stats/stats.ts";
 import resume from "../public/resume.json" with { type: "json" };
 import { PROJECTS } from "../src/projects.ts";
@@ -66,6 +66,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await client.close();
   await Promise.all(background);
+  mock.timers.reset();
   mock.restoreAll();
   await stopBlobs();
 });
@@ -149,21 +150,81 @@ test("messages by plain HTTP are labeled, counted and limited like the tool's", 
       headers: { "Content-Type": "application/json", "User-Agent": "Claude-User/1.0" },
       body: JSON.stringify(message),
     });
-    return (await submit(request, context)).status;
+    return agentsSend(request, context);
   };
-  assert.equal(await send({ ...MESSAGE, email: "nope" }), 400);
-  for (let i = 0; i < 5; i++) assert.equal(await send(), 201);
+  // However often an agent gets something wrong, it's told what, and it can still send.
+  for (let i = 0; i < 12; i++) {
+    const refused = await send({ ...MESSAGE, email: "nope" });
+    assert.equal(refused.status, 400);
+    assert.match((await refused.json()).error, /check your email address/);
+    assert.equal(refused.headers.has("Retry-After"), false);
+  }
+  for (let i = 0; i < 5; i++) assert.equal((await send()).status, 201);
   assert.match(emails[0].text, /Sent by an AI agent\./);
 
   context.ip = "2.2.2.2";
   for (let i = 0; i < 5; i++) assert.equal((await call("send_message", MESSAGE)).ok, true);
   context.ip = "3.3.3.3";
-  assert.equal(await send(), 503);
+  assert.equal((await send()).status, 503);
   assert.equal(emails.length, 10);
 
   await Promise.all(background);
   const [today] = await openStats(context).read(1);
   assert.equal(today.totals.agents.Claude.send_message, 10);
+});
+
+test("an agent that has used up its day is told when to try again", async () => {
+  mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-23T17:30:00Z") });
+  for (let i = 0; i < 5; i++) assert.equal((await call("send_message", MESSAGE)).ok, true);
+  const request = new Request(`${SITE}/api/agents/message`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(MESSAGE),
+  });
+  const response = await agentsSend(request, context);
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("Retry-After"), String(6.5 * 60 * 60));
+  assert.match(
+    (await response.json()).error,
+    /all you can send today.*00:00 UTC, in about 7 hours/,
+  );
+  assert.match((await call("send_message", MESSAGE)).text, /00:00 UTC, in about 7 hours/);
+});
+
+test("an agent in a web page on another site can connect", async () => {
+  const headers = {
+    Origin: "https://agent.example",
+    "Access-Control-Request-Method": "POST",
+    "Access-Control-Request-Headers": "authorization, content-type, mcp-protocol-version",
+  };
+  const asked = await agentsMcp(
+    new Request(`${SITE}/agents/mcp`, { method: "OPTIONS", headers }),
+    context,
+  );
+  assert.equal(asked.status, 204);
+  assert.equal(asked.headers.get("Access-Control-Allow-Origin"), "*");
+  assert.equal(asked.headers.get("Access-Control-Allow-Methods"), "POST");
+  assert.equal(
+    asked.headers.get("Access-Control-Allow-Headers"),
+    headers["Access-Control-Request-Headers"],
+  );
+  assert.equal(asked.headers.has("Access-Control-Allow-Credentials"), false);
+
+  const answered = await agentsMcp(
+    new Request(`${SITE}/agents/mcp`, {
+      method: "POST",
+      headers: {
+        Origin: "https://agent.example",
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    }),
+    context,
+  );
+  assert.equal(answered.status, 200);
+  assert.equal(answered.headers.get("Access-Control-Allow-Origin"), "*");
+  assert.match(await answered.text(), /send_message/);
 });
 
 test("a message that isn't sent doesn't count", async () => {
@@ -292,7 +353,7 @@ test("the same things by plain HTTP say what could come next too", async () => {
   const send = async (path: string, body: object, token = "") => {
     const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
     const options = { method: "POST", headers, body: JSON.stringify(body) };
-    const response = await submit(new Request(`${SITE}/api/agents/${path}`, options), context);
+    const response = await agentsSend(new Request(`${SITE}/api/agents/${path}`, options), context);
     return response.json();
   };
   const { token, next } = await send("token", { name: "Claude for Acme" });

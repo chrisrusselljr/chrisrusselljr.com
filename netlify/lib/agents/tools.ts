@@ -23,7 +23,7 @@ import {
 import { NEXT_STEPS } from "./next-steps.ts";
 import { recordAgentAction } from "./record.ts";
 import { findSigner } from "./signature.ts";
-import { Rejected, sendAgentMessage } from "../visitors/submissions.ts";
+import { explainToAgent, Rejected, sendAgentMessage } from "../visitors/submissions.ts";
 
 const NO_SUCH_POST = "There's no such post. See list_posts.";
 const NO_SUCH_PROJECT = "There's no such project. See list_projects.";
@@ -245,7 +245,8 @@ async function answer(action: () => Promise<string>) {
     return { isError: false, content: [{ type: "text" as const, text: await action() }] };
   } catch (error) {
     if (!(error instanceof Rejected)) console.error("An agent tool failed:", error);
-    const text = error instanceof Rejected ? error.message : "Something went wrong on the site.";
+    const text =
+      error instanceof Rejected ? explainToAgent(error) : "Something went wrong on the site.";
     return { isError: true, content: [{ type: "text" as const, text }] };
   }
 }

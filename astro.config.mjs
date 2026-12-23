@@ -2,6 +2,7 @@ import { defineConfig } from "astro/config";
 import netlify from "@astrojs/netlify";
 import sitemap from "@astrojs/sitemap";
 import { SITE } from "./src/config.ts";
+import { lastChanged } from "./src/lib/last-changed.ts";
 import { PROJECTS } from "./src/projects.ts";
 
 // Pages are built ahead of time unless they set `prerender = false`. Those are the
@@ -22,6 +23,7 @@ export default defineConfig({
   integrations: [
     sitemap({
       filter: (page) => !/\/(studio|blog)\//.test(page),
+      serialize: (page) => ({ ...page, lastmod: lastChanged(new URL(page.url).pathname) }),
       // Made on demand, so the build doesn't know them.
       customPages: PROJECTS.map(({ slug }) => `${SITE}/projects/${slug}/`),
     }),

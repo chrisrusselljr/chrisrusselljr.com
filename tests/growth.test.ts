@@ -8,6 +8,7 @@ import studioGrowth from "../netlify/functions/studio-growth.mts";
 import { collect } from "../netlify/lib/growth/collect.ts";
 import { openGrowth } from "../netlify/lib/growth/growth.ts";
 import { describeGrowth, hideSmallGroups } from "../netlify/lib/growth/report.ts";
+import { resubmitSitemap } from "../netlify/lib/growth/search.ts";
 import { openStats } from "../netlify/lib/stats/stats.ts";
 import { GITHUB, SITE, X_NAME } from "../src/config.ts";
 import { progress, stageOf } from "../src/lib/flight.ts";
@@ -385,7 +386,9 @@ const accounts = { accounts: [{ _id: "me", platform: "linkedin", isActive: true 
 const source = async (name: string) =>
   (await describe()).sources.find((source) => source.name === name)!;
 
-const READ_ONLY = "https://www.googleapis.com/auth/webmasters.readonly";
+const READ_AND_SEND = "https://www.googleapis.com/auth/webmasters";
+
+const SITEMAP = `${SITE}/blog/sitemap.xml`;
 
 /** Stands in for Google once I've said yes there. Changing what it holds changes its answers. */
 function answerAsSearchConsole() {
@@ -394,7 +397,12 @@ function answerAsSearchConsole() {
   process.env.URL = "https://www.site.test";
   const google = {
     asked: [] as URLSearchParams[],
-    token: { access_token: "for-an-hour", refresh_token: "KEEP-SAFE", scope: READ_ONLY } as object,
+    submitted: [] as (string | undefined)[],
+    token: {
+      access_token: "for-an-hour",
+      refresh_token: "KEEP-SAFE",
+      scope: READ_AND_SEND,
+    } as object,
     status: 200,
     sites: [{ siteUrl: "sc-domain:site.test", permissionLevel: "siteOwner" }],
   };
@@ -404,6 +412,13 @@ function answerAsSearchConsole() {
       return Response.json(google.token, { status: google.status });
     },
     "www.googleapis.com/webmasters/v3/sites": () => ({ siteEntry: google.sites }),
+    [`www.googleapis.com/webmasters/v3/sites/sc-domain:site.test/sitemaps/${SITEMAP}`]: (
+      _url,
+      options,
+    ) => {
+      google.submitted.push(options?.method);
+      return new Response(null, { status: 204 });
+    },
     "www.googleapis.com/webmasters/v3/sites/sc-domain:site.test/searchAnalytics/query": () => ({
       rows: [{ keys: [ago(3), `https://www.site.test${POST}`], clicks: 1, impressions: 7 }],
     }),
@@ -421,7 +436,7 @@ async function leaveForGoogle() {
   return { asked: searchParams, comeBack };
 }
 
-test("Google Search is connected with my own account, only to read", async () => {
+test("Google Search is connected with my own account", async () => {
   const google = answerAsSearchConsole();
   assert.equal((await studio("POST", { connect: "search" }, "admin")).status, 403);
   assert.deepEqual(
@@ -429,7 +444,7 @@ test("Google Search is connected with my own account, only to read", async () =>
     [false, true],
   );
   const { asked, comeBack } = await leaveForGoogle();
-  assert.equal(asked.get("scope"), READ_ONLY);
+  assert.equal(asked.get("scope"), READ_AND_SEND);
   assert.equal(asked.get("access_type"), "offline");
   assert.equal(asked.get("redirect_uri"), `${ORIGIN}/studio/growth/`);
   assert.equal(asked.has("include_granted_scopes"), false);
@@ -448,6 +463,24 @@ test("Google Search is connected with my own account, only to read", async () =>
   assert.ok(kept && !kept.includes("KEEP-SAFE"), "a copy of the store can't be used");
 });
 
+test("the sitemap is sent again only once I've allowed that, and a read-only connection still reads", async () => {
+  const google = answerAsSearchConsole();
+  assert.equal(await resubmitSitemap(context), false, "nothing is connected");
+  await (await leaveForGoogle()).comeBack();
+  assert.equal((await describe()).canSubmitSitemap, true);
+  assert.equal(await resubmitSitemap(context), true);
+  assert.deepEqual(google.submitted, ["PUT"]);
+
+  // A connection from before the site could send it has nothing that says so.
+  const store = getStore("growth-preview");
+  await store.set("search", (await store.get("search"))!);
+  assert.equal((await describe()).canSubmitSitemap, false);
+  assert.equal(await resubmitSitemap(context), false);
+  assert.equal(google.submitted.length, 1);
+  await collect(context);
+  assert.equal((await describe()).search.impressions.total, 7);
+});
+
 test("nothing is connected unless I asked, said yes, and used the right account", async () => {
   const google = answerAsSearchConsole();
   const { comeBack } = await leaveForGoogle();
@@ -461,10 +494,12 @@ test("nothing is connected unless I asked, said yes, and used the right account"
   assert.equal(google.asked.length, 0, "Google isn't asked about someone else's link");
 
   const { token, sites } = google;
-  google.token = { ...token, scope: "openid" };
-  await refused(await comeBack(), /didn’t let the site read/);
+  for (const scope of ["openid", `${READ_AND_SEND}.readonly`]) {
+    google.token = { ...token, scope };
+    await refused(await comeBack(), /didn’t let the site use/);
+  }
   google.token = { ...token, refresh_token: undefined };
-  await refused(await comeBack(), /didn’t let the site read/);
+  await refused(await comeBack(), /didn’t let the site use/);
   google.token = token;
   for (const siteEntry of [
     [],

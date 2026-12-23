@@ -15,7 +15,31 @@ const MAX_BODY = 20_000;
 
 export const config: Config = { path: "/agents/mcp" };
 
+/** Lets an agent that runs in a web page use this from any site. Nothing here goes by a cookie. */
+const OPEN = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Expose-Headers": "MCP-Protocol-Version, Mcp-Session-Id",
+};
+
 export default async function agentsMcp(request: Request, context: Context): Promise<Response> {
+  const isAsking = request.method === "OPTIONS";
+  const response = isAsking
+    ? new Response(null, { status: 204, headers: whatMayBeSent(request) })
+    : await answer(request, context);
+  for (const [name, value] of Object.entries(OPEN)) response.headers.set(name, value);
+  return response;
+}
+
+/** Any header is fine. MCP keeps adding its own, and "*" wouldn't cover the one with a token. */
+const whatMayBeSent = (request: Request) => ({
+  "Access-Control-Allow-Methods": "POST",
+  "Access-Control-Allow-Headers":
+    request.headers.get("access-control-request-headers") ?? "Content-Type",
+  "Access-Control-Max-Age": "86400",
+  Vary: "Access-Control-Request-Headers",
+});
+
+async function answer(request: Request, context: Context) {
   const { method, client } = await readHello(request.clone());
   if (method === "initialize") recordAgentAction(request, context, "connect", { client });
 

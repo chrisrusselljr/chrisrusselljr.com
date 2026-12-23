@@ -9,7 +9,8 @@
     "summary": "{{job}} at {{company}}. Add two or three sentences about your work here.",
     "profiles": [
       { "network": "LinkedIn", "url": "{{linkedin}}" },
-      { "network": "GitHub", "url": "{{github}}" }
+      { "network": "GitHub", "url": "{{github}}" },
+      { "network": "X", "url": "{{x}}" }
     ]
   },
   "work": [

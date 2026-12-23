@@ -17,6 +17,7 @@ import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
 import { record } from "../lib/accounts/activity.ts";
 import type { Me } from "../lib/accounts/auth.ts";
+import { announce } from "../lib/posts/announce.ts";
 import { Fields, Note, findBlockers, findSuggestions } from "../lib/posts/check.ts";
 import { hasUnpublishedEdits, openStudio, type Versioned } from "../lib/posts/posts.ts";
 import { fail, reply } from "../lib/http/reply.ts";
@@ -80,6 +81,7 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
     case "POST :id publish": {
       mustHave(me, "publish");
       const saved = await studio.publish(id, Version.parse(await request.json()).version);
+      announce(context, saved.post);
       await record(context, { who: name, did: `published “${saved.post.title}”` });
       return describe(saved);
     }

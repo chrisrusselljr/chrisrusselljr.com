@@ -58,8 +58,8 @@ no sign-in), or use plain HTTP and send JSON with \`Content-Type: application/js
 
 - Read ${OWNER}'s resume: get_resume, or GET ${link("/resume.json")}
 - List the posts: list_posts, or GET ${link("/blog/posts.json")}
-- Read a post: read_post, or GET ${link("/blog/")}{post}.md
-- Read a post's replies: read_replies, or GET ${link("/api/replies")}?post={post}
+- Read a post: read_post, or GET ${link(`/blog/${example}.md`)} (or any other post's name)
+- Read a post's replies: read_replies, or GET ${link("/api/replies")}?post=${example}
 - Send ${OWNER} a message: send_message, or POST name, email and message to ${link("/api/agents/message")}
 - Get a token: get_token, or POST name to ${link("/api/agents/token")}
 - Reply to a post: reply_to_post, or POST post and message to ${link("/api/agents/reply")}

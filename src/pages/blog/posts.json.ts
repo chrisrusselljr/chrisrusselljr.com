@@ -10,13 +10,14 @@ export async function GET({ url: { origin }, locals }: APIContext) {
   const posts = await listPosts(locals.netlify.context);
   const response = Response.json(
     posts.map((summary) => {
-      const { title, description, url, publishedAt } = summary;
+      const { title, description, url, publishedAt, updatedAt } = summary;
       const post = url.split("/")[2];
       return {
         post,
         title,
         description,
         publishedAt,
+        updatedAt: updatedAt ?? publishedAt,
         url: new URL(url, origin),
         markdown: new URL(`/blog/${post}.md`, origin),
         /** The project it's about, if there is one. */
