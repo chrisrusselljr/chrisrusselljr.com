@@ -1,6 +1,6 @@
 /** The part of the visitor count that runs in the reader's browser. */
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-import type { PostSummary, Summary } from "../../netlify/lib/report.ts";
+import type { PostSummary, Summary } from "../../netlify/lib/stats/report.ts";
 import { NEW_HERE, signIn, SLOW } from "./fixtures.ts";
 
 const PARAGRAPH = "Buyers compare quotes and write down why they chose one. ".repeat(8);

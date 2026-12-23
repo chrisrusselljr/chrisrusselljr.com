@@ -8,32 +8,32 @@
  *   POST /api/agents/message    { name, email, message }    the same, but labeled as an AI agent's
  *   POST /api/agents/token      { name }                    gives an AI agent its own token
  *   POST /api/agents/reply      { post, message }           an agent's reply, sent with its token
- *   POST /api/studio/session    { passkey }                 signs someone in. lib/session.ts has the rest
+ *   POST /api/studio/session    { passkey }                 signs someone in (lib/accounts/session.ts)
  *
- * A note or a reply with { asVisitor } goes by who's signed in with Google (lib/visitors.ts).
+ * A note or a reply with { asVisitor } goes by who's signed in with Google (lib/visitors/google.ts).
  *
  * Any of them can also come from an AI agent using the page like a person would. If it signs its
- * requests, lib/signature.ts can tell, and what it sends is labeled.
+ * requests, lib/agents/signature.ts can tell, and what it sends is labeled.
  *
  * One function handles them all so that they share one strict limit. Netlify allows two per
  * project, and edge-functions/limit.ts uses the other for the whole site.
  */
 import type { Config, Context } from "@netlify/functions";
-import { bearer, isSameOrigin, whoIs } from "../lib/auth.ts";
-import { readJson } from "../lib/body.ts";
+import { bearer, isSameOrigin, whoIs } from "../lib/accounts/auth.ts";
+import { readJson } from "../lib/http/body.ts";
 import {
   giveToken,
   replyAsAgent,
   replyAsAuthor,
   replyAsPerson,
   replyAsSigner,
-} from "../lib/replies.ts";
-import { tidyLine } from "../lib/moderation.ts";
-import { fail, reply } from "../lib/reply.ts";
-import { findSigner } from "../lib/signature.ts";
-import { session } from "../lib/session.ts";
-import { recordAgentAction } from "../lib/record-agent.ts";
-import { linkAddress, subscribe } from "../lib/remembered.ts";
+} from "../lib/visitors/replies.ts";
+import { tidyLine } from "../lib/visitors/moderation.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { findSigner } from "../lib/agents/signature.ts";
+import { session } from "../lib/accounts/session.ts";
+import { recordAgentAction } from "../lib/agents/record.ts";
+import { linkAddress, subscribe } from "../lib/stats/remembered.ts";
 import {
   checkOptionalEmail,
   isBot,
@@ -42,8 +42,8 @@ import {
   Rejected,
   sendAgentMessage,
   sendMessage,
-} from "../lib/submissions.ts";
-import { whoIsPosting } from "../lib/visitors.ts";
+} from "../lib/visitors/submissions.ts";
+import { whoIsPosting } from "../lib/visitors/google.ts";
 
 /** Far more than any form can hold. */
 const MAX_BODY = 20_000;

@@ -8,8 +8,8 @@ import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import guestbook from "../netlify/functions/guestbook.mts";
 import submit from "../netlify/functions/submit.mts";
-import { openStore } from "../netlify/lib/store.ts";
-import { sendMessage } from "../netlify/lib/submissions.ts";
+import { openStore } from "../netlify/lib/visitors/notes.ts";
+import { sendMessage } from "../netlify/lib/visitors/submissions.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
 

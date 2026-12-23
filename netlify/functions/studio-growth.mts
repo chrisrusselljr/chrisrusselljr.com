@@ -10,13 +10,13 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
-import type { Me } from "../lib/auth.ts";
-import { collect } from "../lib/collect.ts";
-import { Entry, openGrowth, Problem, Share } from "../lib/growth.ts";
-import { describeGrowth, GrowthRequest } from "../lib/growth-report.ts";
-import { fail, reply } from "../lib/reply.ts";
-import { linkedInConnectUrl } from "../lib/social.ts";
-import { mustBeOwner, signedInOnly } from "../lib/studio.ts";
+import type { Me } from "../lib/accounts/auth.ts";
+import { collect } from "../lib/growth/collect.ts";
+import { Entry, openGrowth, Problem, Share } from "../lib/growth/growth.ts";
+import { describeGrowth, GrowthRequest } from "../lib/growth/report.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { linkedInConnectUrl } from "../lib/growth/social.ts";
+import { mustBeOwner, signedInOnly } from "../lib/accounts/studio.ts";
 
 export const config: Config = { path: "/api/studio/growth" };
 

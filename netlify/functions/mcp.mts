@@ -1,9 +1,9 @@
-/** The address Claude and other apps connect to: /mcp. The tools themselves are in lib/tools.ts. */
+/** The address Claude and other apps connect to: /mcp. The tools themselves are in lib/studio-tools/. */
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { Config, Context } from "@netlify/functions";
-import { openConnections } from "../lib/connections.ts";
-import { fail } from "../lib/reply.ts";
-import { buildServer } from "../lib/tools.ts";
+import { openConnections } from "../lib/accounts/connections.ts";
+import { fail } from "../lib/http/reply.ts";
+import { buildServer } from "../lib/studio-tools/index.ts";
 
 export const config: Config = { path: "/mcp" };
 

@@ -4,8 +4,8 @@ import Replies from "../../components/Replies.astro";
 import Article from "../../layouts/Article.astro";
 import NotFound from "../../layouts/NotFound.astro";
 import { cachePage } from "../../lib/posts";
-import { renderMarkdown } from "../../../netlify/lib/markdown.ts";
-import { openBlog } from "../../../netlify/lib/posts.ts";
+import { renderMarkdown } from "../../../netlify/lib/posts/markdown.ts";
+import { openBlog } from "../../../netlify/lib/posts/posts.ts";
 
 export const prerender = false;
 

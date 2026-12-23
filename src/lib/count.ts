@@ -1,11 +1,11 @@
 /**
- * Counts this page view, and how much of a post gets read. netlify/lib/stats.ts explains
+ * Counts this page view, and how much of a post gets read. netlify/lib/stats/stats.ts explains
  * what is kept. Nothing here can tell two visitors apart. If someone said I can remember them, the
- * browser sends their cookie along, and netlify/lib/remembered.ts keeps their history.
+ * browser sends their cookie along, and netlify/lib/stats/remembered.ts keeps their history.
  */
 import { isCountingOff } from "./privacy";
 
-/** Must match PARTS in netlify/lib/stats.ts. */
+/** Must match PARTS in netlify/lib/stats/stats.ts. */
 const PARTS = 10;
 /** With no scrolling, tapping or typing for this long, the reader has probably left. */
 const IDLE_SECONDS = 60;

@@ -1,7 +1,7 @@
 /** Opens a draft for the pages that preview it, if whoever is asking may read it. */
 import type { APIContext } from "astro";
-import { mayRead, openConnections } from "../../netlify/lib/connections.ts";
-import { openStudio, type Post } from "../../netlify/lib/posts.ts";
+import { mayRead, openConnections } from "../../netlify/lib/accounts/connections.ts";
+import { openStudio, type Post } from "../../netlify/lib/posts/posts.ts";
 
 type Preview =
   | { post: Post; /** The pass it was opened with, for what the page loads. */ pass: string | null }

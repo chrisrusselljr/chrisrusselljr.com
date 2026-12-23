@@ -11,9 +11,9 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { chromium, type Browser } from "playwright-core";
-import { openConnections } from "../lib/connections.ts";
-import { findHeading, PictureRequest } from "../lib/pictures.ts";
-import { fail, reply } from "../lib/reply.ts";
+import { openConnections } from "../lib/accounts/connections.ts";
+import { findHeading, PictureRequest } from "../lib/posts/pictures.ts";
+import { fail, reply } from "../lib/http/reply.ts";
 
 /** Each part is about as large as Claude can see without shrinking it. */
 const DEVICES = {

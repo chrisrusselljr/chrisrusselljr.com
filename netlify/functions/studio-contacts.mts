@@ -6,12 +6,12 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
-import type { Me } from "../lib/auth.ts";
-import { openRemembered } from "../lib/remembered.ts";
-import { openReplies } from "../lib/replies.ts";
-import { fail, reply } from "../lib/reply.ts";
-import { openStore } from "../lib/store.ts";
-import { mustBeOwner, signedInOnly } from "../lib/studio.ts";
+import type { Me } from "../lib/accounts/auth.ts";
+import { openRemembered } from "../lib/stats/remembered.ts";
+import { openReplies } from "../lib/visitors/replies.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { openStore } from "../lib/visitors/notes.ts";
+import { mustBeOwner, signedInOnly } from "../lib/accounts/studio.ts";
 
 export const config: Config = { path: "/api/studio/contacts" };
 

@@ -5,10 +5,10 @@
  *   DELETE /api/guestbook    { id }    delete a note, once signed in
  */
 import type { Config, Context } from "@netlify/functions";
-import { cacheAs } from "../lib/cache.ts";
-import { removeWritten } from "../lib/removals.ts";
-import { fail, reply } from "../lib/reply.ts";
-import { GUESTBOOK_TAG, openStore } from "../lib/store.ts";
+import { cacheAs } from "../lib/http/cache.ts";
+import { removeWritten } from "../lib/visitors/removals.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { GUESTBOOK_TAG, openStore } from "../lib/visitors/notes.ts";
 
 const NOTES_SHOWN = 100;
 

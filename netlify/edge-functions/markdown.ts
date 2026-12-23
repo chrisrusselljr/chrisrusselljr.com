@@ -4,7 +4,7 @@
  * Browsers never ask for Markdown, so this doesn't run for people.
  */
 import type { Config } from "@netlify/edge-functions";
-import { asMarkdown } from "../lib/as-markdown.ts";
+import { asMarkdown } from "../lib/posts/as-markdown.ts";
 
 export const config: Config = {
   path: ["/", "/blog/*"],

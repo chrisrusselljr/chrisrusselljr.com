@@ -1,5 +1,5 @@
 /**
- * Lets visitors sign in with Google, if they'd like to. lib/visitors.ts explains it.
+ * Lets visitors sign in with Google, if they'd like to. lib/visitors/google.ts explains it.
  *
  *   GET    /api/visitor                who's signed in, if anyone, and the ids of what they wrote
  *   DELETE /api/visitor                sign out
@@ -8,10 +8,10 @@
  *   GET    /api/visitor/google/done    where Google sends people back
  */
 import type { Config, Context } from "@netlify/functions";
-import { isSameOrigin } from "../lib/auth.ts";
-import { openReplies } from "../lib/replies.ts";
-import { fail, reply, withCookies } from "../lib/reply.ts";
-import { openStore } from "../lib/store.ts";
+import { isSameOrigin } from "../lib/accounts/auth.ts";
+import { openReplies } from "../lib/visitors/replies.ts";
+import { fail, reply, withCookies } from "../lib/http/reply.ts";
+import { openStore } from "../lib/visitors/notes.ts";
 import {
   fetchPicture,
   forgetVisitor,
@@ -19,7 +19,7 @@ import {
   pictureAddress,
   returnFromGoogle,
   whichVisitor,
-} from "../lib/visitors.ts";
+} from "../lib/visitors/google.ts";
 
 export const config: Config = {
   path: ["/api/visitor", "/api/visitor/picture", "/api/visitor/google", "/api/visitor/google/done"],

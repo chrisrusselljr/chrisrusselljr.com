@@ -7,13 +7,13 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
-import { record } from "../lib/activity.ts";
-import type { Me } from "../lib/auth.ts";
+import { record } from "../lib/accounts/activity.ts";
+import type { Me } from "../lib/accounts/auth.ts";
 import { FILE_POSTS } from "../../src/file-posts.ts";
-import { openBlog } from "../lib/posts.ts";
-import { openReplies, WhoMayReply } from "../lib/replies.ts";
-import { fail, reply } from "../lib/reply.ts";
-import { mustHave, signedInOnly } from "../lib/studio.ts";
+import { openBlog } from "../lib/posts/posts.ts";
+import { openReplies, WhoMayReply } from "../lib/visitors/replies.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { mustHave, signedInOnly } from "../lib/accounts/studio.ts";
 
 export const config: Config = {
   path: ["/api/studio/replies", "/api/studio/replies/agents/:agent"],

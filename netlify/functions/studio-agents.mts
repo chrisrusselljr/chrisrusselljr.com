@@ -6,10 +6,10 @@
  *   DELETE /api/studio/agents   { agent }     deletes its history. Only for me
  */
 import type { Config, Context } from "@netlify/functions";
-import { AgentRequest, agentHistory, forgetAgent } from "../lib/agent-history.ts";
-import type { Me } from "../lib/auth.ts";
-import { fail, reply } from "../lib/reply.ts";
-import { mustBeOwner, signedInOnly } from "../lib/studio.ts";
+import { AgentRequest, agentHistory, forgetAgent } from "../lib/agents/history.ts";
+import type { Me } from "../lib/accounts/auth.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { mustBeOwner, signedInOnly } from "../lib/accounts/studio.ts";
 
 export const config: Config = { path: "/api/studio/agents" };
 

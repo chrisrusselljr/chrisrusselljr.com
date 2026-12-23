@@ -6,9 +6,9 @@ import https from "node:https";
 import { syncBuiltinESMExports } from "node:module";
 import { Readable } from "node:stream";
 import { afterEach, mock, test } from "node:test";
-import { compare } from "../netlify/lib/compare.ts";
-import { checkLinks, linksIn } from "../netlify/lib/links.ts";
-import { fetchImage, isPublicAddress } from "../netlify/lib/public-web.ts";
+import { compare } from "../netlify/lib/posts/compare.ts";
+import { checkLinks, linksIn } from "../netlify/lib/posts/links.ts";
+import { fetchImage, isPublicAddress } from "../netlify/lib/http/public-web.ts";
 
 afterEach(() => {
   mock.restoreAll();

@@ -7,10 +7,10 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
-import type { Me } from "../lib/auth.ts";
-import { forgetEverything, listWritten, openRemembered } from "../lib/remembered.ts";
-import { fail, reply } from "../lib/reply.ts";
-import { mustBeOwner, signedInOnly } from "../lib/studio.ts";
+import type { Me } from "../lib/accounts/auth.ts";
+import { forgetEverything, listWritten, openRemembered } from "../lib/stats/remembered.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { mustBeOwner, signedInOnly } from "../lib/accounts/studio.ts";
 
 export const config: Config = { path: "/api/studio/readers" };
 

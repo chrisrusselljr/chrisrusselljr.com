@@ -4,12 +4,12 @@
  * after a year.
  */
 import type { Config, Context } from "@netlify/functions";
-import { openAccounts } from "../lib/accounts.ts";
-import { openStudio } from "../lib/posts.ts";
-import { openRemembered } from "../lib/remembered.ts";
-import { openReplies } from "../lib/replies.ts";
-import { openStats } from "../lib/stats.ts";
-import { openStore } from "../lib/store.ts";
+import { openAccounts } from "../lib/accounts/accounts.ts";
+import { openStudio } from "../lib/posts/posts.ts";
+import { openRemembered } from "../lib/stats/remembered.ts";
+import { openReplies } from "../lib/visitors/replies.ts";
+import { openStats } from "../lib/stats/stats.ts";
+import { openStore } from "../lib/visitors/notes.ts";
 
 export const config: Config = { schedule: "20 3 * * *" }; // 3:20 AM UTC
 

@@ -9,9 +9,9 @@ import reader from "../netlify/functions/reader.mts";
 import studioContacts from "../netlify/functions/studio-contacts.mts";
 import studioReaders from "../netlify/functions/studio-readers.mts";
 import submit from "../netlify/functions/submit.mts";
-import { openRemembered } from "../netlify/lib/remembered.ts";
-import { summarize } from "../netlify/lib/report.ts";
-import { seal } from "../netlify/lib/auth.ts";
+import { openRemembered } from "../netlify/lib/stats/remembered.ts";
+import { summarize } from "../netlify/lib/stats/report.ts";
+import { seal } from "../netlify/lib/accounts/auth.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
 

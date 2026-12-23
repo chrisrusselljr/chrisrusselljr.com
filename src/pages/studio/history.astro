@@ -23,8 +23,8 @@ import Studio from "../../layouts/Studio.astro";
 </Studio>
 
 <script>
-  import type { AgentHistory } from "../../../netlify/lib/agent-history";
-  import type { listWritten, openRemembered } from "../../../netlify/lib/remembered";
+  import type { AgentHistory } from "../../../netlify/lib/agents/history";
+  import type { listWritten, openRemembered } from "../../../netlify/lib/stats/remembered";
   import { isOwner } from "../../lib/owner";
   import { call, face, find, make, timeAgo } from "../../studio/api";
   import { attempt } from "../../studio/rows";

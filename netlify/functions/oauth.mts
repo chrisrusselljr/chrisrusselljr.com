@@ -1,5 +1,5 @@
 /**
- * The parts of connecting that apps talk to directly. lib/connections.ts explains the steps.
+ * The parts of connecting that apps talk to directly. lib/accounts/connections.ts explains the steps.
  *
  *   GET  /.well-known/oauth-protected-resource      where to sign in
  *   GET  /.well-known/oauth-authorization-server    how to sign in
@@ -7,11 +7,11 @@
  *   POST /oauth/token                               an app collects or renews its tokens
  */
 import type { Config, Context } from "@netlify/functions";
-import { ownerKey } from "../lib/auth.ts";
-import { readJson, readText } from "../lib/body.ts";
-import { isClaude } from "../lib/apps.ts";
-import { openConnections, SCOPES } from "../lib/connections.ts";
-import { reply } from "../lib/reply.ts";
+import { ownerKey } from "../lib/accounts/auth.ts";
+import { readJson, readText } from "../lib/http/body.ts";
+import { isClaude } from "../lib/accounts/apps.ts";
+import { openConnections, SCOPES } from "../lib/accounts/connections.ts";
+import { reply } from "../lib/http/reply.ts";
 
 const MAX_LENGTH = 20_000;
 
@@ -54,7 +54,7 @@ export default async function oauth(request: Request, context: Context): Promise
       });
 
     // Nothing is stored. Only Claude's own addresses are allowed this way, so there's nothing
-    // about the app asking that needs remembering. Others say who they are with lib/apps.ts.
+    // about the app asking that needs remembering. Others say who they are with lib/accounts/apps.ts.
     case "POST /oauth/register": {
       const body = await readJson(request, MAX_LENGTH);
       const addresses: unknown = body?.redirect_uris;

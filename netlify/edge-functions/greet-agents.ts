@@ -8,8 +8,8 @@
  * building a search index, because the page has the title, summary and picture for its results.
  */
 import type { Config } from "@netlify/edge-functions";
-import { nameAgent, purposeOf } from "../lib/agents.ts";
-import { asMarkdown } from "../lib/as-markdown.ts";
+import { nameAgent, purposeOf } from "../lib/agents/known.ts";
+import { asMarkdown } from "../lib/posts/as-markdown.ts";
 
 export const config: Config = {
   path: ["/", "/blog/*"],

@@ -1,7 +1,7 @@
 ---
 // Shows a visitor who signed in with Google that they are, with a way to sign out. It sits in the
 // menu of every public page, and nobody else sees it.
-import { isGoogleOn } from "../../netlify/lib/visitors.ts";
+import { isGoogleOn } from "../../netlify/lib/visitors/google.ts";
 ---
 
 {isGoogleOn() && (
