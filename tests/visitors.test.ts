@@ -12,10 +12,10 @@ import { seal, whoIs } from "../netlify/lib/accounts/auth.ts";
 import { isPosingAsMe, looksLikeName } from "../netlify/lib/visitors/google.ts";
 import { openGuestbook } from "../netlify/lib/visitors/guestbook.ts";
 import { openReplies } from "../netlify/lib/visitors/replies.ts";
-import { startBlobs } from "./blobs.ts";
-import { ada, answerAsGoogle, idToken, PICTURE } from "./google.ts";
-import { signInAs } from "./passkey.ts";
-import { POST } from "./posts.ts";
+import { startBlobs } from "./helpers/blobs.ts";
+import { ada, answerAsGoogle, idToken, PICTURE } from "./helpers/google.ts";
+import { signInAs } from "./helpers/passkey.ts";
+import { POST } from "./helpers/posts.ts";
 
 const SITE = "http://localhost";
 const context = { deploy: { context: "deploy-preview" }, ip: "1.1.1.1" } as Context;

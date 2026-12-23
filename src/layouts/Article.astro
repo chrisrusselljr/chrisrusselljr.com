@@ -7,8 +7,9 @@ import Subscribe from "../components/Subscribe.astro";
 import { findEmbedded } from "../../netlify/lib/posts/embedded.ts";
 import { posterOf } from "../../netlify/lib/posts/images.ts";
 import { NAME } from "../config";
+import { markdownOf } from "../lib/addresses";
 import { author } from "../lib/person";
-import { curlQuotes, readingTime } from "../lib/text";
+import { curlQuotes, jsonLd, readingTime } from "../lib/text";
 
 interface Props {
   title: string;
@@ -61,12 +62,10 @@ const details = {
   // Left out when there are none. A video goes up with its post, so they share a date.
   video: videos.length ? videos : undefined,
 };
-// "<" is escaped so that no title can close the script tag early.
-const structuredData = JSON.stringify(details).replaceAll("<", "\\u003c");
 ---
 
 <Base {title} {description} {image} {noindex} type="article">
-  <script is:inline type="application/ld+json" set:html={structuredData} slot="head" />
+  <script is:inline type="application/ld+json" set:html={jsonLd(details)} slot="head" />
   <meta property="article:published_time" content={publishedAt.toISOString()} slot="head" />
   <meta
     property="article:modified_time"
@@ -74,9 +73,7 @@ const structuredData = JSON.stringify(details).replaceAll("<", "\\u003c");
     slot="head"
   />
   <meta property="article:author" content={new URL("/", Astro.site)} slot="head" />
-  {!noindex && (
-    <link rel="alternate" type="text/markdown" href={path.replace(/\/$/, ".md")} slot="head" />
-  )}
+  {!noindex && <link rel="alternate" type="text/markdown" href={markdownOf(path)} slot="head" />}
   {/* Holds the first paint until the title is here, so that it can travel in from the last page. */}
   <link rel="expect" href="#title" blocking="render" slot="head" />
   <slot name="before" />

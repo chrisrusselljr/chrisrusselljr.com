@@ -2,7 +2,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { FILE_POSTS } from "../../src/file-posts.ts";
 import { curlQuotes } from "../../src/lib/text.ts";
-import { POST } from "../posts.ts";
+import { POST } from "../helpers/posts.ts";
 import { forgetLimits } from "./fixtures.ts";
 
 const TITLE = curlQuotes(FILE_POSTS[POST]);

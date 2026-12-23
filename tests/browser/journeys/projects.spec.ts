@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { SITE } from "../../../src/config.ts";
 import { PROJECTS } from "../../../src/projects.ts";
-import { POST } from "../../posts.ts";
+import { POST } from "../../helpers/posts.ts";
 
 const [project] = PROJECTS;
 

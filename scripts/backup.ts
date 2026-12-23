@@ -26,7 +26,7 @@ import { readSettings } from "../netlify/lib/backup/settings.ts";
 import type { Snapshot } from "../netlify/lib/backup/snapshot.ts";
 import { openVault, type Vault } from "../netlify/lib/backup/vault.ts";
 import { SITE } from "../src/config.ts";
-import { startBlobs } from "../tests/blobs.ts";
+import { startBlobs } from "../tests/helpers/blobs.ts";
 
 /** Something I can fix. Shown without the lines of code that led to it. */
 class Problem extends Error {}

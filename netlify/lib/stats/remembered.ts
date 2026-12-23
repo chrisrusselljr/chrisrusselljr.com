@@ -29,7 +29,7 @@ import { describeVisitor, type Visitor } from "./device.ts";
 import type { View } from "./stats.ts";
 
 const COOKIE = "__Host-reader";
-/** The notice asks again a little before this. See src/lib/remember.ts. */
+/** The notice asks again a little before this. See src/scripts/remember.ts. */
 const COOKIE_DAYS = 180;
 /** How long a visit is kept, and how long after the last one a person is. */
 const KEPT_DAYS = 365;

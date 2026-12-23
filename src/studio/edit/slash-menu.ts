@@ -1,7 +1,7 @@
 /** The menu that opens when I type "/" on an empty line. */
 import { Extension } from "@tiptap/core";
 import { Suggestion } from "@tiptap/suggestion";
-import { make } from "./api";
+import { make } from "../api";
 import { BLOCKS, type Block } from "./blocks";
 
 type Item = Pick<Block, "label"> & Partial<Block>;

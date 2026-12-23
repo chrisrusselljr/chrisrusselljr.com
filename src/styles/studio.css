@@ -477,9 +477,6 @@ body.studio {
   gap: 16px;
   padding: 8px 0 0;
 }
-.box code {
-  font-size: 14px;
-}
 
 /* Forms that sit in one line, where there's room. */
 .line {

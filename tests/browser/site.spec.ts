@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { EMAIL } from "../../src/config.ts";
 import { PROJECTS } from "../../src/projects.ts";
 import { caughtEmails, signIn } from "./fixtures.ts";
-import { POST } from "../posts.ts";
+import { POST } from "../helpers/posts.ts";
 
 const PAGES = [
   "/",

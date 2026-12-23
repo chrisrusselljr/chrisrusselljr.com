@@ -51,7 +51,7 @@ interface Trip {
 }
 
 const VISITOR = "__Host-visitor";
-/** Tells the page's scripts that there's a sign-in to ask about. Must match src/lib/visitor.ts. */
+/** Tells the page's scripts that there's a sign-in to ask about. Must match src/scripts/visitor.ts. */
 const SIGNED_IN = "__Host-signed-in";
 const TRIP = "__Host-google";
 /** Counted from their last visit, give or take a week. Browsers don't keep a cookie much longer. */

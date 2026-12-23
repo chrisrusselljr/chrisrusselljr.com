@@ -1,7 +1,7 @@
 /** Ways to follow me: at the end of a post, and after someone says hello. */
 import { expect, test } from "@playwright/test";
 import { LINKEDIN, X, X_NAME } from "../../src/config.ts";
-import { FIRST_POST } from "../posts.ts";
+import { FIRST_POST } from "../helpers/posts.ts";
 import { forgetLimits } from "./fixtures.ts";
 
 test.beforeEach(forgetLimits);

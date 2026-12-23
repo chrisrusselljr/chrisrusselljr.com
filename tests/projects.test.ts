@@ -15,7 +15,7 @@ import {
   structuredData,
 } from "../src/lib/projects.ts";
 import { PROJECTS } from "../src/projects.ts";
-import { startBlobs } from "./blobs.ts";
+import { startBlobs } from "./helpers/blobs.ts";
 
 const HERE = "https://preview.test";
 const HOUR = 60 * 60 * 1000;

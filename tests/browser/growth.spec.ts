@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { makeSpreadsheet } from "../spreadsheet.ts";
+import { makeSpreadsheet } from "../helpers/spreadsheet.ts";
 import { signIn, SLOW } from "./fixtures.ts";
 
 const date = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000);

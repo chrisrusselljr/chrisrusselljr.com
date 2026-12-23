@@ -6,7 +6,7 @@ import {
   startRegistration,
 } from "@simplewebauthn/browser";
 import type { Role, Way } from "../../netlify/lib/accounts/accounts";
-import { setRole } from "../lib/owner";
+import { setRole } from "../scripts/owner";
 import { call } from "./api";
 
 export interface SignedIn {

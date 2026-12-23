@@ -13,8 +13,8 @@ import { openReplies } from "../netlify/lib/visitors/replies.ts";
 import { summarize, summarizePost } from "../netlify/lib/stats/report.ts";
 import { recordAgentAction } from "../netlify/lib/agents/record.ts";
 import { openStats } from "../netlify/lib/stats/stats.ts";
-import { startBlobs } from "./blobs.ts";
-import { signInAs } from "./passkey.ts";
+import { startBlobs } from "./helpers/blobs.ts";
+import { signInAs } from "./helpers/passkey.ts";
 
 const ORIGIN = "https://site.test";
 const POST = "/blog/a-post/";

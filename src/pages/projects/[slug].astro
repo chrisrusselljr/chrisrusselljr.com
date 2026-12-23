@@ -4,6 +4,7 @@ import { renderMarkdown } from "../../../netlify/lib/posts/markdown";
 import { imageSize, posterOf } from "../../../netlify/lib/posts/images";
 import Base from "../../layouts/Base.astro";
 import NotFound from "../../layouts/NotFound.astro";
+import { markdownOf } from "../../lib/addresses";
 import { loadProject } from "../../lib/load-projects";
 import { author } from "../../lib/person";
 import { cachePage } from "../../lib/posts";
@@ -16,7 +17,7 @@ import {
   pathOf,
   structuredData,
 } from "../../lib/projects";
-import { curlQuotes } from "../../lib/text";
+import { curlQuotes, jsonLd } from "../../lib/text";
 
 export const prerender = false;
 
@@ -52,18 +53,8 @@ const data = project && structuredData(project, latest!, author(Astro.site!));
     description={project.description}
     image={`/cards/project-${project.slug}.png`}
   >
-    <script
-      is:inline
-      type="application/ld+json"
-      set:html={JSON.stringify(data).replaceAll("<", "\\u003c")}
-      slot="head"
-    />
-    <link
-      rel="alternate"
-      type="text/markdown"
-      href={pathOf(project).replace(/\/$/, ".md")}
-      slot="head"
-    />
+    <script is:inline type="application/ld+json" set:html={jsonLd(data!)} slot="head" />
+    <link rel="alternate" type="text/markdown" href={markdownOf(pathOf(project))} slot="head" />
     <article>
       <h1>
         {pictures && <img src={pictures.icon} width="60" height="60" alt="" />}

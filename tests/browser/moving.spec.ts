@@ -78,7 +78,7 @@ test("a video plays silently on screen, but waits for people who ask for less mo
     page,
     "POST",
     `videos?upload=${upload}&part=0`,
-    readFileSync("tests/clip.mp4", "base64"),
+    readFileSync("tests/helpers/clip.mp4", "base64"),
   );
   const poster = readFileSync("public/images/share.png", "base64");
   const { url } = await send(page, "POST", `videos?upload=${upload}`, poster);

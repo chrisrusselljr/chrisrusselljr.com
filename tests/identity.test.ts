@@ -20,9 +20,9 @@ import { forgetKeys } from "../netlify/lib/agents/signature.ts";
 import { buildServer } from "../netlify/lib/studio-tools/index.ts";
 import { openGuestbook } from "../netlify/lib/visitors/guestbook.ts";
 import { openReplies } from "../netlify/lib/visitors/replies.ts";
-import { startBlobs } from "./blobs.ts";
-import { signInAs } from "./passkey.ts";
-import { POST } from "./posts.ts";
+import { startBlobs } from "./helpers/blobs.ts";
+import { signInAs } from "./helpers/passkey.ts";
+import { POST } from "./helpers/posts.ts";
 
 const SITE = "https://www.example.com";
 const CHATGPT = "https://chatgpt.com";

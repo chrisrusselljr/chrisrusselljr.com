@@ -6,6 +6,7 @@ import type { Release } from "../../netlify/lib/releases.ts";
 import { NAME, SITE } from "../config.ts";
 import { posterOf } from "../../netlify/lib/posts/images.ts";
 import { afterProject } from "./next-steps.ts";
+import { markdownOf } from "./addresses.ts";
 import type { PostSummary } from "./posts.ts";
 
 export interface Picture {
@@ -74,8 +75,6 @@ export const findPost = (project: Project, posts: PostSummary[]) =>
   posts.find((post) => isAbout(project, post));
 export const findProject = (projects: Project[], post: PostSummary) =>
   projects.find((project) => isAbout(project, post));
-
-const markdownOf = (path: string) => path.replace(/\/$/, ".md");
 
 /** The facts, for programs. `origin` is this copy of the site, so that links work on a preview too. */
 export function asJson(project: Project, { release, post }: Latest, origin: string | URL) {

@@ -1,6 +1,6 @@
 ---
 // Where I write a post, beside the page readers will see. This page is empty until I'm
-// signed in, and then src/studio/edit-page.ts fills it.
+// signed in, and then src/studio/edit/page.ts fills it.
 // One import each, because the full set of icons makes local pages slow to open.
 import BadgeCheck from "@lucide/astro/icons/badge-check";
 import Bold from "@lucide/astro/icons/letter-b";
@@ -31,7 +31,7 @@ import X from "@lucide/astro/icons/x";
 import { DOMAIN } from "../../config";
 import Studio from "../../layouts/Studio.astro";
 import "../../styles/changes.css";
-import { BLOCKS } from "../../studio/blocks";
+import { BLOCKS } from "../../studio/edit/blocks";
 
 const icons: Record<string, typeof Bold> = {
   Heading: Heading2,
@@ -302,7 +302,7 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
 </Studio>
 
 <script>
-  import "../../studio/edit-page";
+  import "../../studio/edit/page";
 </script>
 
 <style>
@@ -707,12 +707,10 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
   }
   @media (width < 560px) {
     /* The other pages have the light and dark switch too, and the status needs its room. */
-    :global(.bar #theme),
-    .space {
+    :global(.bar #theme) {
       display: none;
     }
     #status {
-      flex: 1;
       font-size: 13px;
     }
     #state {

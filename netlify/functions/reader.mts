@@ -1,5 +1,5 @@
 /**
- * A reader's choice to be remembered. src/lib/remember.ts asks, and never without a click.
+ * A reader's choice to be remembered. src/scripts/remember.ts asks, and never without a click.
  *
  *   POST   /api/reader    yes: sets the cookie. With { google: true }, they were told that it covers
  *                         the Google account they sign in with too (lib/visitors/google.ts)

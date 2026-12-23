@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 import { brotliCompressSync } from "node:zlib";
 import { BlobsServer } from "@netlify/blobs/server";
 import { expect, test } from "@playwright/test";
-import { LONG_POST } from "../posts.ts";
+import { LONG_POST } from "../helpers/posts.ts";
 
 const PAGES = ["/", "/projects/", "/resume/", "/blog/", `/blog/${LONG_POST}/`, "/guestbook/"];
 const RENDERER = ".netlify/v1/functions/ssr/ssr.mjs";

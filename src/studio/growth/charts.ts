@@ -2,8 +2,8 @@
 import type { Growth } from "../../../netlify/lib/growth/report";
 import { pathTo, place, progress, stageOf } from "../../lib/flight";
 import { find } from "../api";
-import { drawChart, shortDay } from "../chart";
-import { number, plus, several } from "./format";
+import { number, plus, several, shortDay } from "../format";
+import { drawChart } from "./chart";
 
 type Trend = Growth["people"]["views"];
 

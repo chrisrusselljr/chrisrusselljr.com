@@ -1,8 +1,7 @@
 /** Runs the launches page: plans launches, hands out their links, and shows how each did. */
 import type { LaunchReport, Launches } from "../../../netlify/lib/launches/report";
 import { call, find, make } from "../api";
-import { shortDay } from "../chart";
-import { number, plus } from "../growth/format";
+import { number, plus, shortDay } from "../format";
 import { attempt } from "../rows";
 import { fill } from "../table";
 import { postRow } from "./post";

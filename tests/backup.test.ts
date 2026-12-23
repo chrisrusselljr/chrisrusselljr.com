@@ -16,8 +16,8 @@ import {
   restore,
 } from "../netlify/lib/backup/restore.ts";
 import { openVault, type Vault } from "../netlify/lib/backup/vault.ts";
-import { startBlobs } from "./blobs.ts";
-import { startVault } from "./vault.ts";
+import { startBlobs } from "./helpers/blobs.ts";
+import { startVault } from "./helpers/vault.ts";
 
 const live = { deploy: { context: "production" } } as unknown as Context;
 const preview = { deploy: { context: "deploy-preview" } } as unknown as Context;

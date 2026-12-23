@@ -2,10 +2,9 @@
 import type { Growth } from "../../../netlify/lib/growth/report";
 import { X } from "../../config";
 import { call, find, make, timeAgo } from "../api";
-import { shortDay } from "../chart";
 import { attempt } from "../rows";
 import { fill } from "../table";
-import { number, plus, several } from "./format";
+import { number, plus, several, shortDay } from "../format";
 
 /** My posts on X are read again for a month, so one that I removed would be back the next day. */
 const comesBack = (growth: Growth, url: string, day: string) =>

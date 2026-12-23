@@ -10,8 +10,8 @@ import guestbook from "../netlify/functions/guestbook.mts";
 import submit from "../netlify/functions/submit.mts";
 import { openGuestbook } from "../netlify/lib/visitors/guestbook.ts";
 import { sendMessage } from "../netlify/lib/visitors/submissions.ts";
-import { startBlobs } from "./blobs.ts";
-import { signInAs } from "./passkey.ts";
+import { startBlobs } from "./helpers/blobs.ts";
+import { signInAs } from "./helpers/passkey.ts";
 
 const PASSWORD = "only-ever-used-in-these-tests";
 const SITE = "http://localhost";

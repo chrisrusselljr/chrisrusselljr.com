@@ -26,8 +26,8 @@ import { isGoogleOn } from "../../netlify/lib/visitors/google.ts";
 </aside>
 
 <script>
-  import { checkWhoseAnswer, sendAnswer, shouldAsk } from "../lib/remember";
-  import { cameBack } from "../lib/visitor";
+  import { checkWhoseAnswer, sendAnswer, shouldAsk } from "../scripts/remember";
+  import { cameBack } from "../scripts/visitor";
 
   const notice = document.querySelector<HTMLElement>("#remember-me")!;
   const status = notice.querySelector<HTMLElement>("[role=status]")!;

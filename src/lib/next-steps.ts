@@ -5,6 +5,7 @@
  * What the tools and the API say after everything else is in netlify/lib/agents/next-steps.ts.
  */
 import { OWNER } from "../config.ts";
+import { markdownOf } from "./addresses.ts";
 import type { PostSummary } from "./posts.ts";
 import { issuesOf, type Project } from "./projects.ts";
 
@@ -32,7 +33,7 @@ export function afterProject(
   post: PostSummary | undefined,
   origin: string | URL,
 ) {
-  const read = post && new URL(post.url.replace(/\/$/, ".md"), origin).href;
+  const read = post && new URL(markdownOf(post.url), origin).href;
   const issue = `open a GitHub issue at ${issuesOf(project)}`;
   return offer([
     "Get the code with the command above, and begin with the files under “Where to start reading”.",
