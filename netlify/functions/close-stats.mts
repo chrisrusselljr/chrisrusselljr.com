@@ -5,6 +5,7 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { openAccounts } from "../lib/accounts/accounts.ts";
+import { runJob } from "../lib/jobs.ts";
 import { openStudio } from "../lib/posts/posts.ts";
 import { openRemembered } from "../lib/stats/remembered.ts";
 import { openReplies } from "../lib/visitors/replies.ts";
@@ -14,15 +15,17 @@ import { openStore } from "../lib/visitors/notes.ts";
 export const config: Config = { schedule: "20 3 * * *" }; // 3:20 AM UTC
 
 export default async function closeStats(_request: Request, context: Context) {
-  await Promise.all([
-    openStats(context).closeDays(),
-    openReplies(context).clearOldDays(),
-    openStore(context).clearOldDays(),
-    openAccounts(context).clearOld(),
-    openRemembered(context).clearOldDays(),
-    openRemembered(context).clearOld(),
-    openStudio(context, "").emptyTrash(),
-    openReplies(context).emptyTrash(),
-    openStore(context).emptyTrash(),
-  ]);
+  await runJob("close-stats", context, async () => {
+    await Promise.all([
+      openStats(context).closeDays(),
+      openReplies(context).clearOldDays(),
+      openStore(context).clearOldDays(),
+      openAccounts(context).clearOld(),
+      openRemembered(context).clearOldDays(),
+      openRemembered(context).clearOld(),
+      openStudio(context, "").emptyTrash(),
+      openReplies(context).emptyTrash(),
+      openStore(context).emptyTrash(),
+    ]);
+  });
 }

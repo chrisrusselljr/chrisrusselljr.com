@@ -1,0 +1,51 @@
+# Notices when a scheduled job on the site didn't run. The site emails me when one fails, but it can't
+# tell me that nothing ran. This opens an issue assigned to me, which GitHub emails me about, and
+# closes it once all is well.
+name: Watch
+
+on:
+  schedule:
+    - cron: "30 7 * * *" # after the night's jobs, which are done by 6 AM UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  watch:
+    name: Scheduled jobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      TITLE: A scheduled job on the site needs a look
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Ask the site
+        id: ask
+        run: node scripts/check-jobs.ts | tee report.md
+        shell: bash # fails when the check does. The default only looks at tee
+      - name: Find an issue from an earlier day
+        id: issue
+        if: always() && steps.ask.outcome != 'skipped'
+        run: |
+          number=$(gh issue list --state open --limit 200 --json number,title \
+            --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+      - name: Open an issue
+        if: failure() && steps.ask.outcome == 'failure' && !steps.issue.outputs.number
+        run: gh issue create --title "$TITLE" --assignee "$OWNER" --body-file report.md
+      - name: Close the issue
+        if: success() && steps.issue.outputs.number
+        run: gh issue close "${{ steps.issue.outputs.number }}" --comment "Every job is on time again."

@@ -1,4 +1,5 @@
 ---
+import { isBackupOn } from "../../netlify/lib/backup/settings.ts";
 import { isGoogleOn } from "../../netlify/lib/visitors/google.ts";
 import Base from "../layouts/Base.astro";
 ---
@@ -104,6 +105,13 @@ import Base from "../layouts/Base.astro";
       agent from flooding the site, I keep a scrambled form of your network address with that day’s
       count. It isn’t linked to what you wrote, and it’s deleted the next night.
     </p>
+    {isBackupOn() && (
+      <p>
+        <strong>Backups:</strong> every night, a locked copy of what’s stored here goes to another
+        company, Cloudflare, in case something is lost. Only I can open it. What you delete, or ask
+        me to delete, leaves the site right away and the backups within about 35 days.
+      </p>
+    )}
     <h2>AI agents</h2>
     <p>
       I keep a history of what each AI agent does here, for a year: the page or tool it used and
