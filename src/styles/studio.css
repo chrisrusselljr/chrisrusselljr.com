@@ -197,15 +197,149 @@ body.studio {
   display: none !important;
 }
 
+/* Dropdowns. They stay real select elements, so keyboards, phones and screen readers know them. */
 .studio select {
+  --chevron: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="%237f8489" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>');
   min-height: 40px;
-  padding: 0 10px;
+  padding: 0 38px 0 12px;
   border: 1px solid var(--edge);
   border-radius: 10px;
-  background: var(--panel);
+  background-color: var(--panel);
   color: var(--text);
   font: inherit;
   font-size: 16px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.studio select:hover {
+  border-color: var(--link);
+}
+/* Here the list is the site's own. It opens below the box, or above it when there's no room, and
+   never over it. Browsers that can't do this yet show the list that comes with the device. */
+@supports (appearance: base-select) {
+  .studio select,
+  .studio select::picker(select) {
+    appearance: base-select;
+  }
+  .studio select {
+    position: relative;
+    display: inline-block;
+    align-content: center;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  /* A choice that's too long fades out before the arrow. */
+  .studio select::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 38px;
+    background: linear-gradient(to right, transparent, var(--panel) 9px);
+    pointer-events: none;
+  }
+  .studio select:open {
+    border-color: var(--link);
+  }
+  .studio select::picker-icon {
+    content: "";
+    position: absolute;
+    top: calc(50% - 8px);
+    right: 12px;
+    z-index: 1;
+    width: 16px;
+    height: 16px;
+    background: var(--quiet);
+    mask: var(--chevron) center / contain no-repeat;
+  }
+  .studio select:is(:hover, :open)::picker-icon {
+    background: var(--link);
+  }
+  .studio select:open::picker-icon {
+    rotate: 180deg;
+  }
+  .studio select::picker(select) {
+    position-area: block-end span-inline-end;
+    position-try-order: normal;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+    min-width: anchor-size(width);
+    max-width: calc(100vw - 32px);
+    max-height: min(400px, 60dvh);
+    margin: 6px 8px 6px 0;
+    padding: 6px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--raised);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+    color: var(--text);
+  }
+  .studio option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 40px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .studio option:is(:hover, :focus) {
+    background: color-mix(in srgb, var(--link) 12%, var(--raised));
+    color: var(--bright);
+    outline: none;
+  }
+  .studio option:focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: -2px;
+  }
+  .studio option:checked {
+    color: var(--bright);
+    font-weight: 500;
+  }
+  /* The green dot that marks where you are, as in the menu. */
+  .studio option::checkmark {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--link);
+  }
+  @media (pointer: coarse) {
+    .studio option {
+      min-height: 46px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .studio select::picker-icon {
+      transition: rotate var(--settle);
+    }
+    .studio select:open::picker(select) {
+      animation: unfold 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .studio select:open option::checkmark {
+      animation: pop 0.3s 0.06s cubic-bezier(0.3, 1.5, 0.6, 1) backwards;
+    }
+  }
+}
+@supports not (appearance: base-select) {
+  .studio select {
+    appearance: none;
+    background-image: var(--chevron);
+    background-position: right 12px center;
+    background-size: 16px;
+    background-repeat: no-repeat;
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
 }
 
 .studio dialog {
