@@ -11,7 +11,7 @@ test("the end of a post says where to follow me", async ({ page }) => {
   const end = page.getByRole("region", { name: "Read next" });
   for (const [name, address, count] of [
     ["LinkedIn", LINKEDIN, "follow-linkedin"],
-    ["X", X, "follow-x"],
+    ...(X ? [["X", X, "follow-x"]] : []),
   ]) {
     const link = end.getByRole("link", { name, exact: true });
     await expect(link).toHaveAttribute("href", address);
@@ -19,7 +19,7 @@ test("the end of a post says where to follow me", async ({ page }) => {
   }
 
   const share = await page.locator("[aria-label='Share on X']").getAttribute("href");
-  expect(new URL(share!).searchParams.get("via")).toBe(X_NAME);
+  expect(new URL(share!).searchParams.get("via")).toBe(X_NAME || null);
 });
 
 test("a thank-you offers to stay in touch, and other messages don't", async ({ page }, {
