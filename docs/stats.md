@@ -24,7 +24,7 @@ flowchart LR
 - **A yes changes that.** It sets a cookie with a random id, and `netlify/lib/stats/remembered.ts` keeps what
   that reader opens, for a year. If they give me an email address, it's linked. They can undo it at
   `/privacy/`, and I can delete anyone. Claude never sees these histories or any address.
-- **A Google account can be linked too,** if someone ticks that box as they sign in. Then `/studio/stats/`
+- **A yes covers their Google account too,** if they sign in. The notice says so. Then `/studio/stats/`
   shows their name and picture, one history for all their browsers, and what they wrote while signed in.
 - **Every agent has a history**, also for a year: what it opened or used, when, the name it gave, and
   whether its company proved it was theirs.

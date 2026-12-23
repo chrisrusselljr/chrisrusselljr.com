@@ -26,7 +26,7 @@ if (found) cachePage(Astro.response.headers);
 else Astro.response.status = 404;
 
 const { project, latest } = found ?? {};
-const { app, video } = project ?? {};
+const { app, video, pictures } = project ?? {};
 const { release, post } = latest ?? {};
 const text = (paragraphs: string[]) => renderMarkdown(paragraphs.join("\n\n"));
 const about = project && (await text(project.about));
@@ -65,7 +65,10 @@ const data = project && structuredData(project, latest!, author(Astro.site!));
       slot="head"
     />
     <article>
-      <h1>{project.name}</h1>
+      <h1>
+        {pictures && <img src={pictures.icon} width="60" height="60" alt="" />}
+        {project.name}
+      </h1>
       <p class="description">{project.description}</p>
       <div class="actions">
         {app && (
@@ -112,6 +115,18 @@ const data = project && structuredData(project, latest!, author(Astro.site!));
         )}
         <h2>What it is</h2>
         <Fragment set:html={about} />
+        {pictures && (
+          <figure>
+            <img
+              src={pictures.chat.src}
+              width={pictures.chat.width}
+              height={pictures.chat.height}
+              alt={pictures.chat.about}
+              loading="lazy"
+            />
+            <figcaption>{pictures.chat.caption}</figcaption>
+          </figure>
+        )}
         {needs && (
           <>
             <h2>What you need</h2>
@@ -120,6 +135,18 @@ const data = project && structuredData(project, latest!, author(Astro.site!));
         )}
         <h2>How it’s built</h2>
         <Fragment set:html={built} />
+        {pictures && (
+          <figure>
+            <img
+              src={pictures.work.src}
+              width={pictures.work.width}
+              height={pictures.work.height}
+              alt={pictures.work.about}
+              loading="lazy"
+            />
+            <figcaption>{pictures.work.caption}</figcaption>
+          </figure>
+        )}
         <h2>Read the code</h2>
         <pre tabindex="0"><code>{cloneCommand(project)}</code></pre>
         <p>Good places to start:</p>
@@ -162,6 +189,11 @@ const data = project && structuredData(project, latest!, author(Astro.site!));
 </script>
 
 <style>
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
   .description {
     margin-top: 16px;
     color: var(--quiet);
@@ -179,5 +211,9 @@ const data = project && structuredData(project, latest!, author(Astro.site!));
   }
   .prose {
     margin-top: 40px;
+  }
+  /* A light window on a light page, or a dark one on a dark page, still has an edge. */
+  figure img {
+    box-shadow: 0 0 0 1px var(--line);
   }
 </style>

@@ -7,7 +7,7 @@ import guestbook from "../netlify/functions/guestbook.mts";
 import replies from "../netlify/functions/replies.mts";
 import submit from "../netlify/functions/submit.mts";
 import visitor from "../netlify/functions/visitor.mts";
-import { whoIs } from "../netlify/lib/accounts/auth.ts";
+import { seal, whoIs } from "../netlify/lib/accounts/auth.ts";
 import { openReplies } from "../netlify/lib/visitors/replies.ts";
 import { openStore } from "../netlify/lib/visitors/notes.ts";
 import { isPosingAsMe, looksLikeName } from "../netlify/lib/visitors/google.ts";
@@ -355,14 +355,46 @@ test("it can't be used to send people to another site", async () => {
   }
 });
 
-test("a sign-in ends after 30 days, or with the visitor", async () => {
+const DAY = 24 * 60 * 60 * 1000;
+const nobody = { visitor: null, wrote: [] };
+
+test("signing out ends a sign-in, and the page's scripts can tell", async () => {
   const { cookie } = await signIn();
   const headers = { Cookie: cookie!, Origin: SITE };
   const request = new Request(`${SITE}/api/visitor`, { method: "DELETE", headers });
-  assert.match((await visitor(request, context)).headers.get("set-cookie")!, /=; .*Max-Age=0/);
+  const [sign, visitorCookie] = (await visitor(request, context)).headers.getSetCookie();
+  assert.match(visitorCookie, /^__Host-visitor=; .*Max-Age=0; HttpOnly/);
+  assert.match(sign, /^__Host-signed-in=; .*Max-Age=0; Secure/);
+});
 
-  mock.timers.enable({ apis: ["Date"], now: Date.now() + 31 * 24 * 60 * 60 * 1000 });
-  assert.deepEqual(await (await get("/api/visitor", cookie)).json(), { visitor: null, wrote: [] });
+test("someone who keeps coming back stays signed in", async () => {
+  let { cookie } = await signIn();
+  const start = Date.now();
+  mock.timers.enable({ apis: ["Date"], now: start });
+  assert.deepEqual((await get("/api/visitor", cookie)).headers.getSetCookie(), []); // not every time
+  for (const day of [300, 600, 900]) {
+    mock.timers.setTime(start + day * DAY);
+    const response = await get("/api/visitor", cookie);
+    assert.equal((await response.clone().json()).visitor.name, ada.name, `after ${day} days`);
+    const [sign, mine] = response.headers.getSetCookie();
+    assert.match(mine, /Max-Age=31536000; HttpOnly; Secure/);
+    assert.match(sign, /^__Host-signed-in=1; .*Max-Age=31536000; Secure/); // scripts can read it
+    cookie = mine.split(";")[0];
+  }
+  mock.timers.setTime(start + (900 + 366) * DAY);
+  assert.deepEqual(await (await get("/api/visitor", cookie)).json(), nobody);
+});
+
+test("a sign-in from when it lasted 30 days isn't made longer", async () => {
+  const old = await seal("visitor", { account: "1", name: "Ada" }, 30 * 24 * 60 * 60, context);
+  const cookie = `__Host-visitor=${old}`;
+  const start = Date.now();
+  mock.timers.enable({ apis: ["Date"], now: start + 29 * DAY });
+  const response = await get("/api/visitor", cookie);
+  assert.equal((await response.json()).visitor.name, "Ada");
+  assert.deepEqual(response.headers.getSetCookie(), []);
+  mock.timers.setTime(start + 31 * DAY);
+  assert.deepEqual(await (await get("/api/visitor", cookie)).json(), nobody);
 });
 
 test("without the settings it's off", async () => {

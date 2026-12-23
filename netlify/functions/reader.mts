@@ -1,8 +1,8 @@
 /**
  * A reader's choice to be remembered. src/lib/remember.ts asks, and never without a click.
  *
- *   POST   /api/reader    yes: sets the cookie. With { account: true }, it's also a yes to linking the
- *                         Google account they're signed in with (lib/visitors/google.ts)
+ *   POST   /api/reader    yes: sets the cookie. With { google: true }, they were told that it covers
+ *                         the Google account they sign in with too (lib/visitors/google.ts)
  *   DELETE /api/reader    no: clears the cookie and deletes everything kept under it
  *   GET    /api/reader    a copy of everything kept under the cookie
  */
@@ -30,10 +30,12 @@ export default async function reader(request: Request, context: Context): Promis
   if (request.method === "POST") {
     if (saysNo(request) || (await whoIs(request, context))) return fail(409, "Not remembered.");
     const body = await request.json().catch(() => null);
-    const account = body?.account === true ? await whoIsPosting(request, context) : undefined;
-    if (account === null) return fail(401, "You aren’t signed in with Google.");
+    // A page left open from before the notice mentioned Google doesn't send this.
+    const coversGoogle = body?.google === true;
+    const account = coversGoogle ? await whoIsPosting(request, context) : null;
     try {
-      return withCookies(reply({ ok: true }, 201), await remember(request, context, account));
+      const mine = await remember(request, context, { coversGoogle, account });
+      return withCookies(reply({ ok: true }, 201), mine);
     } catch (error) {
       if (error instanceof Rejected) return fail(error.status, error.message);
       throw error;

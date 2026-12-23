@@ -9,10 +9,12 @@ import reader from "../netlify/functions/reader.mts";
 import studioContacts from "../netlify/functions/studio-contacts.mts";
 import studioReaders from "../netlify/functions/studio-readers.mts";
 import submit from "../netlify/functions/submit.mts";
+import visitorPage from "../netlify/functions/visitor.mts";
 import { openRemembered } from "../netlify/lib/stats/remembered.ts";
 import { summarize } from "../netlify/lib/stats/report.ts";
 import { seal } from "../netlify/lib/accounts/auth.ts";
 import { startBlobs } from "./blobs.ts";
+import { ada as adaAtGoogle, answerAsGoogle, idToken } from "./google.ts";
 import { signInAs } from "./passkey.ts";
 
 const ORIGIN = "https://site.test";
@@ -239,11 +241,33 @@ async function google(visitor: object = ada) {
   process.env.GOOGLE_SIGN_IN_SECRET = "secret";
   return `__Host-visitor=${await seal("visitor", visitor, 60, context)}`;
 }
-/** Ticks the box, and returns the reader's cookie. */
+/** Says yes to the notice as it is now, which covers Google, and returns the reader's cookie. */
 async function linkGoogle(cookie: string, headers: Headers = {}) {
-  const ticked = request("POST", "/api/reader", { account: true }, { cookie, ...headers });
-  const response = await reader(ticked, context);
+  const yes = request("POST", "/api/reader", { google: true }, { cookie, ...headers });
+  const response = await reader(yes, context);
   return { status: response.status, cookie: response.headers.get("set-cookie")?.split(";")[0]! };
+}
+/** Goes to Google and back with whatever cookies the browser has, and returns the ones it's given. */
+async function signIn(cookie = "", claims: object = {}, headers: Headers = {}) {
+  process.env.GOOGLE_SIGN_IN_ID = "id";
+  process.env.GOOGLE_SIGN_IN_SECRET = "secret";
+  const visit = (path: string, cookies: string) =>
+    visitorPage(new Request(ORIGIN + path, { headers: { ...headers, cookie: cookies } }), context);
+  const left = await visit("/api/visitor/google", cookie);
+  const asked = new URL(left.headers.get("location")!).searchParams;
+  const trip = left.headers.getSetCookie()[0].split(";")[0];
+
+  const usual = globalThis.fetch;
+  const nonce = asked.get("nonce");
+  const google = mock.method(globalThis, "fetch", async (url: string | URL, init?: RequestInit) => {
+    const token = () => idToken({ aud: "id", nonce, ...adaAtGoogle, ...claims });
+    return (await answerAsGoogle(String(url), token)) ?? usual(url, init);
+  });
+  const back = `/api/visitor/google/done?code=abc&state=${asked.get("state")}`;
+  const response = await visit(back, `${cookie}; ${trip}`);
+  google.mock.restore();
+  assert.match(response.headers.get("location")!, /#signed-in$/);
+  return response.headers.getSetCookie();
 }
 const listReaders = async () => (await (await studio("GET", "readers")).json()).readers;
 const fullHistory = async (id: string) => {
@@ -252,7 +276,74 @@ const fullHistory = async (id: string) => {
   return (await studioReaders(asked, context)).json();
 };
 
-test("signing in with Google isn't a yes, and neither is an ordinary yes a link", async () => {
+test("signing in after a no, or no answer, keeps nothing about their visits", async () => {
+  const cookies = await signIn();
+  assert.ok(cookies.some((cookie) => cookie.startsWith("__Host-visitor=")));
+  assert.ok(!cookies.some((cookie) => cookie.startsWith("__Host-reader=")));
+  await open(view(), { cookie: cookies.map((cookie) => cookie.split(";")[0]).join("; ") });
+  assert.deepEqual(await keys(), []);
+
+  // The same for someone who said yes first, and then no.
+  const { cookie } = await linkGoogle("");
+  await reader(request("DELETE", "/api/reader", undefined, { cookie }), context);
+  await signIn(cookie);
+  await open(view(), { cookie });
+  assert.deepEqual(await keys(), []);
+});
+
+test("a yes covers the Google account someone signs in with later", async () => {
+  const { cookie } = await linkGoogle("");
+  assert.equal((await kept(cookie)).account, null);
+  await open(view(), { cookie });
+  await signIn(cookie);
+  const { account, emails, visits } = await kept(cookie);
+  assert.deepEqual([account.name, emails[0].email, visits.length], [ada.name, ada.email, 1]);
+});
+
+test("a yes from before it covered Google keeps the history, without the account", async () => {
+  const cookie = await sayYes();
+  await open(view(), { cookie });
+  await signIn(cookie);
+  const { account, emails, visits } = await kept(cookie);
+  assert.deepEqual([account, emails, visits.length], [null, [], 1]);
+
+  // They see the new words when they're asked again. Saying yes then keeps what was there.
+  assert.equal((await linkGoogle(cookie)).cookie, cookie);
+  await signIn(cookie);
+  const now = await kept(cookie);
+  assert.deepEqual([now.account.name, now.visits.length], [ada.name, 1]);
+});
+
+test("someone who had ticked the old box stays linked, and up to date", async () => {
+  const cookie = await sayYes();
+  await openRemembered(context).linkAccount(cookie.split("=")[1], ada);
+  await signIn(cookie, { name: "Ada King" });
+  assert.equal((await kept(cookie)).account.name, "Ada King");
+});
+
+test("signing in to a browser with someone else's history leaves that alone", async () => {
+  const { cookie } = await linkGoogle(await google());
+  await open(view(), { cookie });
+  const cookies = await signIn(cookie, { sub: "2", name: "Grace", email: "grace@example.com" });
+  assert.ok(cookies.some((one) => /^__Host-reader=; .*Max-Age=0/.test(one)));
+  const { account, visits } = await kept(cookie);
+  assert.deepEqual([account.name, visits.length], [ada.name, 1]);
+});
+
+test("nothing is linked at sign-in if the browser asks not to be tracked", async () => {
+  const { cookie } = await linkGoogle("");
+  await signIn(cookie, {}, { "sec-gpc": "1" });
+  assert.equal((await kept(cookie)).account, null);
+});
+
+test("trouble with a history doesn't stop someone signing in", async () => {
+  const { cookie } = await linkGoogle("");
+  await getStore("remembered-preview").set(`people/${cookie.split("=")[1]}`, "not JSON");
+  mock.method(console, "error", () => {});
+  assert.ok((await signIn(cookie)).some((one) => one.startsWith("__Host-visitor=")));
+});
+
+test("signing in with Google isn't a yes, and neither is a yes from an older page a link", async () => {
   const visitor = await google();
   await open(view(), { cookie: visitor });
   await send("/api/guestbook/sign", { message: "Hi", asVisitor: "yes" }, { cookie: visitor });
@@ -324,7 +415,7 @@ test("two people who share a browser aren't mixed up", async () => {
   assert.notEqual(theirs.cookie, shared.cookie);
   const { account, emails, visits } = await kept(theirs.cookie);
   assert.deepEqual([account.name, emails.length, visits], ["Grace", 1, []]);
-  // Ticking it again with the same account keeps the history.
+  // Saying yes again with the same account keeps the history.
   assert.equal((await linkGoogle(`${grace}; ${theirs.cookie}`)).cookie, theirs.cookie);
 
   await reader(request("DELETE", "/api/reader", undefined, { cookie: laptop.cookie }), context);
@@ -358,7 +449,6 @@ test("deleting a person takes their Google account and email from every browser"
 });
 
 test("Google is only linked for someone signed in, from this site, whose browser allows it", async () => {
-  assert.equal((await linkGoogle("")).status, 401);
   const visitor = await google();
   assert.equal((await linkGoogle(visitor, { "sec-gpc": "1" })).status, 409);
   assert.equal((await linkGoogle(visitor, { origin: "https://evil.test" })).status, 403);
