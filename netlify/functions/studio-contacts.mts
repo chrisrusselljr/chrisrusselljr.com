@@ -68,7 +68,9 @@ async function listContacts(context: Context): Promise<Contact[]> {
   ];
   const readers = new Map(links.map(({ email = "", person }) => [email.toLowerCase(), person]));
   const addresses = new Set(known.map(({ email }) => email.toLowerCase()));
-  const privately = links
+  // Someone who linked the same address in two browsers is still one person.
+  const once = new Map(links.map((link) => [link.email?.toLowerCase(), link])).values();
+  const privately = [...once]
     .filter(({ email = "" }) => !addresses.has(email.toLowerCase()))
     .map(({ id, email = "", createdAt }) => ({ source: "readers" as const, id, email, createdAt }));
   const time = ({ createdAt = "" }: Contact) => createdAt;

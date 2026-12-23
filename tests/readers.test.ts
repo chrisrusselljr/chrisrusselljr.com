@@ -297,6 +297,11 @@ test("two browsers with one Google account are one person, but can't see each ot
   const readers = await listReaders();
   assert.equal(readers.length, 2);
   const person = readers.find(({ name }: { name: string }) => name === ada.name);
+  const { contacts } = await (await studio("GET", "contacts")).json();
+  assert.deepEqual(
+    contacts.map(({ email }: { email: string }) => email),
+    [ada.email],
+  );
   assert.equal(person.views, 2);
   assert.equal((await fullHistory(person.id)).visits.length, 2);
   assert.equal((await kept(phone.cookie)).visits.length, 1);
