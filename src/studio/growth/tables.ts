@@ -139,7 +139,9 @@ export function showSources(growth: Growth) {
       : "Followers, stars and forks, four times a day. To add views and clones, set GITHUB_STATS_TOKEN in Netlify.",
     search: search
       ? "How often Google shows each page, four times a day. Google is two or three days behind."
-      : "Off. To turn it on, set GOOGLE_SEARCH_KEY in Netlify.",
+      : growth.canConnectSearch
+        ? "How often Google shows each page. Connect it with the Google account that has your Search Console. The site can only read it."
+        : "Off. To turn it on, set up signing in with Google first.",
     email: "People who asked for new posts by email.",
   };
   const names = {
@@ -151,7 +153,11 @@ export function showSources(growth: Growth) {
   };
   find("#sources").replaceChildren(
     ...growth.sources.map(({ name, checkedAt, problem, isAutomatic }) => {
-      const needsMe = name === "linkedin" && linkedin && (problem || !isAutomatic);
+      const canConnect = { linkedin, search: growth.canConnectSearch };
+      const needsMe =
+        (name === "linkedin" || name === "search") &&
+        canConnect[name] &&
+        (problem || !isAutomatic || !growth.canSee[name]);
       return make(
         "li",
         {},
@@ -161,18 +167,19 @@ export function showSources(growth: Growth) {
           { className: problem ? "problem" : "" },
           problem ?? (checkedAt ? `Updated ${timeAgo(checkedAt)}` : "Nothing yet"),
         ),
-        ...(needsMe ? [connectButton()] : []),
+        ...(needsMe ? [connectButton(name, names[name])] : []),
       );
     }),
   );
 }
 
-function connectButton() {
-  const button = make("button", { type: "button", className: "plain" }, "Connect LinkedIn");
+/** Goes to where I allow it, on their site. page.ts takes it from there once I'm back. */
+function connectButton(connect: "linkedin" | "search", name: string) {
+  const button = make("button", { type: "button", className: "plain" }, `Connect ${name}`);
   button.addEventListener("click", () => {
     button.disabled = true;
     attempt(async () => {
-      const { url } = await call<{ url: string }>("POST", "growth", { connect: "linkedin" });
+      const { url } = await call<{ url: string }>("POST", "growth", { connect });
       location.assign(url);
     }).finally(() => (button.disabled = false));
   });

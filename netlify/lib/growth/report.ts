@@ -2,6 +2,7 @@
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
 import { type Days, openGrowth, type SavedShare, type SourceName } from "./growth.ts";
+import { canConnectSearch, isSearchOn } from "./search.ts";
 import { openBlog } from "../posts/posts.ts";
 import { openRemembered } from "../stats/remembered.ts";
 import { type AgentRequest, openStats, sum, type Totals } from "../stats/stats.ts";
@@ -66,13 +67,14 @@ export async function describeGrowth(context: Context, { days: length, page }: G
   const growth = openGrowth(context);
   const stats = openStats(context);
   const requestDays = Math.min(length * 2, 365);
-  const [daily, requests, sources, shares, visitors, posts] = await Promise.all([
+  const [daily, requests, sources, shares, visitors, posts, hasSearch] = await Promise.all([
     stats.read(length * 2),
     stats.readAgents(requestDays),
     growth.readSources(),
     growth.listShares(),
     openRemembered(context).listDays(page),
     openBlog(context).list(),
+    isSearchOn(context),
   ]);
   const every = daily.map(({ day }) => day);
   const days = every.slice(length);
@@ -236,8 +238,10 @@ export async function describeGrowth(context: Context, { days: length, page }: G
       linkedin: Boolean(process.env.ZERNIO_API_KEY),
       x: Boolean(process.env.X_API_TOKEN),
       traffic: Boolean(process.env.GITHUB_STATS_TOKEN),
-      search: Boolean(process.env.GOOGLE_SEARCH_KEY),
+      search: hasSearch,
     },
+    /** Whether the page can offer to connect Google Search. */
+    canConnectSearch: canConnectSearch(),
   };
 }
 export type Growth = Awaited<ReturnType<typeof describeGrowth>>;

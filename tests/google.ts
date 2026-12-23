@@ -36,3 +36,25 @@ export async function answerAsGoogle(url: string, giveToken: () => Promise<strin
     return Response.json({ id_token: await giveToken() });
   }
 }
+
+/** Answers as Search Console does, once I've let the site read it with `code`. Each day has 100. */
+export async function answerAsSearchConsole(request: Request, code: string, site: string) {
+  const { origin, pathname } = new URL(request.url);
+  if (origin + pathname === "https://oauth2.googleapis.com/token") {
+    const form = new URLSearchParams(await request.text());
+    if (form.get("code") !== code && form.get("refresh_token") !== "kept") return;
+    const scope = "https://www.googleapis.com/auth/webmasters.readonly";
+    return Response.json({ access_token: "for-an-hour", refresh_token: "kept", scope });
+  }
+  if (!request.url.startsWith("https://www.googleapis.com/webmasters/v3/sites")) return;
+  if (request.method === "GET") {
+    return Response.json({ siteEntry: [{ siteUrl: `${site}/`, permissionLevel: "siteOwner" }] });
+  }
+  const { dimensions } = await request.json();
+  const rows = Array.from({ length: 20 }, (_, index) => {
+    const day = new Date(Date.now() - (index + 3) * 86_400_000).toISOString().slice(0, 10);
+    const keys = dimensions.includes("page") ? [day, `${site}/`] : [day];
+    return { keys, clicks: 5, impressions: 100 };
+  });
+  return Response.json({ rows });
+}
