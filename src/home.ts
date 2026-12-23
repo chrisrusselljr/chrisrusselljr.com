@@ -9,13 +9,14 @@ export const PHOTO = {
 
 /** The first thing people read about me. */
 export const TOP_LINE =
-  "I put AI agents to work in the messy parts of a business, starting with how companies buy things.";
+  "I build enterprise software that AI agents can use, starting with purchasing and supply chain.";
 
 /** One paragraph each. */
 export const STORY = [
-  "I trained as a mechanical engineer, became a buyer, then a supply chain analyst, and kept automating my own reports until writing software was the job.",
-  "So I start with the person using it and what they’re trying to get done. Often the best thing I can build is one less form to fill in, or one less approval to wait for.",
-  "These days that also means AI agents. I’ve built the integrations that let them work inside engineering software, and the tests that show whether they do it well. I think business software should be agent-first: agents do the legwork, and people make the decisions that matter.",
+  "I started as a mechanical engineer, became a buyer at Volvo Cars and SpaceX, then a supply chain analyst. I kept automating my own reports until writing software was the job.",
+  "Since 2023 I’ve built the software SpaceX buys with: purchase requests, purchase orders, approvals and payables. Often the best thing I can build is one less form to fill in, or one less approval to wait for. One change cut manual purchase requests by more than 500 a month. Another cut executive approvals by 30%.",
+  "In 2026 I spent seven months as a founding member of SpaceX’s AI Platform team. I built MCP servers for four engineering applications: NX, Simcenter Femap, ANSA and META. Then I led the move to skill-based plugins, which did the same tasks with about 98% less code. I also wrote the benchmarks that measure agents on CAD and analysis work, and co-led the plugin marketplaces that other teams publish to.",
+  "Now I’m bringing agents into purchasing and supply chain. I build the APIs they need to read, write and finish a task. I think business software should be agent-first: agents do the routine work, and people make the decisions.",
 ];
 
 /**
