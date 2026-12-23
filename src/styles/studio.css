@@ -89,7 +89,7 @@ body.studio {
 .pages {
   display: flex;
   flex: 1;
-  gap: 0 24px;
+  gap: 0 18px;
 }
 #links {
   margin-right: 8px;
@@ -101,7 +101,7 @@ body.studio {
 }
 
 /* The dot that the public site's menu has too. */
-@media (width >= 780px) {
+@media (width >= 860px) {
   #links a {
     position: relative;
   }
@@ -118,7 +118,7 @@ body.studio {
 }
 
 /* On a phone, the links open from a button. Before someone signs in, there's only one to show. */
-@media (width < 780px) {
+@media (width < 860px) {
   .bar #menu {
     display: inline-flex;
     min-height: 44px;

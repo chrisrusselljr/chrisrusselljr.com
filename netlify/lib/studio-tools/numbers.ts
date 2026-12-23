@@ -6,6 +6,7 @@ import { agentHistory, AgentRequest } from "../agents/history.ts";
 import { collect } from "../growth/collect.ts";
 import { Entry, openGrowth, Share } from "../growth/growth.ts";
 import { describeGrowth, GrowthRequest, hideSmallGroups } from "../growth/report.ts";
+import { describeLaunches } from "../launches/report.ts";
 import { StatsRequest, summarize, summarizePost } from "../stats/report.ts";
 import { answer, type Desk } from "./desk.ts";
 
@@ -52,6 +53,20 @@ export function addGrowthTools(server: McpServer, { context, can, did }: Desk) {
       annotations: { readOnlyHint: true },
     },
     (asked) => answer(async () => hideSmallGroups(await describeGrowth(context, asked))),
+  );
+
+  server.registerTool(
+    "get_launches",
+    {
+      description:
+        `See each of ${OWNER}'s launches: the project, the day, a link for each place to post it, and ` +
+        "how it did in its first 1, 7 and 30 days. Views are of the project's page, and tried is how " +
+        "many of those went on to download or start it. Compare launches by tried for every 100 views, " +
+        "over the same span, and only when days equals span for both. Null means there's no number, " +
+        "never zero. Small numbers prove little.",
+      annotations: { readOnlyHint: true },
+    },
+    () => answer(async () => (await describeLaunches(context)).launches),
   );
 
   if (!can.includes("draft")) return;

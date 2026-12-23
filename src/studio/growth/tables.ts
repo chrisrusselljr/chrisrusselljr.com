@@ -4,9 +4,8 @@ import { X } from "../../config";
 import { call, find, make, timeAgo } from "../api";
 import { shortDay } from "../chart";
 import { attempt } from "../rows";
+import { fill } from "../table";
 import { number, plus, several } from "./format";
-
-type Cell = string | number | null | Node;
 
 /** My posts on X are read again for a month, so one that I removed would be back the next day. */
 const comesBack = (growth: Growth, url: string, day: string) =>
@@ -192,38 +191,4 @@ function connectButton(connect: "linkedin" | "search", name: string) {
     }).finally(() => (button.disabled = false));
   });
   return button;
-}
-
-/** Fills a table. The first column is the row's name. A number that isn't known is a dash. */
-function fill(selector: string, headings: string[], rows: Cell[][], empty: string) {
-  const table = find(selector);
-  if (!rows.length) {
-    table.replaceChildren(make("tbody", {}, make("tr", {}, make("td", {}, empty))));
-    return;
-  }
-  const show = (cell: Cell) =>
-    cell === null ? "–" : typeof cell === "number" ? number(cell) : cell;
-  table.replaceChildren(
-    make(
-      "thead",
-      {},
-      make(
-        "tr",
-        {},
-        ...headings.map((text) => (text ? make("th", { scope: "col" }, text) : make("td"))),
-      ),
-    ),
-    make(
-      "tbody",
-      {},
-      ...rows.map(([name, ...cells]) =>
-        make(
-          "tr",
-          {},
-          make("th", { scope: "row" }, show(name)),
-          ...cells.map((cell) => make("td", {}, show(cell))),
-        ),
-      ),
-    ),
-  );
 }

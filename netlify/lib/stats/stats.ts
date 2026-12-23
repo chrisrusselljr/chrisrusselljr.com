@@ -31,6 +31,10 @@ const LOG_DAYS = 365;
 const AGENTS_COUNT_FROM = "2026-12-23";
 /** A visit from a link that ends in ?utm_source=test isn't counted, for people or for agents. */
 export const TEST = "test";
+/** A button that gets someone started, such as a download, has a data-count that starts with this. */
+const TRY = "try-";
+/** Stands for this site among a page's sources. No real source has a slash in it. */
+export const THIS_SITE = "/";
 
 type Site = Pick<Context, "deploy">;
 
@@ -103,6 +107,8 @@ interface PageTotals {
   visits: number;
   sources: Counts;
   clicks: Counts;
+  /** Views where someone went on to try the thing, by where they came from. Older days don't have it. */
+  tries?: Counts;
   reads?: ReadTotals;
 }
 
@@ -263,6 +269,7 @@ function total(views: CountedView[], requests: AgentRequest[]): Totals {
       for (const trait of TRAITS) if (view[trait]) count(visitors[trait], view[trait]);
     }
     for (const click of clicks) count(page.clicks, click);
+    if (clicks.some((click) => click.startsWith(TRY))) count(page.tries!, source ?? THIS_SITE);
     if (!reading) continue;
 
     const seconds = sum(reading.seconds);
@@ -296,6 +303,7 @@ export function merge(days: Totals[]) {
       into.visits += page.visits;
       addCounts(into.sources, page.sources);
       addCounts(into.clicks, page.clicks);
+      addCounts(into.tries!, page.tries ?? {});
       if (!page.reads) continue;
 
       const reads = (into.reads ??= emptyReads());
@@ -326,6 +334,7 @@ const emptyPage = (): PageTotals => ({
   visits: 0,
   sources: noCounts(),
   clicks: noCounts(),
+  tries: noCounts(),
 });
 
 const emptyReads = (): ReadTotals => ({
