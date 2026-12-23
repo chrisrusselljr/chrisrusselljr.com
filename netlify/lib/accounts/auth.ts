@@ -136,8 +136,9 @@ export function readCookie(request: Request, name: string) {
 }
 
 /** Lax, because with Strict a preview link opened from Claude would ask for another sign-in. */
-export function cookie(name: string, value: string, seconds: number) {
-  return `${name}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
+export function cookie(name: string, value: string, seconds: number, { forScripts = false } = {}) {
+  const hidden = forScripts ? "" : " HttpOnly;";
+  return `${name}=${value}; Path=/; Max-Age=${seconds};${hidden} Secure; SameSite=Lax`;
 }
 
 /** The token sent with a request, if there is one. */

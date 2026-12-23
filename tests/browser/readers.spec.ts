@@ -25,7 +25,9 @@ test("someone who says no isn't asked again, and nothing but the answer is saved
   await page.goto("/");
   await expect(notice(page)).toBeVisible();
   await checkAccess(page);
-  const [yes, no] = await notice(page).getByRole("button").all();
+  const [no, yes] = await notice(page).getByRole("button").all();
+  await expect(yes).toHaveText("Yes, remember me");
+  expect((await yes.boundingBox())!.x).toBeGreaterThan((await no.boundingBox())!.x);
   const look = (button: typeof yes) =>
     button.evaluate((element) => {
       const { color, backgroundColor, borderColor } = getComputedStyle(element);

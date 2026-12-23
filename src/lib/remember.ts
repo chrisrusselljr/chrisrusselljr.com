@@ -22,8 +22,8 @@ export function readAnswer(): Answer | null {
   }
 }
 
-/** With `account`, a yes also covers the Google account they're signed in with. */
-export async function sendAnswer(answer: Answer, { account = false } = {}) {
+/** A yes also covers the Google account they sign in with, because everywhere that asks says so. */
+export async function sendAnswer(answer: Answer) {
   const earlier = localStorage.getItem(KEY);
   // Without storage the question would come back on every page, whatever they said.
   localStorage.setItem(KEY, `${answer} ${Date.now() + DAYS[answer] * DAY}`);
@@ -32,9 +32,9 @@ export async function sendAnswer(answer: Answer, { account = false } = {}) {
   const response = await fetch("/api/reader", {
     method,
     keepalive: true,
-    ...(account && {
+    ...(answer === "yes" && {
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ account }),
+      body: JSON.stringify({ google: true }),
     }),
   }).catch(() => null);
   if (response?.ok) {
@@ -53,15 +53,20 @@ export async function isRemembered() {
   return (await response.json()).kept !== null;
 }
 
-/** Whether to ask. Not if their browser or an earlier choice already says no, or can't keep a choice. */
-export const shouldAsk = () => mayAskAgain() && readAnswer() === null;
+/**
+ * For someone who just signed in. If the yes in this browser was from another person, the server has
+ * let go of it, so this person gets to answer for themselves.
+ */
+export async function checkWhoseAnswer() {
+  if (readAnswer() === "yes" && !(await isRemembered())) localStorage.removeItem(KEY);
+}
 
-/** Whether someone who may have said yes can be asked about more. Never after a no. */
-export function mayAskAgain() {
+/** Whether to ask. Not if their browser or an earlier choice already says no, or can't keep a choice. */
+export function shouldAsk() {
   try {
     localStorage.getItem(KEY);
   } catch {
     return false;
   }
-  return !isCountingOff() && readAnswer() !== "no";
+  return !isCountingOff() && readAnswer() === null;
 }

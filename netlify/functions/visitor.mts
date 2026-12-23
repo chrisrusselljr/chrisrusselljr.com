@@ -11,12 +11,14 @@ import type { Config, Context } from "@netlify/functions";
 import { isSameOrigin } from "../lib/accounts/auth.ts";
 import { openReplies } from "../lib/visitors/replies.ts";
 import { fail, reply, withCookies } from "../lib/http/reply.ts";
+import { linkAtSignIn } from "../lib/stats/remembered.ts";
 import { openStore } from "../lib/visitors/notes.ts";
 import {
   fetchPicture,
   forgetVisitor,
   leaveForGoogle,
   pictureAddress,
+  renew,
   returnFromGoogle,
   whichVisitor,
 } from "../lib/visitors/google.ts";
@@ -30,7 +32,7 @@ export default async function visitor(request: Request, context: Context): Promi
 
   if (pathname === "/api/visitor" && request.method === "DELETE") {
     if (!isSameOrigin(request)) return fail(403, "Not allowed.");
-    return withCookies(reply({ ok: true }), forgetVisitor());
+    return withCookies(reply({ ok: true }), ...forgetVisitor());
   }
   if (request.method !== "GET") return fail(405, "Not allowed.");
 
@@ -40,7 +42,8 @@ export default async function visitor(request: Request, context: Context): Promi
       return trip ? goTo(trip.to, trip.cookie) : fail(404, "Signing in with Google is off.");
     }
     case "/api/visitor/google/done": {
-      const { to, cookies } = await returnFromGoogle(request, context);
+      const { to, cookies, visitor } = await returnFromGoogle(request, context);
+      if (visitor) cookies.push(...(await linkAtSignIn(request, context, visitor)));
       return goTo(to, ...cookies);
     }
     case "/api/visitor/picture": {
@@ -54,7 +57,8 @@ export default async function visitor(request: Request, context: Context): Promi
       const picture = pictureAddress(visitor);
       const stores = [openStore(context), openReplies(context)];
       const wrote = await Promise.all(stores.map((store) => store.listOwned(account)));
-      return reply({ visitor: { name, email, picture }, wrote: wrote.flat() });
+      const answer = reply({ visitor: { name, email, picture }, wrote: wrote.flat() });
+      return withCookies(answer, ...(await renew(visitor, context)));
     }
   }
 }

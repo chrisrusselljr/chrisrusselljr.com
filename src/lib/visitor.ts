@@ -1,9 +1,11 @@
 /**
  * Who's signed in with Google, for every part of a page that shows it. The sign-in itself is in a
- * cookie that scripts can't read. All that's kept here is that there might be one, so that everyone
- * else's visits don't have to ask the server.
+ * cookie that scripts can't read. A second cookie says that there is one, so that everyone else's visits
+ * don't have to ask the server. The server sets it, because Safari soon deletes what scripts save.
  */
-const SIGNED_IN = "visitor";
+const SIGNED_IN = "__Host-signed-in";
+/** Where sign-ins from before that cookie are noted. They end after 30 days, so this can go then. */
+const SIGNED_IN_BEFORE = "visitor";
 const TEXT = "unsent";
 
 export interface Visitor {
@@ -39,8 +41,9 @@ function tell(...next: Parameters<Follower>) {
 
 /** For when they've signed out, or the server says that their sign-in ran out. */
 export function forgetVisitor() {
+  document.cookie = `${SIGNED_IN}=; Path=/; Max-Age=0; Secure`;
   try {
-    localStorage.removeItem(SIGNED_IN);
+    localStorage.removeItem(SIGNED_IN_BEFORE);
   } catch {
     // Nothing was kept.
   }
@@ -54,14 +57,12 @@ export async function signOut() {
   return res?.ok ?? false;
 }
 
-/** Private windows can refuse storage. Then a visitor is only recognized as they come back. */
 function mayBeSignedIn() {
-  const justNow = cameBack === "signed-in";
+  if (cameBack === "signed-in" || document.cookie.includes(`${SIGNED_IN}=`)) return true;
   try {
-    if (justNow) localStorage.setItem(SIGNED_IN, "1");
-    return localStorage.getItem(SIGNED_IN) !== null;
+    return localStorage.getItem(SIGNED_IN_BEFORE) !== null;
   } catch {
-    return justNow;
+    return false; // private windows can refuse storage
   }
 }
 
