@@ -10,11 +10,12 @@ import visitor from "../netlify/functions/visitor.mts";
 import { whoIs } from "../netlify/lib/auth.ts";
 import { openReplies } from "../netlify/lib/replies.ts";
 import { openStore } from "../netlify/lib/store.ts";
-import { isPosingAsMe } from "../netlify/lib/visitors.ts";
-import { EMAIL } from "../src/config.ts";
+import { isPosingAsMe, looksLikeName } from "../netlify/lib/visitors.ts";
+import { ALSO_KNOWN_AS, EMAIL, NAME } from "../src/config.ts";
 import { startBlobs } from "./blobs.ts";
 import { ada, answerAsGoogle, idToken } from "./google.ts";
 import { signInAs } from "./passkey.ts";
+import { POST } from "./posts.ts";
 
 const SITE = "http://localhost";
 const context = { deploy: { context: "deploy-preview" }, ip: "1.1.1.1" } as Context;
@@ -97,8 +98,8 @@ const readNotes = async () =>
   (await (await guestbook(new Request(`${SITE}/api/guestbook`), context)).json()).notes;
 
 test("a visitor signs in and is asked for nothing but their name, email and picture", async () => {
-  const { to, cookie, google } = await signIn({ next: "/blog/empowerment/" });
-  assert.equal(to, "/blog/empowerment/#signed-in");
+  const { to, cookie, google } = await signIn({ next: `/blog/${POST}/` });
+  assert.equal(to, `/blog/${POST}/#signed-in`);
   assert.equal(google.host, "accounts.google.com");
   assert.equal(google.searchParams.get("scope"), "openid email profile");
 
@@ -128,7 +129,7 @@ test("whose account it was is kept privately, until what they wrote is deleted",
   claims.sub = "1234567890";
   const { cookie } = await signIn();
   assert.doesNotMatch(await (await get("/api/visitor", cookie)).text(), /1234567890/);
-  const reply = { post: "empowerment", message: "Hi", asVisitor: "yes" };
+  const reply = { post: POST, message: "Hi", asVisitor: "yes" };
   assert.doesNotMatch(await (await sign({ asVisitor: "yes" }, cookie)).text(), /1234567890/);
   assert.doesNotMatch(await (await post("/api/reply", reply, cookie)).text(), /1234567890/);
   assert.doesNotMatch(JSON.stringify(await readNotes()), /1234567890/);
@@ -144,9 +145,9 @@ test("whose account it was is kept privately, until what they wrote is deleted",
 
 test("a reply does too", async () => {
   const { cookie } = await signIn();
-  const reply = { post: "empowerment", message: "Good point.", asVisitor: "yes" };
+  const reply = { post: POST, message: "Good point.", asVisitor: "yes" };
   assert.equal((await post("/api/reply", reply, cookie)).status, 201);
-  const request = new Request(`${SITE}/api/replies?post=empowerment`);
+  const request = new Request(`${SITE}/api/replies?post=${POST}`);
   const body = await (await replies(request, context)).json();
   assert.equal(body.replies[0].name, "Ada Lovelace");
   assert.equal(body.replies[0].signedIn, true);
@@ -158,7 +159,7 @@ test("a visitor can delete what they wrote, and nobody else's, even with the sam
   claims = { aud: "our-id", ...ada, sub: "2" };
   const { cookie: namesake } = await signIn();
   await sign({ asVisitor: "yes" }, hers);
-  await post("/api/reply", { post: "empowerment", message: "Hi", asVisitor: "yes" }, hers);
+  await post("/api/reply", { post: POST, message: "Hi", asVisitor: "yes" }, hers);
   await sign({ name: "Ada Lovelace" });
 
   const stores = { guestbook: openStore(context), replies: openReplies(context) };
@@ -205,7 +206,7 @@ test("another site can't post as a visitor or sign them out", async () => {
 
 test("a visitor's sign-in never opens the studio, even with my own email", async () => {
   await signInAs("owner", context);
-  claims = { ...claims, name: "Chris Russell", email: EMAIL };
+  claims = { ...claims, name: ALSO_KNOWN_AS, email: EMAIL };
   const { cookie } = await signIn();
   const token = cookie!.split("=")[1];
   for (const name of ["__Host-visitor", "__Host-studio"]) {
@@ -222,44 +223,54 @@ test("and a studio sign-in isn't a visitor", async () => {
 });
 
 test("an account with my name needs my address too", async () => {
-  claims.name = "Chris Russell Jr.";
+  claims.name = NAME;
   const { cookie: poser } = await signIn();
   assert.equal((await sign({ asVisitor: "yes" }, poser)).status, 422);
-  const reply = { post: "empowerment", message: "Hi", asVisitor: "yes" };
+  const reply = { post: POST, message: "Hi", asVisitor: "yes" };
   assert.equal((await post("/api/reply", reply, poser)).status, 422);
 
-  claims = { aud: "our-id", ...ada, name: "Chris Russell Jr.", email: EMAIL };
+  claims = { aud: "our-id", ...ada, name: NAME, email: EMAIL };
   const { cookie: me } = await signIn();
   assert.equal((await sign({ asVisitor: "yes" }, me)).status, 201);
 
-  claims = { aud: "our-id", ...ada, name: "Chris Russell", email: EMAIL, email_verified: false };
+  claims = { aud: "our-id", ...ada, name: ALSO_KNOWN_AS, email: EMAIL, email_verified: false };
   const { cookie: unchecked } = await signIn();
   assert.equal((await sign({ asVisitor: "yes" }, unchecked)).status, 422);
 });
 
-test("my name is recognized however it's dressed up, and other people's are left alone", () => {
-  const mine = [
-    "Chris Russell",
-    "ChrisRussell",
-    "C h r i s Russell",
-    "Christopher Russell",
-    "Chris J. Russell Jr.",
-    "Russell, Chris",
-    "Chrís Russéll",
-    "Ｃｈｒｉｓ Ｒｕｓｓｅｌｌ",
-    "\u0421hris Russell", // a Cyrillic С
-    "Chris Russ\u0435ll", // a Cyrillic е
-    "CHRIS RUSSEII",
-    "Chr1s Russe11",
-    "Chris\u200B Rus\u200Bsell",
-    "Christopher Rus\u200Bsell",
-    "Chris\u3164Russell", // a letter that looks like a space
-    "Christopher\u3164Russell",
-    "Chris Russel",
+test("a name is recognized however it's dressed up, and other people's are left alone", () => {
+  const isTess = (name: string) => looksLikeName(name, ["Tess", "Theresa"], "Cottrell");
+  const hers = [
+    "Tess Cottrell",
+    "TessCottrell",
+    "TheRealTessCottrell",
+    "tess_cottrell",
+    "T e s s Cottrell",
+    "Theresa Cottrell",
+    "Tess J. Cottrell Jr.",
+    "Cottrell, Tess",
+    "Téss Cottréll",
+    "Ｔｅｓｓ Ｃｏｔｔｒｅｌｌ",
+    "Tess \u0421ottrell", // a Cyrillic С
+    "Tess Cottr\u0435ll", // a Cyrillic е
+    "TESS COTTREII",
+    "Te5s Cottre11",
+    "Tess\u200B Cott\u200Brell",
+    "Theresa Cott\u200Brell",
+    "Tess\u3164Cottrell", // a letter that looks like a space
+    "Theresa\u3164Cottrell",
+    "Tess Cottrel",
   ];
-  for (const name of mine) assert.ok(isPosingAsMe({ name }), name);
-  const others = ["Christine Russell", "Chris Martin", "Russell Crowe", "Bertrand Russell", "Крис"];
-  for (const name of others) assert.ok(!isPosingAsMe({ name }), name);
+  for (const name of hers) assert.ok(isTess(name), name);
+  const others = ["Tessa Cottrell", "Tess Martin", "Cottrell Crowe", "Ida Cottrell", "Тесс"];
+  for (const name of others) assert.ok(!isTess(name), name);
+
+  assert.ok(looksLikeName("ann.lee", ["Ann"], "Lee"));
+  assert.ok(!looksLikeName("Joann Leeds", ["Ann"], "Lee"));
+  assert.ok(looksLikeName("The Real Ed", ["Ed"], ""));
+  assert.ok(!looksLikeName("Fred Smith", ["Ed"], ""));
+
+  for (const name of [NAME, ALSO_KNOWN_AS]) assert.ok(isPosingAsMe({ name }), name);
 });
 
 test("an answer that isn't Google's, or isn't for this sign-in, is refused", async () => {
@@ -296,10 +307,10 @@ test("only the browser that asked can come back", async () => {
 });
 
 test("pressing Cancel goes back without a fuss", async () => {
-  const { google, trip } = await leave("/blog/empowerment/");
+  const { google, trip } = await leave(`/blog/${POST}/`);
   const state = google.searchParams.get("state");
   const response = await get(`/api/visitor/google/done?error=access_denied&state=${state}`, trip);
-  assert.equal(response.headers.get("location"), "/blog/empowerment/");
+  assert.equal(response.headers.get("location"), `/blog/${POST}/`);
 });
 
 test("it can't be used to send people to another site", async () => {

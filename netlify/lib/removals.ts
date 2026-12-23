@@ -4,6 +4,7 @@
  * what they wrote themselves, and then nothing of it is kept.
  */
 import type { Context } from "@netlify/functions";
+import { OWNER } from "../../src/config.ts";
 import { rightsOf } from "./accounts.ts";
 import { record } from "./activity.ts";
 import { isSameOrigin, whoIs } from "./auth.ts";
@@ -42,5 +43,5 @@ export async function removeWritten(
     await store.erase(id);
     return reply({ ok: true });
   }
-  return fail(403, me ? "Ask Chris to do that." : "You can only delete what you wrote.");
+  return fail(403, me ? `Ask ${OWNER} to do that.` : "You can only delete what you wrote.");
 }

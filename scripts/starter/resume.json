@@ -1,0 +1,38 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json",
+  "basics": {
+    "name": "{{name}}",
+    "label": "{{job}}",
+    "image": "{{site}}/images/photo.png",
+    "email": "{{email}}",
+    "url": "{{site}}",
+    "summary": "{{job}} at {{company}}. Add two or three sentences about your work here.",
+    "profiles": [
+      { "network": "LinkedIn", "url": "{{linkedin}}" },
+      { "network": "GitHub", "url": "{{github}}" }
+    ]
+  },
+  "work": [
+    {
+      "name": "{{company}}",
+      "position": "{{job}}",
+      "startDate": "{{year-month}}",
+      "summary": "What you're responsible for.",
+      "highlights": ["Something you did, and what it changed."]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Your school",
+      "studyType": "Your degree",
+      "startDate": "2015",
+      "endDate": "2019"
+    }
+  ],
+  "skills": [{ "name": "What you're good at", "keywords": ["One thing", "Another thing"] }],
+  "meta": {
+    "canonical": "{{site}}/resume.json",
+    "version": "v1.0.0",
+    "lastModified": "{{today-iso}}"
+  }
+}
