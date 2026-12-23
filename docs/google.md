@@ -33,7 +33,8 @@ flowchart LR
 
 1. Make a client of the type **Web application** in the
    [Google Auth Platform](https://console.cloud.google.com/auth/clients). Its authorized redirect URI is
-   the site's address followed by `/api/visitor/google/done`. A preview needs its own address there too.
+   the site's address followed by `/api/visitor/google/done`. For [Google Search's numbers](growth.md), add
+   the one ending in `/studio/growth/` too. A preview needs its own address there too.
 2. Set the audience to **In production**, or only people on the test list can sign in.
 3. In Netlify, add the client's ID as `GOOGLE_SIGN_IN_ID` and its secret as `GOOGLE_SIGN_IN_SECRET`, then
    deploy again. Without both, there's no button.

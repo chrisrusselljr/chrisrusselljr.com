@@ -90,3 +90,42 @@ test("one page's growth, and a file of every day", async ({ page }) => {
   await page.getByRole("button", { name: "Download as a spreadsheet" }).click();
   expect((await download).suggestedFilename()).toBe("growth.csv");
 });
+
+test("I connect Google Search, after changing my mind once", async ({ page }) => {
+  test.slow();
+  // Stands in for Google's own page, with its two ways back.
+  await page.route("https://accounts.google.com/**", async (route) => {
+    const asked = new URL(route.request().url()).searchParams;
+    expect(asked.get("scope")).toBe("https://www.googleapis.com/auth/webmasters.readonly");
+    const link = (text: string, answer: Record<string, string>) => {
+      const back = new URLSearchParams({ state: asked.get("state")!, ...answer });
+      return `<a href="${asked.get("redirect_uri")}?${back}">${text}</a> `;
+    };
+    await route.fulfill({
+      contentType: "text/html",
+      body: link("Allow", { code: "search-console" }) + link("Cancel", { error: "access_denied" }),
+    });
+  });
+  await signIn(page, "/studio/growth/");
+  const connect = page.getByRole("button", { name: "Connect Google Search" });
+  const row = page.getByRole("listitem").filter({ hasText: "Google Search" });
+  const chart = page.getByRole("figure").filter({ hasText: "Google" }).first();
+  await connect
+    .or(row.getByText(/Updated/))
+    .first()
+    .waitFor(SLOW);
+  test.skip(!(await connect.isVisible()), "another size of screen has connected it already");
+
+  await connect.click();
+  await page.getByRole("link", { name: "Cancel" }).click();
+  await expect(page.locator("#status")).toHaveText(/Google Search wasn’t connected/, SLOW);
+  await expect(page).toHaveURL("/studio/growth/");
+  await expectAccessible(page);
+
+  await connect.click();
+  await page.getByRole("link", { name: "Allow" }).click();
+  await expect(row).toContainText("Updated just now", SLOW);
+  await expect(connect).toHaveCount(0);
+  await expect(chart).toContainText("2,000");
+  await expect(page).toHaveURL("/studio/growth/");
+});

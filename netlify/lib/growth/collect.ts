@@ -3,11 +3,10 @@
  *
  *   GitHub           followers, stars and forks. With GITHUB_STATS_TOKEN, also views and clones,
  *                    which GitHub itself forgets after 14 days
- *   Google Search    how often each page was shown and clicked, with GOOGLE_SEARCH_KEY
+ *   Google Search    how often each page was shown and clicked, in lib/growth/search.ts
  *   LinkedIn and X   in lib/growth/social.ts
  *   Email            how many people asked for new posts
  */
-import { importPKCS8, SignJWT } from "jose";
 import { GITHUB } from "../../../src/config.ts";
 import type { Site } from "../accounts/auth.ts";
 import {
@@ -20,13 +19,10 @@ import {
   type SourceName,
 } from "./growth.ts";
 import { openRemembered } from "../stats/remembered.ts";
+import { readSearch } from "./search.ts";
 import { readLinkedIn, readX } from "./social.ts";
 
 const MAX_REPOS = 30;
-/** Google fills in the last few days late, so they're asked for again each time. */
-const LATE_DAYS = 10;
-/** The first check goes back as far as Google keeps. */
-const FIRST_SEARCH_DAYS = 480;
 const TIMEOUT = 10_000;
 const DAY = 86_400_000;
 
@@ -53,7 +49,7 @@ export async function collect(site: Site) {
 
   await Promise.all([
     check("github", () => readGitHub(sources.github)),
-    check("search", () => readSearch(sources.search)),
+    check("search", () => readSearch(site, sources.search)),
     check("linkedin", () => readLinkedIn(sources.linkedin)),
     check("x", () => readX(site, sources.x)),
     check("email", async () => {
@@ -150,96 +146,4 @@ async function readGitHub({ numbers: known }: Source): Promise<Found> {
     }
     return days;
   }
-}
-
-/** Null when it isn't set up. */
-async function readSearch({ numbers: known }: Source): Promise<Found | null> {
-  const key = process.env.GOOGLE_SEARCH_KEY;
-  if (!key) return null;
-  const authorization = `Bearer ${await searchToken(key)}`;
-
-  async function ask<T>(path: string, body?: object): Promise<T> {
-    const response = await fetch(`https://www.googleapis.com/webmasters/v3/sites${path}`, {
-      method: body ? "POST" : "GET",
-      headers: { authorization, "content-type": "application/json" },
-      body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT),
-    });
-    if (!response.ok) throw new Error(`Google Search answered ${response.status}`);
-    return response.json();
-  }
-
-  const { siteEntry = [] } = await ask<{ siteEntry?: { siteUrl: string }[] }>("");
-  const host = new URL(process.env.URL ?? "http://localhost").hostname;
-  const property = siteEntry
-    .map(({ siteUrl }) => siteUrl)
-    .find((url) =>
-      url.startsWith("sc-domain:")
-        ? `.${host}`.endsWith(`.${url.slice("sc-domain:".length)}`)
-        : new URL(url).hostname === host,
-    );
-  if (!property) {
-    throw new Problem("The key works, but Search Console hasn’t given it access to this site.");
-  }
-
-  // Starts before the last saved day, however long ago that was, so that no day goes unasked. A day
-  // that Google leaves out of its answer really is zero.
-  const last = Object.keys(known.impressions ?? {})
-    .sort()
-    .at(-1);
-  const first = daysAgo(FIRST_SEARCH_DAYS);
-  const again = last ? dayOf(Date.parse(last) - LATE_DAYS * DAY) : first;
-  const startDate = again > first ? again : first;
-  const query = (dimensions: string[]) =>
-    ask<{ rows?: { keys: string[]; clicks: number; impressions: number }[] }>(
-      `/${encodeURIComponent(property)}/searchAnalytics/query`,
-      { startDate, endDate: daysAgo(0), dimensions, rowLimit: 25_000 },
-    );
-  // Asked twice, because a search that shows two of my pages counts once for the site.
-  const [site, pages] = await Promise.all([query(["date"]), query(["date", "page"])]);
-
-  const numbers: Numbers = { impressions: {}, clicks: {} };
-  const add = (what: string, day: string, count: number) => {
-    const days = (numbers[what] ??= {});
-    days[day] = (days[day] ?? 0) + count;
-  };
-  for (const { keys, clicks, impressions } of site.rows ?? []) {
-    add("impressions", keys[0], impressions);
-    add("clicks", keys[0], clicks);
-  }
-  for (const { keys, clicks, impressions } of pages.rows ?? []) {
-    const { pathname } = new URL(keys[1]);
-    add(`${pathname} impressions`, keys[0], impressions);
-    add(`${pathname} clicks`, keys[0], clicks);
-  }
-  return { numbers };
-}
-
-/** Swaps the service account's key for a token that can only read Search Console, for an hour. */
-async function searchToken(key: string) {
-  const audience = "https://oauth2.googleapis.com/token";
-  let assertion: string;
-  try {
-    const { client_email, private_key } = JSON.parse(key);
-    assertion = await new SignJWT({ scope: "https://www.googleapis.com/auth/webmasters.readonly" })
-      .setProtectedHeader({ alg: "RS256", typ: "JWT" })
-      .setIssuer(client_email)
-      .setAudience(audience)
-      .setIssuedAt()
-      .setExpirationTime("10m")
-      .sign(await importPKCS8(private_key, "RS256"));
-  } catch {
-    throw new Problem("GOOGLE_SEARCH_KEY should be the whole JSON file that Google gave you.");
-  }
-  const response = await fetch(audience, {
-    method: "POST",
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion,
-    }),
-    signal: AbortSignal.timeout(TIMEOUT),
-  });
-  if (!response.ok) throw new Problem("Google didn’t accept GOOGLE_SEARCH_KEY.");
-  const { access_token } = await response.json();
-  return access_token as string;
 }

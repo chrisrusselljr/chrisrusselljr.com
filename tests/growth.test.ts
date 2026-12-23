@@ -1,6 +1,6 @@
 /** Growth numbers, against a local store and stand-ins for GitHub and Google. */
 import assert from "node:assert/strict";
-import { generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
@@ -37,6 +37,8 @@ afterEach(async () => {
   for (const name of [
     "GITHUB_STATS_TOKEN",
     "GOOGLE_SEARCH_KEY",
+    "GOOGLE_SIGN_IN_ID",
+    "GOOGLE_SIGN_IN_SECRET",
     "ZERNIO_API_KEY",
     "X_API_TOKEN",
     "URL",
@@ -47,8 +49,13 @@ afterEach(async () => {
 
 const describe = (page?: string, days = 30) => describeGrowth(context, { days, page });
 
-async function studio(method: string, body?: object, role: "owner" | "admin" = "owner") {
-  const headers = { origin: ORIGIN, cookie: await signInAs(role, context) };
+async function studio(
+  method: string,
+  body?: object,
+  role: "owner" | "admin" = "owner",
+  cookies = "",
+) {
+  const headers = { origin: ORIGIN, cookie: `${await signInAs(role, context)}; ${cookies}` };
   const request = new Request(`${ORIGIN}/api/studio/growth`, {
     method,
     headers,
@@ -377,6 +384,125 @@ const ZERNIO = "zernio.com/api/v1";
 const accounts = { accounts: [{ _id: "me", platform: "linkedin", isActive: true }] };
 const source = async (name: string) =>
   (await describe()).sources.find((source) => source.name === name)!;
+
+const READ_ONLY = "https://www.googleapis.com/auth/webmasters.readonly";
+
+/** Stands in for Google once I've said yes there. Changing what it holds changes its answers. */
+function answerAsSearchConsole() {
+  process.env.GOOGLE_SIGN_IN_ID = "an-id";
+  process.env.GOOGLE_SIGN_IN_SECRET = "a-secret";
+  process.env.URL = "https://www.site.test";
+  const google = {
+    asked: [] as URLSearchParams[],
+    token: { access_token: "for-an-hour", refresh_token: "KEEP-SAFE", scope: READ_ONLY } as object,
+    status: 200,
+    sites: [{ siteUrl: "sc-domain:site.test", permissionLevel: "siteOwner" }],
+  };
+  answerFor({
+    "oauth2.googleapis.com/token": (_url, options) => {
+      google.asked.push(new URLSearchParams(String(options?.body)));
+      return Response.json(google.token, { status: google.status });
+    },
+    "www.googleapis.com/webmasters/v3/sites": () => ({ siteEntry: google.sites }),
+    "www.googleapis.com/webmasters/v3/sites/sc-domain:site.test/searchAnalytics/query": () => ({
+      rows: [{ keys: [ago(3), `https://www.site.test${POST}`], clicks: 1, impressions: 7 }],
+    }),
+  });
+  return google;
+}
+
+/** Presses the button, and gives what Google is asked for and the cookie for coming back. */
+async function leaveForGoogle() {
+  const response = await studio("POST", { connect: "search" });
+  const { searchParams } = new URL((await response.json()).url);
+  const cookie = response.headers.get("set-cookie")!.split(";")[0];
+  const comeBack = (state = searchParams.get("state")!, cookies = cookie) =>
+    studio("POST", { allowed: { code: "a-code", state } }, "owner", cookies);
+  return { asked: searchParams, comeBack };
+}
+
+test("Google Search is connected with my own account, only to read", async () => {
+  const google = answerAsSearchConsole();
+  assert.equal((await studio("POST", { connect: "search" }, "admin")).status, 403);
+  assert.deepEqual(
+    [(await describe()).canSee.search, (await describe()).canConnectSearch],
+    [false, true],
+  );
+  const { asked, comeBack } = await leaveForGoogle();
+  assert.equal(asked.get("scope"), READ_ONLY);
+  assert.equal(asked.get("access_type"), "offline");
+  assert.equal(asked.get("redirect_uri"), `${ORIGIN}/studio/growth/`);
+  assert.equal(asked.has("include_granted_scopes"), false);
+
+  assert.equal((await comeBack()).status, 200);
+  const verifier = google.asked[0].get("code_verifier")!;
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  assert.equal(challenge, asked.get("code_challenge"));
+
+  await collect(context);
+  assert.equal(google.asked[1].get("refresh_token"), "KEEP-SAFE");
+  const { canSee, search } = await describe();
+  assert.deepEqual([canSee.search, search.impressions.total], [true, 7]);
+  assert.equal((await source("search")).problem, null);
+  const kept = await getStore("growth-preview").get("search", { type: "text" });
+  assert.ok(kept && !kept.includes("KEEP-SAFE"), "a copy of the store can't be used");
+});
+
+test("nothing is connected unless I asked, said yes, and used the right account", async () => {
+  const google = answerAsSearchConsole();
+  const { comeBack } = await leaveForGoogle();
+  const refused = async (response: Response, why: RegExp) => {
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, why);
+    assert.equal((await describe()).canSee.search, false);
+  };
+  await refused(await comeBack("made-up"), /started somewhere else/);
+  await refused(await comeBack(undefined, ""), /started somewhere else/);
+  assert.equal(google.asked.length, 0, "Google isn't asked about someone else's link");
+
+  const { token, sites } = google;
+  google.token = { ...token, scope: "openid" };
+  await refused(await comeBack(), /didn’t let the site read/);
+  google.token = { ...token, refresh_token: undefined };
+  await refused(await comeBack(), /didn’t let the site read/);
+  google.token = token;
+  for (const siteEntry of [
+    [],
+    [{ siteUrl: "https://other.test/", permissionLevel: "siteOwner" }],
+    [{ siteUrl: "sc-domain:site.test", permissionLevel: "siteUnverifiedUser" }],
+  ]) {
+    google.sites = siteEntry;
+    await refused(await comeBack(), /can’t see this site/);
+  }
+  google.sites = sites;
+  google.status = 400;
+  await refused(await comeBack(), /didn’t accept that/);
+
+  delete process.env.GOOGLE_SIGN_IN_ID;
+  assert.equal((await studio("POST", { connect: "search" })).status, 400);
+  assert.equal((await describe()).canConnectSearch, false);
+});
+
+test("when Google takes the connection back, the page says so and keeps the numbers", async () => {
+  const google = answerAsSearchConsole();
+  await (await leaveForGoogle()).comeBack();
+  await collect(context);
+
+  google.status = 503;
+  await collect(context);
+  assert.match((await source("search")).problem!, /didn’t answer/, "trouble isn't a no");
+  google.status = 400;
+  await collect(context);
+  assert.match((await source("search")).problem!, /connect it again/);
+  assert.equal((await describe()).search.impressions.total, 7);
+
+  google.status = 200;
+  await collect(context);
+  assert.equal((await source("search")).problem, null);
+  process.env.GUESTBOOK_KEY = "changed-since-the-last-time";
+  await collect(context);
+  assert.match((await source("search")).problem!, /connect it again/, "its lock has changed");
+});
 
 test("LinkedIn's followers and impressions come by themselves", async () => {
   process.env.ZERNIO_API_KEY = "a-key";

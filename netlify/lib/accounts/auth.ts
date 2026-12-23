@@ -29,7 +29,9 @@ type Kind =
   | "preview"
   | "upload"
   | "google"
-  | "visitor";
+  | "visitor"
+  | "search"
+  | "search-key";
 export type Site = Pick<Context, "deploy">;
 
 /** Someone who's signed in. */
