@@ -24,6 +24,7 @@ const links: { href: string; label: string; isMine?: true }[] = [
   { href: "/studio/replies/", label: "Replies" },
   { href: "/studio/contacts/", label: "Contacts", isMine: true },
   { href: "/studio/stats/", label: "Readers" },
+  { href: "/studio/growth/", label: "Growth", isMine: true },
   { href: "/studio/people/", label: "People", isMine: true }, // only I can open it
 ];
 const current = (href: string) => (Astro.url.pathname === href ? "page" : undefined);

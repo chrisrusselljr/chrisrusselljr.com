@@ -640,6 +640,17 @@ test("only my own apps can answer replies as me", async () => {
   assert.equal(allowed.includes(REPLY_AS_OWNER), false);
 });
 
+test("only my own apps see how my audience grows, or add to it", async () => {
+  const { me } = await owner();
+  const growth = async (who: Browser, can?: string[]) =>
+    (await tools((await connect(who, can)).token)).filter((name) => name.endsWith("_growth"));
+  assert.deepEqual(await growth(me), ["get_growth", "log_growth"]);
+  assert.deepEqual(await growth(me, []), ["get_growth"]);
+  const sam = browser();
+  await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "admin"));
+  assert.deepEqual(await growth(sam), []);
+});
+
 test("only an app I let can see who has access, and it learns nothing that lets anyone in", async () => {
   const { me } = await owner();
   const sam = browser();

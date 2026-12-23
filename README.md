@@ -18,6 +18,7 @@ AI agents. Built with [Astro](https://astro.build) and TypeScript, and hosted on
 | [Sign-in](docs/accounts.md)                           | Passkeys instead of passwords, invites for other people, and OAuth for apps.                 |
 | [AI agents](docs/agents.md)                           | Agents can read the site, message me and reply to posts, by MCP or plain HTTP.               |
 | [Reader stats](docs/stats.md)                         | Which posts get read, where people stop, and who comes back, if they said yes to that.       |
+| [Growth](docs/growth.md)                              | Followers, stars, posts elsewhere, people and AI agents, day by day.                         |
 
 ```mermaid
 flowchart LR
@@ -103,6 +104,8 @@ tests/                    server tests, browser tests in browser/, and page spee
 | `RESEND_API_KEY`        | Lets the site email me. Without it, notes still post but messages can't be sent.                       |
 | `GOOGLE_SIGN_IN_ID`     | The client's ID from Google. Without it and the secret, nobody is offered a Google sign-in.            |
 | `GOOGLE_SIGN_IN_SECRET` | That client's secret.                                                                                  |
+| `GOOGLE_SEARCH_KEY`     | A service account's JSON key, to read how often Google shows the site. Optional.                       |
+| `GITHUB_STATS_TOKEN`    | A token that can read my repositories' views and clones. Stars and followers work without it.          |
 
 Set them in Netlify under **Project configuration > Environment variables**. New values take effect on
 the next deploy.

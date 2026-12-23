@@ -218,6 +218,25 @@ export function openRemembered(site: Site) {
       return people.filter((person) => person !== null);
     },
 
+    /**
+     * The days each person came, and nothing about who they are, to see how many come back.
+     * With a page, only the days they opened that one.
+     */
+    async listDays(page?: string) {
+      const [visits, accounts] = await Promise.all([keysOf("visits/"), listAccounts()]);
+      const days = new Map<string, Set<string>>();
+      await Promise.all(
+        visits.map(async (key) => {
+          if (page && (await get<Visit>(key))?.path !== page) return;
+          const [, id, visit] = key.split("/");
+          const person = accounts.get(id)?.account ?? id;
+          const theirs = days.get(person) ?? new Set();
+          days.set(person, theirs.add(visit.slice(0, 10)));
+        }),
+      );
+      return [...days.values()].map((theirs) => [...theirs].sort());
+    },
+
     /** Everything kept under one cookie, or null if there's nobody with that id. */
     historyOf,
 

@@ -61,6 +61,8 @@ open them, so keep three there if you want to run the tests. New posts are easie
   same address as `EMAIL` in `src/config.ts`, and give the key sending access only.
 - **Signing in with Google.** Visitors can always type a name. To let them use their Google one instead,
   [set it up](google.md).
+- **Growth numbers.** GitHub's followers and stars need nothing. Google Search and repository views each
+  need [a key](growth.md#turn-on-the-optional-numbers).
 - **Claude.** The studio works without it. To connect it, follow the steps at `/studio/account/`.
 - **AI agents.** They use the same pages and data as everyone else, so there's nothing to set up.
 
