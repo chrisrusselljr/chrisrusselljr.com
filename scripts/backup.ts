@@ -67,6 +67,10 @@ function describe({ takenAt, entries }: Snapshot) {
   for (const [store, { length }] of counts) console.log(`  ${store}: ${length}`);
 }
 
+/**
+ * The older kind of key. The newer one, made for quantum computers, is about 2,000 characters, and
+ * Netlify gives a site's functions 4 KB for all of their settings. Backups are gone after 35 days.
+ */
 async function makeKey() {
   const privateKey = await generateX25519Identity();
   console.log(`Private key. Save it in your password manager, and a second copy somewhere else.

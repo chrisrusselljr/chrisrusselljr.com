@@ -17,6 +17,8 @@ export interface Draft {
   editedBy?: string;
   updatedAt: string;
   live: { slug: string; at: string } | null;
+  /** Set while the post is still as it was when I approved it. */
+  approvedAt?: string | null;
 }
 
 /** What the server says about a post after every read or save. */

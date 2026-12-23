@@ -23,12 +23,15 @@ If you add something to the site, add its journey here.
 | Someone using a keyboard          | Skips the menu, signs the guestbook, and keeps their place                                | [access](access.spec.ts)                                         |
 | Someone using a screen reader     | Finds the parts of every page, and hears what happened                                    | [access](access.spec.ts)                                         |
 | Someone with a slow phone         | Sees the main content within 2.5 seconds, and nothing jumps                               | [speed](../../speed/speed.spec.ts)                               |
+| Someone who asks for less motion  | Starts a post's video when they like, and it plays without sound                          | [moving](../moving.spec.ts)                                      |
 | Me                                | Signs in, after a wrong password, too many tries or a lost connection                     | [owner](owner.spec.ts)                                           |
 |                                   | Comes back to the same page when a sign-in runs out, and signs out                        | [owner](owner.spec.ts)                                           |
 |                                   | Writes, previews and publishes, and loses nothing when offline or when Claude saves first | [studio](../studio.spec.ts), [owner](owner.spec.ts)              |
+|                                   | Approves a version for Claude to publish, and moves a post to a new address               | [moving](../moving.spec.ts)                                      |
 |                                   | Deletes notes and replies, blocks an agent, and closes replies                            | [site](../site.spec.ts), [replies](../replies.spec.ts)           |
 |                                   | Sees who's reading                                                                        | [stats](../stats.spec.ts)                                        |
 |                                   | Sees how the audience grows, and adds numbers from elsewhere                              | [growth](../growth.spec.ts)                                      |
+|                                   | Picks from a dropdown that opens beside its box, never over it                            | [dropdowns](../dropdowns.spec.ts)                                |
 |                                   | Looks up what one reader or AI agent did, and deletes a reader                            | [readers](../readers.spec.ts)                                    |
 |                                   | Signs in with the password, adds a passkey, and turns the password off, and back on       | [people](people.spec.ts)                                         |
 |                                   | Gets around the studio on a phone, from its menu                                          | [people](people.spec.ts)                                         |

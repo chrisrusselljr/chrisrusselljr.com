@@ -10,7 +10,7 @@ flowchart LR
   me([Chris]) -- signs in --> studio[Studio]
   claude([Claude]) -- "/mcp" --> drafts
   studio --> drafts[(Drafts<br/>private)]
-  drafts -- publish --> published[(Published)]
+  drafts -- I approve or publish --> published[(Published)]
   published --> blog[Blog, RSS and sitemap]
 ```
 
@@ -19,17 +19,24 @@ flowchart LR
   readers will get.
 - **Drafts** are kept in Netlify Blobs, not in this repository. Public pages can only read the
   published copies, so an unfinished post or its pictures can't leak.
-- **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can read
-  drafts, the guestbook, replies and visitor numbers. I tick what else it may do when it connects:
-  write drafts, publish, or look after notes and replies. With all three it can do everything I do in
-  the studio, except decide who gets in. If I tick it, my own can see who and what can get in, but
-  not change it.
+- **Claude** connects through an [MCP](https://modelcontextprotocol.io) server on the site. It can
+  read drafts, the guestbook, replies and visitor numbers. I tick what else it may do when it
+  connects: write drafts, publish, or look after notes and replies. With all three it can do
+  everything I do in the studio, except approve a post or decide who gets in. If I tick it, my own
+  can see who and what can get in, but not change it.
 - **Claude can build a whole post.** It can use all the formatting that the editor has, and copy
-  pictures to the site from a file or a web address. Then it can look at the draft as readers will
-  see it, see how its link looks when shared, check its links, compare it with the published post,
-  and bring back an earlier version.
+  pictures and videos to the site from a file or a web address. Then it can look at the draft as
+  readers will see it, see how its link looks when shared, check its links, compare it with the
+  published post, and bring back an earlier version.
+- **Only I approve.** Claude can publish a post only after I press "Approve this version" in the studio,
+  and any edit takes that away. No tool can approve, and neither can anyone else I let in.
+- **Pictures that move** stay that way: GIF, and animated WebP and PNG.
+- **Short videos** are MP4s of up to 20 MB, each with a poster, a description and maybe a caption. They
+  play without sound and with controls, and wait to be started for anyone who asks for less motion.
+- **A post can move.** Its old addresses lead to the new one for good, its replies come along, and RSS
+  readers don't see it twice.
 - **Deleting can be undone** for 30 days: drafts, notes and replies are set aside first, and Claude can
-  bring them back. A picture can only be deleted when nothing uses it, and that's for good.
+  bring them back. A picture or video can only be deleted when nothing uses it, and that's for good.
 - **Working together:** Claude's changes appear while the post is open, with a note about what to look
   at. Earlier versions are kept, so either of us can change anything without losing the other's work.
 - **Why not a ready-made CMS?** The ones that save to Git would put drafts in this public repository.
@@ -39,5 +46,7 @@ flowchart LR
 | Risk                    | What stops it                                                                       |
 | ----------------------- | ----------------------------------------------------------------------------------- |
 | Code hidden in a post   | HTML in posts is dropped, and links that run code are removed                       |
+| Publishing unread words | Claude can only publish the exact version I approved                                |
+| A video saying where    | Hidden details, such as the place it was filmed, are emptied out of it              |
 | Overwriting newer edits | Every save names the version it started from, and is refused if there's a newer one |
 | Claude's preview links  | Each opens one draft for half an hour, and stops when that Claude is disconnected   |

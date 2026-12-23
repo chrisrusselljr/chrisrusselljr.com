@@ -11,11 +11,15 @@ export async function GET({ site, locals }: APIContext) {
     title: NAME,
     description: "Notes on work, teams and building software.",
     site: site!,
-    items: posts.map(({ title, description, url, publishedAt }) => ({
+    items: posts.map(({ title, description, url, firstUrl, publishedAt }) => ({
       title,
       description,
       link: url,
       pubDate: publishedAt,
+      // Feed readers know a post by its guid, so one that moved keeps the guid it had.
+      ...(firstUrl && {
+        customData: `<guid isPermaLink="true">${new URL(firstUrl, site)}</guid>`,
+      }),
     })),
   });
   cachePage(response.headers);

@@ -90,7 +90,7 @@ long it took. The live site isn't touched.
 4. Run `npm run backup -- restore 2026-12-24`. It puts back only what's missing. Add `--only blog` for one
    store, or `--replace` to also write over what's there, such as posts that were spoiled and not lost.
 5. Open the site, the studio and a post with pictures.
-6. Look at **Who can get in** on the account page. Anyone removed since that night is back, so remove them
+6. Look at the studio's **People** page. Anyone removed since that night is back, so remove them
    again. Do the same for readers who asked to be forgotten.
 7. After losing everything: sign in again, reconnect Claude and other apps, and reconnect Google Search.
 8. Delete the Netlify token, and `.env`.

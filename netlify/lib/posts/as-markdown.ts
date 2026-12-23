@@ -5,7 +5,8 @@ export async function asMarkdown(request: Request) {
   const path = pathname === "/" ? "/llms.txt" : post && `/blog/${post}.md`;
   if (!path) return;
 
-  const page = await fetch(new URL(path, request.url));
+  // A post that has moved is left to the page, which sends the agent to the new address.
+  const page = await fetch(new URL(path, request.url), { redirect: "manual" });
   if (!page.ok) return;
   return new Response(page.body, {
     headers: {

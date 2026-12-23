@@ -10,7 +10,7 @@ import remarkRehype from "remark-rehype";
 import remarkSmartypants from "remark-smartypants";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
-import { imageSize } from "./images.ts";
+import { imageSize, isVideoName, posterOf } from "./images.ts";
 
 // Raw HTML is dropped by remark-rehype. Sanitizing also removes links like javascript:,
 // and has to run before the steps below, which only add markup of our own.
@@ -24,6 +24,7 @@ const processor = unified()
   .use(rehypeSlug)
   .use(rehypeHighlight)
   .use(scrollableCode)
+  .use(videos)
   .use(figures)
   .use(rehypeStringify);
 
@@ -40,7 +41,33 @@ function scrollableCode() {
   };
 }
 
-/** Gives images their size, and turns one with a caption into a figure. */
+/**
+ * Turns an image that's really one of this site's videos into a player. It never starts by itself
+ * here. src/scripts/videos.ts starts it, unless the reader has asked for less motion.
+ */
+function videos() {
+  return (tree: Root) => {
+    visit(tree, { tagName: "img" }, (node: Element) => {
+      const src = String(node.properties.src);
+      const [, folder, name, ...rest] = src.split("/");
+      if (folder !== "media" || rest.length || !isVideoName(name)) return;
+      const { title, alt } = node.properties;
+      node.tagName = "video";
+      node.properties = {
+        src,
+        title,
+        poster: posterOf(src),
+        ariaLabel: alt || "Video",
+        controls: true,
+        muted: true,
+        playsInline: true,
+        preload: "none",
+      };
+    });
+  };
+}
+
+/** Gives images and videos their size, and turns one with a caption into a figure. */
 function figures() {
   return (tree: Root) => {
     visit(tree, "element", (node: Element) => {
@@ -48,14 +75,13 @@ function figures() {
         (child) => child.type !== "text" || child.value.trim(),
       );
       if (node.tagName !== "p" || others.length) return;
-      if (image?.type !== "element" || image.tagName !== "img") return;
+      if (image?.type !== "element" || !["img", "video"].includes(image.tagName)) return;
 
       const { title: caption, ...properties } = image.properties;
       image.properties = {
         ...properties,
         ...imageSize(String(properties.src)),
-        loading: "lazy",
-        decoding: "async",
+        ...(image.tagName === "img" && { loading: "lazy", decoding: "async" }),
       };
       node.tagName = "figure";
       node.children = [image];

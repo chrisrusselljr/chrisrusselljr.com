@@ -1,13 +1,17 @@
 /** A post as plain Markdown, for AI agents and anyone else who'd rather not read HTML. */
 import type { APIContext } from "astro";
 import { NAME, OWNER } from "../../config";
-import { cachePage, readPost } from "../../lib/posts";
+import { cachePage, followMove, readPost } from "../../lib/posts";
 
 export const prerender = false;
 
-export async function GET({ params, site, url: here, locals }: APIContext) {
+export async function GET(context: APIContext) {
+  const { params, site, url: here, locals } = context;
   const post = await readPost(locals.netlify.context, params.slug!);
-  if (!post) return new Response("There's no such post.\n", { status: 404 });
+  if (!post) {
+    const moved = await followMove(context, ".md");
+    return moved ?? new Response("There's no such post.\n", { status: 404 });
+  }
 
   const url = new URL(post.url, site).href;
   const guide = new URL("/llms.txt", here).href;

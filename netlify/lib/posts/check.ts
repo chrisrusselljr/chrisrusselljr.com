@@ -10,7 +10,11 @@ export const Fields = z.object({
     .string()
     .max(80)
     .regex(/^([a-z0-9]+(-[a-z0-9]+)*)?$/, "Use lowercase letters, numbers and single dashes.")
-    .describe("The end of the post's address, like my-first-post. Fixed once published."),
+    .describe(
+      "The end of the post's address, like my-first-post. " +
+        "If it changes after the post is published, publishing again moves the post, and the old " +
+        "address leads to the new one for good.",
+    ),
   description: z
     .string()
     .trim()
@@ -25,7 +29,7 @@ export const Fields = z.object({
         "1. numbered lists (indent to nest them), > quotes, --- dividers, | tables | with a header " +
         "row, and fenced code blocks, which are colored if you name the language, like ```ts. Put " +
         'an image on a line of its own: ![what it shows](/media/….webp "Caption"). add_image makes ' +
-        "that line for you. No raw HTML, footnotes or task lists.",
+        "that line for you, and add_video does the same for a short video. No raw HTML, footnotes or task lists.",
     ),
 });
 export type Fields = z.infer<typeof Fields>;
@@ -62,7 +66,7 @@ export function findSuggestions(post: Fields) {
   if (/^# /m.test(post.body))
     tips.push("The title is already the main heading. Start headings in the post at ##.");
   if (imageAltsIn(post.body).some((alt) => !alt))
-    tips.push("Describe each image, for people who can’t see it and for image search.");
+    tips.push("Describe each image and video, for people who can’t see it and for image search.");
   if (/!\[[^\]]*\]\(\s*<?(https?:)?\/\//i.test(post.body))
     tips.push("An image on another site can vanish. Copy it to this one, so that it lasts.");
   return tips;

@@ -1,6 +1,6 @@
 /**
- * The studio's own API for posts. Every route needs a sign-in, and a
- * writer can't publish or unpublish.
+ * The studio's own API for posts. Every route needs a sign-in, a writer can't publish or unpublish,
+ * and only I can approve.
  *
  *   GET    /api/studio/posts                  all posts, without their text
  *   POST   /api/studio/posts                  start a draft
@@ -9,6 +9,7 @@
  *   GET    /api/studio/posts/:id/history      when it changed, and who changed it
  *   POST   /api/studio/posts/:id/restore      { version, at }
  *   DELETE /api/studio/posts/:id              delete a draft
+ *   POST   /api/studio/posts/:id/approve      { version }, which lets an app publish that version
  *   POST   /api/studio/posts/:id/publish      { version }
  *   POST   /api/studio/posts/:id/unpublish    { version }
  */
@@ -19,7 +20,7 @@ import type { Me } from "../lib/accounts/auth.ts";
 import { Fields, Note, findBlockers, findSuggestions } from "../lib/posts/check.ts";
 import { hasUnpublishedEdits, openStudio, type Versioned } from "../lib/posts/posts.ts";
 import { fail, reply } from "../lib/http/reply.ts";
-import { mustHave, signedInOnly } from "../lib/accounts/studio.ts";
+import { mustBeOwner, mustHave, signedInOnly } from "../lib/accounts/studio.ts";
 
 export const config: Config = {
   path: ["/api/studio/posts", "/api/studio/posts/:id", "/api/studio/posts/:id/:action"],
@@ -68,6 +69,13 @@ export default signedInOnly(async (request: Request, context: Context, me: Me) =
       await studio.remove(id);
       await record(context, { who: name, did: `deleted the draft “${post.title || "Untitled"}”` });
       return reply({ ok: true });
+    }
+    // Only this route approves. It takes the studio's cookie, which no app or token has.
+    case "POST :id approve": {
+      mustBeOwner(me);
+      const saved = await studio.approve(id, Version.parse(await request.json()).version);
+      await record(context, { who: name, did: `approved “${saved.post.title}”` });
+      return describe(saved);
     }
     case "POST :id publish": {
       mustHave(me, "publish");

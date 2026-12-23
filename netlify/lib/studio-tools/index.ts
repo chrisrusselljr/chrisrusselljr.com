@@ -1,8 +1,9 @@
 /**
  * What Claude or another app can do on the site for someone: write posts, look after the guestbook
  * and replies, and read the visitor numbers. With every right, it can do all that I can in the studio
- * except decide who gets in: no tool changes accounts, so an app can't give itself or anyone else
- * more access. Anything Netlify's own connector already does is left out too.
+ * except two things. No tool changes accounts, so an app can't give itself or anyone else more access.
+ * And no tool approves a post, so an app can't publish what I haven't seen. Anything that Netlify's own
+ * connector already does is left out too.
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Context } from "@netlify/functions";
@@ -31,9 +32,10 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
         `${name} may have changed it, and keep ${name}'s wording where ${name} has edited. Posts ` +
         `go out under ${OWNER}'s name, so write in ${OWNER}'s voice and never invent facts about ` +
         `${OWNER}. You can build the whole post: add pictures with add_image, or get_upload_link for ` +
-        "a file, and format it with everything that body describes. Then look at it with see_draft, " +
-        "on a desktop and a phone, and fix what looks wrong. Before asking for a yes to publish, use " +
-        "check_links and see_share_card. Drafts, notes and replies you delete can be brought back " +
+        "a file, add a short video with add_video, and format it with everything that body describes. " +
+        "Then look at it with see_draft, on a desktop and a phone, and fix what looks wrong. Use " +
+        `check_links and see_share_card too. Then ask ${OWNER} to press “Approve this version” in ` +
+        "the studio, because publish_post refuses anything else. Drafts, notes and replies you delete can be brought back " +
         "for 30 days with restore_deleted. You may not have every tool, because each app is given " +
         "its own rights.",
     },
