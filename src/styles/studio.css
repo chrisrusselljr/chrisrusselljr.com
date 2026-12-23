@@ -270,6 +270,7 @@ body.studio {
     margin: 6px 8px 6px 0;
     padding: 6px;
     overflow-y: auto;
+    overscroll-behavior: contain;
     border: 1px solid var(--line);
     border-radius: 14px;
     background: var(--raised);
@@ -287,9 +288,13 @@ body.studio {
     overflow-wrap: anywhere;
     cursor: pointer;
   }
-  .studio option:is(:hover, :focus) {
+  /* One choice lights up at a time: the one under the pointer, or else the keyboard's. */
+  .studio option:hover,
+  .studio select:not(:has(option:hover)) option:focus {
     background: color-mix(in srgb, var(--link) 12%, var(--raised));
     color: var(--bright);
+  }
+  .studio option:focus {
     outline: none;
   }
   .studio option:focus-visible {
