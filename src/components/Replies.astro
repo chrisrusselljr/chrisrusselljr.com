@@ -143,7 +143,7 @@ import SendButton from "./SendButton.astro";
     showToast(`Your reply is up.${reply.kind === "author" ? "" : thanks}`);
   });
 
-  followSignIn(form, document.querySelector("#replies")!);
+  followSignIn(document.querySelector("#replies")!);
   load();
 </script>
 

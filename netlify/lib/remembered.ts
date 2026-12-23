@@ -2,7 +2,7 @@
  * Readers who said I can remember them, and people who want new posts by email.
  *
  * Saying yes puts a random id in a cookie. Everything here hangs on that id, so without a yes there
- * is no cookie and nothing in this store. An address is linked to an id only if its owner typed it in,
+ * is no cookie and nothing in this store. An address is linked to an id only if its owner sent it in a form,
  * and a Google account only if they ticked the box for that. Signing in isn't a yes.
  *
  *   people/<id>                     someone who said yes, and what they came with

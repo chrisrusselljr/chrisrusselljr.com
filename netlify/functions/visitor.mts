@@ -3,6 +3,7 @@
  *
  *   GET    /api/visitor                who's signed in, if anyone, and the ids of what they wrote
  *   DELETE /api/visitor                sign out
+ *   GET    /api/visitor/picture        their Google picture
  *   GET    /api/visitor/google         go to Google. ?next= is the page to come back to
  *   GET    /api/visitor/google/done    where Google sends people back
  */
@@ -11,10 +12,17 @@ import { isSameOrigin } from "../lib/auth.ts";
 import { openReplies } from "../lib/replies.ts";
 import { fail, reply, withCookies } from "../lib/reply.ts";
 import { openStore } from "../lib/store.ts";
-import { forgetVisitor, leaveForGoogle, returnFromGoogle, whichVisitor } from "../lib/visitors.ts";
+import {
+  fetchPicture,
+  forgetVisitor,
+  leaveForGoogle,
+  pictureAddress,
+  returnFromGoogle,
+  whichVisitor,
+} from "../lib/visitors.ts";
 
 export const config: Config = {
-  path: ["/api/visitor", "/api/visitor/google", "/api/visitor/google/done"],
+  path: ["/api/visitor", "/api/visitor/picture", "/api/visitor/google", "/api/visitor/google/done"],
 };
 
 export default async function visitor(request: Request, context: Context): Promise<Response> {
@@ -35,10 +43,15 @@ export default async function visitor(request: Request, context: Context): Promi
       const { to, cookies } = await returnFromGoogle(request, context);
       return goTo(to, ...cookies);
     }
+    case "/api/visitor/picture": {
+      const picture = await fetchPicture(await whichVisitor(request, context));
+      return picture ?? fail(404, "There’s no picture.");
+    }
     default: {
       const visitor = await whichVisitor(request, context);
       if (!visitor) return reply({ visitor: null, wrote: [] });
-      const { account, name, email, picture } = visitor;
+      const { account, name, email } = visitor;
+      const picture = pictureAddress(visitor);
       const stores = [openStore(context), openReplies(context)];
       const wrote = await Promise.all(stores.map((store) => store.listOwned(account)));
       return reply({ visitor: { name, email, picture }, wrote: wrote.flat() });

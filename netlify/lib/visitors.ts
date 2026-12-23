@@ -51,6 +51,7 @@ const TRIP = "__Host-google";
 const VISITOR_SECONDS = 30 * 24 * 60 * 60;
 const TRIP_SECONDS = 10 * 60;
 const MAX_NAME = 60;
+const MAX_PICTURE_BYTES = 1_000_000;
 
 const KEYS = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 
@@ -67,7 +68,7 @@ const returnAddress = (request: Request) => new URL("/api/visitor/google/done", 
 
 /** Only pages with a form, so that a link can't use this to send people anywhere else. */
 const safeNext = (next: string | null) =>
-  next && /^\/(guestbook|blog\/[a-z0-9-]{1,80})\/$/.test(next) ? next : "/guestbook/";
+  next && /^\/(guestbook|message|blog\/[a-z0-9-]{1,80})\/$/.test(next) ? next : "/guestbook/";
 
 /** Where to send someone to sign in, and the cookie that says it was this browser that asked. */
 export async function leaveForGoogle(request: Request, site: Site) {
@@ -153,10 +154,10 @@ async function askGoogle(code: string | null, trip: Trip, request: Request): Pro
   return { account: payload.sub!, name, email: email || undefined, picture };
 }
 
-/** A picture's address, if it's really on Google's server. */
+/** A picture's address, if it's on one of Google's servers for pictures. Others there can be rented. */
 function checkPicture(value: unknown) {
   const url = typeof value === "string" && value.length <= 500 ? URL.parse(value) : null;
-  const isGoogles = url?.hostname.endsWith(".googleusercontent.com");
+  const isGoogles = /^lh[3-6]\.googleusercontent\.com$/.test(url?.host ?? "");
   const isPlain = url?.protocol === "https:" && !url.username && !url.password;
   return url && isGoogles && isPlain ? url.href : undefined;
 }
@@ -166,6 +167,42 @@ export async function whichVisitor(request: Request, site: Site): Promise<Visito
   if (!isGoogleOn()) return null;
   const visitor = await unseal<Visitor>("visitor", readCookie(request, VISITOR), site);
   return visitor?.account ? visitor : null; // the first ones on the preview had none
+}
+
+/** Where their own page finds their picture. It changes with the picture, so browsers can keep it. */
+export const pictureAddress = ({ picture }: Visitor) =>
+  picture &&
+  `/api/visitor/picture?v=${createHash("sha256").update(picture).digest("base64url").slice(0, 12)}`;
+
+/** Their picture, passed on by this site so that Google isn't told which pages they open. */
+export async function fetchPicture(visitor: Visitor | null) {
+  const address = checkPicture(visitor?.picture);
+  if (!address) return null;
+  const signal = AbortSignal.timeout(5000);
+  const picture = await fetch(address, { redirect: "error", signal }).catch(() => null);
+  const type = picture?.headers.get("content-type") ?? "";
+  if (!picture?.ok || !picture.body || !/^image\/(jpeg|png|webp|gif)$/.test(type)) return null;
+  const bytes = await readUpTo(MAX_PICTURE_BYTES, picture.body).catch(() => null);
+  if (!bytes) return null;
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": type,
+      "Cache-Control": "private, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+/** Everything in `body`, or null as soon as there's more than `max` of it. */
+async function readUpTo(max: number, body: AsyncIterable<Uint8Array>) {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of body) {
+    size += chunk.length;
+    if (size > max) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 /** The same, for something they're posting. Another site's page can't post as them. */

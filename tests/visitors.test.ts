@@ -13,7 +13,7 @@ import { openStore } from "../netlify/lib/store.ts";
 import { isPosingAsMe, looksLikeName } from "../netlify/lib/visitors.ts";
 import { ALSO_KNOWN_AS, EMAIL, NAME } from "../src/config.ts";
 import { startBlobs } from "./blobs.ts";
-import { ada, answerAsGoogle, idToken } from "./google.ts";
+import { ada, answerAsGoogle, idToken, PICTURE } from "./google.ts";
 import { signInAs } from "./passkey.ts";
 import { POST } from "./posts.ts";
 
@@ -109,7 +109,42 @@ test("a visitor signs in and is asked for nothing but their name, email and pict
   assert.doesNotMatch(google.href, /our-secret/);
 
   const who = await (await get("/api/visitor", cookie)).json();
-  assert.deepEqual(who.visitor, { name: "Ada Lovelace", email: "ada@example.com" });
+  const { picture, ...rest } = who.visitor;
+  assert.deepEqual(rest, { name: "Ada Lovelace", email: "ada@example.com" });
+  assert.match(picture, /^\/api\/visitor\/picture\?v=[\w-]{12}$/); // not Google's own address
+});
+
+test("their picture comes by way of this site, and only from Google", async () => {
+  const { cookie } = await signIn();
+  const picture = await get("/api/visitor/picture", cookie);
+  assert.equal(picture.headers.get("content-type"), "image/gif");
+  assert.match(picture.headers.get("cache-control")!, /^private/);
+  assert.deepEqual(Buffer.from(await picture.arrayBuffer()), PICTURE);
+  assert.equal((await get("/api/visitor/picture")).status, 404);
+
+  claims = { aud: "our-id", ...ada, picture: "https://example.com/googleusercontent.com" };
+  const { cookie: other } = await signIn();
+  assert.equal((await get("/api/visitor/picture", other)).status, 404);
+  const { visitor: shown } = await (await get("/api/visitor", other)).json();
+  assert.equal(shown.picture, undefined);
+});
+
+test("a picture that's too big, or isn't one, isn't passed on", async () => {
+  const { cookie } = await signIn();
+  const answers = [
+    new Response(new Uint8Array(1_000_001), { headers: { "Content-Type": "image/png" } }),
+    new Response("<svg/>", { headers: { "Content-Type": "image/svg+xml" } }),
+  ];
+  for (const answer of answers) {
+    const google = mock.method(globalThis, "fetch", async () => answer);
+    const { status } = await get("/api/visitor/picture", cookie);
+    google.mock.restore();
+    assert.equal(status, 404);
+  }
+});
+
+test("someone can come back from Google to the message form", async () => {
+  assert.equal((await signIn({ next: "/message/" })).to, "/message/#signed-in");
 });
 
 test("a note goes by the account's name, and the email stays private", async () => {
@@ -346,7 +381,7 @@ test("a picture is only kept if it's on Google's server", async () => {
     const { cookie } = await signIn();
     return (await (await get("/api/visitor", cookie)).json()).visitor.picture;
   };
-  assert.equal(await pictureFor(good), good);
+  assert.match(await pictureFor(good), /^\/api\/visitor\/picture\?v=/);
   for (const bad of [
     undefined,
     7,
@@ -355,6 +390,8 @@ test("a picture is only kept if it's on Google's server", async () => {
     "https://googleusercontent.com.evil.test/a",
     "https://evilgoogleusercontent.com/a",
     "https://me:secret@lh3.googleusercontent.com/a",
+    "https://lh3.googleusercontent.com:8080/a",
+    "https://8.8.8.8.bc.googleusercontent.com/a", // a server that anyone can rent
     `${good}${"x".repeat(500)}`,
   ]) {
     assert.equal(await pictureFor(bad), undefined, String(bad).slice(0, 60));

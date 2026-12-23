@@ -177,6 +177,7 @@ test.describe("someone new", () => {
     await expect(page.getByText("I remember you in this browser.")).toBeVisible(SLOW);
 
     const mine = await (await browser.newContext({ baseURL })).newPage();
+    await mine.route("https://*.googleusercontent.com/**", (route) => route.abort());
     await openStudio(mine, "/studio/stats/");
     await mine.getByRole("link", { name: ada.name }).click(SLOW);
     await expect(mine.getByRole("heading", { name: ada.name })).toBeVisible(SLOW);
@@ -190,4 +191,66 @@ test.describe("someone new", () => {
     await expect(mine.getByRole("link", { name: ada.name })).toHaveCount(0);
     await mine.context().close();
   });
+});
+
+const face = (page: Page) => page.getByRole("button", { name: `Signed in as ${ada.name}` });
+
+test("the menu shows who's signed in on every page, at every size, and signs them out", async ({
+  page,
+}) => {
+  await page.goto("/guestbook/");
+  await expect(face(page)).toBeHidden();
+  await signIn(page);
+  await page.goto("/");
+  await expect(face(page).locator("img")).toHaveAttribute("src", /^\/api\/visitor\/picture/);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const size = page.viewportSize()!;
+  for (const width of [320, 360, 375, 680, 1440]) {
+    await page.setViewportSize({ width, height: 700 });
+    expect((await nav.boundingBox())!.height, `at ${width}px`).toBe(44);
+    await face(page).click();
+    const menu = (await page.getByRole("region", { name: "Your Google sign-in" }).boundingBox())!;
+    expect(menu.x, `at ${width}px`).toBeGreaterThanOrEqual(0);
+    expect(menu.x + menu.width, `at ${width}px`).toBeLessThanOrEqual(width);
+    await page.keyboard.press("Escape");
+  }
+  await page.setViewportSize(size);
+
+  await face(page).click();
+  await expect(page.getByText(ada.email)).toBeVisible();
+  await checkLook(page);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByText("You’re signed out")).toBeVisible();
+  await expect(face(page)).toBeHidden();
+  await page.reload();
+  await expect(face(page)).toBeHidden();
+});
+
+test("signing out in the menu gives the form its name back", async ({ page }) => {
+  await page.goto("/guestbook/");
+  await signIn(page);
+  await face(page).click();
+  await page
+    .getByRole("region", { name: "Your Google sign-in" })
+    .getByRole("button", { name: "Sign out" })
+    .click();
+  await expect(page.getByLabel("Your name")).toBeEnabled();
+  await expect(page.getByText("Posting as")).toBeHidden();
+});
+
+test("signing in fills in a message, and what's already typed stays", async ({ page }) => {
+  await page.goto("/message/");
+  await page.getByLabel("Your message").fill("Can we talk?");
+  await page.getByRole("link", { name: "Continue with Google" }).click();
+  await page.getByRole("link", { name: ada.name }).click();
+  await expect(page).toHaveURL("/message/");
+  await expect(page.getByLabel("Your name")).toHaveValue(ada.name);
+  await expect(page.getByLabel("Your email")).toHaveValue(ada.email);
+  await expect(page.getByLabel("Your message")).toHaveValue("Can we talk?");
+  await checkLook(page);
+
+  await page.getByLabel("Your email").fill("work@example.com");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Message sent.")).toBeVisible();
+  expect(caughtEmails().at(-1)).toMatchObject({ reply_to: "work@example.com" });
 });
