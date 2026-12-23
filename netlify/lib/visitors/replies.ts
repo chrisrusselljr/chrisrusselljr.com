@@ -74,12 +74,16 @@ const EMAILS_PER_DAY = 10;
 export const WhoMayReply = z.enum(["everyone", "people", "nobody"]);
 type WhoMayReply = z.infer<typeof WhoMayReply>;
 
+/** The end of an address: "a-post" from "/blog/a-post/", "a-post.md" or "a-post#replies". */
+export const endOfAddress = (address: string) =>
+  address.match(/([a-z0-9-]+)(\.md)?\/?([?#].*)?$/)?.[1] ?? "";
+
 /** Takes a post's full address too, because that's what an agent usually has. */
 export const PostAddress = z
   .string()
   .max(300)
   .describe('The post\'s address, or just the end of it, such as "my-first-post". See list_posts.')
-  .transform((address) => address.match(/([a-z0-9-]+)(\.md)?\/?([?#].*)?$/)?.[1] ?? "");
+  .transform(endOfAddress);
 
 /** Marks cached replies, so a new one can clear them. */
 export const REPLIES_TAG = "replies";

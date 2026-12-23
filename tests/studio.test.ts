@@ -33,6 +33,7 @@ import { FORMATS } from "../src/studio/formats.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
 import { OWNER } from "../src/config.ts";
+import { PROJECTS } from "../src/projects.ts";
 import { POST } from "./posts.ts";
 
 const ORIGIN = "https://site.test";
@@ -1201,6 +1202,21 @@ test("an unused video is listed once, and deleted with its poster and parts", as
   const { blobs } = await openBlobs(contextFor()).list();
   const left = blobs.filter(({ key }) => /^(images|videos|uploads)\//.test(key));
   assert.deepEqual(left, []);
+});
+
+const onProject = PROJECTS.find(({ video }) => video)?.video;
+test("a project's video stays public when no post uses it", { skip: !onProject }, async () => {
+  const cookie = await signIn();
+  const src = onProject!.src;
+  const blobs = openBlobs(contextFor());
+  for (const address of [src, src.replace(".mp4", ".webp")]) {
+    await blobs.set(address.replace("/media/", "images/"), "a file");
+  }
+  const saved = await draft(cookie, { ...READY, body: `![A tour](${src})` });
+  const { data: published } = await act(cookie, saved, "publish");
+  assert.equal((await act(cookie, published, "unpublish")).status, 200);
+  assert.ok(await blobs.get(src.replace("/media/", "published-images/")));
+  assert.deepEqual((await (await claude())("list_unused_images")).data.images, []);
 });
 
 test("a published post can move, and keeps its replies, its old address and its place", async () => {

@@ -1,7 +1,10 @@
 /** A post as plain Markdown, for AI agents and anyone else who'd rather not read HTML. */
 import type { APIContext } from "astro";
 import { NAME, OWNER } from "../../config";
+import { afterPost } from "../../lib/next-steps";
 import { cachePage, followMove, readPost } from "../../lib/posts";
+import { findProject } from "../../lib/projects";
+import { PROJECTS } from "../../projects";
 
 export const prerender = false;
 
@@ -28,6 +31,10 @@ questions. Start at ${guide}
 ---
 
 ${post.body}
+
+---
+
+${afterPost(post, findProject(PROJECTS, post), here)}
 `;
   const response = new Response(text, {
     headers: {

@@ -2,14 +2,19 @@
 import type { APIContext, GetStaticPaths } from "astro";
 import { BLOG_TITLE } from "../../config";
 import { drawCard } from "../../lib/card";
+import { PROJECTS } from "../../projects";
 
 const TITLES = {
   writing: BLOG_TITLE,
+  projects: "Things I’ve built",
   guestbook: "Stop by and sign the guestbook",
   message: "Send me a message",
   resume: "Resume",
   agents: "AI agents are welcome here",
   privacy: "What this site counts, and what it never keeps",
+  ...Object.fromEntries(
+    PROJECTS.map(({ slug, name, tagline }) => [`project-${slug}`, `${name}: ${tagline}`]),
+  ),
 };
 
 export const getStaticPaths = (() =>

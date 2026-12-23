@@ -2,6 +2,7 @@ import { defineConfig } from "astro/config";
 import netlify from "@astrojs/netlify";
 import sitemap from "@astrojs/sitemap";
 import { SITE } from "./src/config.ts";
+import { PROJECTS } from "./src/projects.ts";
 
 // Pages are built ahead of time unless they set `prerender = false`. Those are the
 // ones that show posts, so that publishing doesn't need a new build.
@@ -18,5 +19,11 @@ export default defineConfig({
   vite: { server: { hmr: { overlay: false } } },
   // Code in posts gets its colors from src/styles/prose.css, so that they suit light and dark.
   markdown: { shikiConfig: { theme: "css-variables" } },
-  integrations: [sitemap({ filter: (page) => !/\/(studio|blog)\//.test(page) })],
+  integrations: [
+    sitemap({
+      filter: (page) => !/\/(studio|blog)\//.test(page),
+      // Made on demand, so the build doesn't know them.
+      customPages: PROJECTS.map(({ slug }) => `${SITE}/projects/${slug}/`),
+    }),
+  ],
 });

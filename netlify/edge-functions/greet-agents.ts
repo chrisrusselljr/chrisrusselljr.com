@@ -1,6 +1,6 @@
 /**
  * Greets an AI agent with what it can do here, and how. The home page becomes the guide that
- * anyone can read at /llms.txt. A post becomes its plain text, with a link to the guide on top,
+ * anyone can read at /llms.txt. A post or a project becomes its plain text, with a link to the guide on top,
  * because an agent that's researching something usually lands on a post first.
  *
  * Netlify only runs this when it recognizes an agent, so people never wait for it. An agent
@@ -12,7 +12,7 @@ import { nameAgent, purposeOf } from "../lib/agents/known.ts";
 import { asMarkdown } from "../lib/posts/as-markdown.ts";
 
 export const config: Config = {
-  path: ["/", "/blog/*"],
+  path: ["/", "/blog/*", "/projects/*"],
   method: "GET",
   header: { "netlify-agent-category": "ai-agent" },
   onError: "bypass",

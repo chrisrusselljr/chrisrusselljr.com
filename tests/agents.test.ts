@@ -11,10 +11,12 @@ import agentsMcp from "../netlify/functions/agents-mcp.mts";
 import submit from "../netlify/functions/submit.mts";
 import { openStats } from "../netlify/lib/stats/stats.ts";
 import resume from "../public/resume.json" with { type: "json" };
+import { PROJECTS } from "../src/projects.ts";
 import { startBlobs } from "./blobs.ts";
 import { POST } from "./posts.ts";
 
 const SITE = "http://localhost";
+const SLUG = PROJECTS[0].slug;
 const MESSAGE = { name: "Ada", email: "ada@example.com", message: "Hello!" };
 const context = {
   deploy: { context: "deploy-preview" },
@@ -42,6 +44,10 @@ beforeEach(async () => {
   mock.method(globalThis, "fetch", async (url: string | URL, options?: RequestInit) => {
     if (String(url) === `${SITE}/llms.txt`) return guide;
     if (String(url) === `${SITE}/blog/${POST}.md`) return new Response("# A post");
+    if (String(url) === `${SITE}/blog/posts.json`) return Response.json([{ post: POST }]);
+    if (String(url) === `${SITE}/projects/projects.json`) return Response.json([{ project: SLUG }]);
+    if (String(url) === `${SITE}/projects/${SLUG}.md`) return new Response("# A project");
+    if (String(url).startsWith(SITE + "/projects/")) return new Response("", { status: 404 });
     if (String(url).startsWith(SITE + "/blog/")) return new Response("", { status: 404 });
     if (!String(url).startsWith("https://api.resend.com/")) return realFetch(url, options);
     if (emailWorks) emails.push(JSON.parse(String(options?.body)));
@@ -68,15 +74,18 @@ async function call(name: string, input = {}) {
   const { content, isError } = await client.callTool({ name, arguments: input });
   const [first] = content;
   assert.ok(first.type === "text");
-  return { ok: !isError, text: first.text };
+  const last = content.at(-1)!;
+  return { ok: !isError, text: first.text, next: last !== first && "text" in last && last.text };
 }
 
 test("agents get the public tools and nothing else", async () => {
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((tool) => tool.name).sort(), [
+    "get_project",
     "get_resume",
     "get_token",
     "list_posts",
+    "list_projects",
     "read_post",
     "read_replies",
     "reply_to_post",
@@ -193,7 +202,11 @@ test("the home page comes as Markdown, or as usual if the guide is missing", asy
 test("a post comes as Markdown, and pages without a Markdown copy come as usual", async () => {
   const response = await markdown(new Request(`${SITE}/blog/${POST}/`));
   assert.equal(await response?.text(), "# A post");
-  for (const path of ["/blog/", "/blog/nope/", "/blog/a/b/"]) {
+  const project = await markdown(new Request(`${SITE}/projects/${SLUG}/`));
+  assert.equal(await project?.text(), "# A project");
+  const page = `<${SITE}/projects/${SLUG}/>; rel="canonical"`;
+  assert.equal(project?.headers.get("Link"), page);
+  for (const path of ["/blog/", "/blog/nope/", "/blog/a/b/", "/projects/", "/projects/nope/"]) {
     assert.equal(await markdown(new Request(SITE + path)), undefined);
   }
 });
@@ -235,4 +248,57 @@ test("an agent reads a post, gets a token and replies", async () => {
   assert.equal(found.name, "Claude for Acme");
   assert.equal(found.kind, "agent");
   assert.ok(!("agent" in found));
+});
+
+test("an agent reads about a project, by its name or its address", async () => {
+  assert.deepEqual(JSON.parse((await call("list_projects")).text), [{ project: SLUG }]);
+  for (const project of [SLUG, `/projects/${SLUG}/`, `${SITE}/projects/${SLUG}.md`]) {
+    assert.equal((await call("get_project", { project })).text, "# A project", project);
+  }
+  for (const project of ["nope", "", "../resume.json?"]) {
+    assert.match((await call("get_project", { project })).text, /no such project/, project);
+  }
+});
+
+test("every answer ends with a next step, and none tells an agent to post without asking", async () => {
+  const { text: token } = await call("get_token", { name: "Claude for Acme" });
+  const reply = { post: POST, message: "What about teams?", token };
+  const answers = {
+    get_resume: await call("get_resume"),
+    list_posts: await call("list_posts"),
+    list_projects: await call("list_projects"),
+    read_replies: await call("read_replies", { post: POST }),
+    get_token: await call("get_token", { name: "Claude for Initech" }),
+    reply_to_post: await call("reply_to_post", reply),
+    send_message: await call("send_message", MESSAGE),
+  };
+  for (const [tool, { ok, next }] of Object.entries(answers)) {
+    assert.equal(ok, true, tool);
+    assert.ok(next, tool);
+  }
+  for (const tool of ["read_replies", "get_token"] as const) {
+    assert.match(String(answers[tool].next), /get their OK/, tool);
+  }
+  // These end with their own, which are in the text itself (tests/projects.test.ts).
+  const { tools } = await client.listTools();
+  const others = tools.map(({ name }) => name).filter((name) => !(name in answers));
+  assert.deepEqual(others.sort(), ["get_project", "read_post"]);
+
+  // A tool that fails says what to do about that, and nothing more.
+  assert.equal((await call("reply_to_post", reply)).next, false);
+});
+
+test("the same things by plain HTTP say what could come next too", async () => {
+  const send = async (path: string, body: object, token = "") => {
+    const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+    const options = { method: "POST", headers, body: JSON.stringify(body) };
+    const response = await submit(new Request(`${SITE}/api/agents/${path}`, options), context);
+    return response.json();
+  };
+  const { token, next } = await send("token", { name: "Claude for Acme" });
+  assert.match(next, /get their OK/);
+  const reply = { post: POST, message: "What about teams?" };
+  assert.match((await send("reply", reply, token)).next, /list_projects/);
+  assert.match((await send("message", MESSAGE)).next, /list_projects/);
+  assert.equal((await send("message", {})).next, undefined);
 });

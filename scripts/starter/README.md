@@ -13,6 +13,7 @@ code is under the MIT license, so keep the `LICENSE` file.
 | -------------------------------------------- | ------------------------- |
 | Name, address, job, links and search results | `src/config.ts`           |
 | Words and photo on the home page             | `src/home.ts`             |
+| Projects                                     | `src/projects.ts`         |
 | Resume                                       | `public/resume.json`      |
 | Photo, and the picture for link previews     | `public/images/`          |
 | Icons                                        | `public/`                 |

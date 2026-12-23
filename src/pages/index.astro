@@ -5,6 +5,8 @@ import { cachePage, listPosts } from "../lib/posts";
 import { curlQuotes } from "../lib/text";
 import { person } from "../lib/person";
 import { JOB, NAME, SUMMARY } from "../config";
+import { pathOf } from "../lib/projects";
+import { PROJECTS } from "../projects";
 import { PATH, PHOTO, STORY, TOP_LINE } from "../home";
 import resume from "../resume";
 
@@ -84,6 +86,18 @@ const website = {
       </div>
     ))}
   </dl>
+
+  <h2>Projects</h2>
+  <ul class="projects">
+    {PROJECTS.map((project) => (
+      <li>
+        <a class="title-link" href={pathOf(project)}>
+          {project.name}
+        </a>
+        <p>{project.description}</p>
+      </li>
+    ))}
+  </ul>
 
   <h2>Writing</h2>
   <ul>
@@ -243,6 +257,14 @@ const website = {
     justify-content: space-between;
     gap: 20px;
     padding: 6px 0;
+  }
+
+  .projects li {
+    display: block;
+  }
+  .projects p {
+    color: var(--quiet);
+    font-size: 15px;
   }
 
   @media (max-width: 480px) {

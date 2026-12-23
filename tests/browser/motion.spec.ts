@@ -37,7 +37,9 @@ test("the title that's followed travels to its post, and nothing else does", asy
 });
 
 test("the menu's dot travels to the next page", async ({ page }) => {
-  const parts = await moved(page, () => page.getByRole("link", { name: "Guestbook" }).click());
+  const parts = await moved(page, () =>
+    page.getByRole("link", { name: "Projects", exact: true }).click(),
+  );
   expect(parts).toContain("group(here)");
   expect(parts).not.toContain("group(title)");
 });

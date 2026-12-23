@@ -7,6 +7,7 @@ import resume from "../resume.ts";
 import { MCP_PATH } from "../public-mcp.ts";
 import { DESCRIPTION, EMAIL, GITHUB, LINKEDIN, NAME, OWNER, X } from "../config.ts";
 import { cachePage, listPosts } from "../lib/posts.ts";
+import { PROJECTS } from "../projects.ts";
 
 export const prerender = false;
 
@@ -37,6 +38,11 @@ export async function GET({ url, locals }: APIContext) {
     })
     .join("\n");
 
+  const projectAt = (slug: string) => link(`/projects/${slug}.md`);
+  const projects = PROJECTS.map(
+    ({ slug, name, description }) => `- [${name}](${projectAt(slug)}): ${description}`,
+  ).join("\n");
+
   const response = new Response(
     `# ${NAME}
 
@@ -57,6 +63,8 @@ no sign-in), or use plain HTTP and send JSON with \`Content-Type: application/js
 - Send ${OWNER} a message: send_message, or POST name, email and message to ${link("/api/agents/message")}
 - Get a token: get_token, or POST name to ${link("/api/agents/token")}
 - Reply to a post: reply_to_post, or POST post and message to ${link("/api/agents/reply")}
+- List the projects: list_projects, or GET ${link("/projects/projects.json")}
+- Read about a project and its code: get_project, or GET ${projectAt(PROJECTS[0].slug)}
 
 Only replying needs a token. To get one, say what to call you:
 
@@ -96,6 +104,10 @@ ${jobs}
 ### Education
 
 ${education}
+
+## Projects
+
+${projects}
 
 ## Posts
 

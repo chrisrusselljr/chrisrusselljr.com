@@ -30,6 +30,7 @@ import {
 } from "../lib/visitors/replies.ts";
 import { tidyLine } from "../lib/visitors/moderation.ts";
 import { fail, reply } from "../lib/http/reply.ts";
+import { NEXT_STEPS } from "../lib/agents/next-steps.ts";
 import { findSigner } from "../lib/agents/signature.ts";
 import { session } from "../lib/accounts/session.ts";
 import { recordAgentAction } from "../lib/agents/record.ts";
@@ -125,17 +126,17 @@ async function accept(
     case "/api/agents/message": {
       const sent = await sendAgentMessage(body, context, signer);
       recordAgentAction(request, context, "send_message");
-      return sent;
+      return { ...sent, next: NEXT_STEPS.send_message };
     }
     case "/api/agents/token": {
       const given = await giveToken(body, context);
       recordAgentAction(request, context, "get_token", { name: tidyLine(body.name) });
-      return given;
+      return { ...given, next: NEXT_STEPS.get_token };
     }
     case "/api/agents/reply": {
       const sent = await replyAsAgent(body, bearer(request), context, signer);
       recordAgentAction(request, context, "reply_to_post", { post: String(body.post) });
-      return sent;
+      return { ...sent, next: NEXT_STEPS.reply_to_post };
     }
     default:
       return leaveNote(body, context, signer, await findVisitor(body, request, context));

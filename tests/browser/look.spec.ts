@@ -1,8 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { NAME, SITE } from "../../src/config.ts";
+import { PROJECTS } from "../../src/projects.ts";
 import { FIRST_POST } from "../posts.ts";
 
 const POST = `/blog/${FIRST_POST}/`;
+const PROJECT = `/projects/${PROJECTS[0].slug}/`;
 
 const background = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -53,7 +55,7 @@ test("a post can be shared, and has its own preview picture", async ({ page, con
 
 test("every page tells search engines and link previews what it is", async ({ page }) => {
   const content = (selector: string) => page.locator(selector).getAttribute("content");
-  for (const path of ["/", "/blog/", "/guestbook/", "/message/", "/agents/", POST]) {
+  for (const path of ["/", "/blog/", "/guestbook/", "/message/", "/agents/", PROJECT, POST]) {
     await page.goto(path);
     const canonical = await page.locator("link[rel=canonical]").getAttribute("href");
     expect(canonical).toBe(`${SITE}${path}`);

@@ -13,21 +13,30 @@ import { MCP_SERVER } from "../../../src/public-mcp.ts";
 import { bearer } from "../accounts/auth.ts";
 import { tidyLine } from "../visitors/moderation.ts";
 import {
-  giveToken,
+  endOfAddress,
   findThread,
+  giveToken,
   openReplies,
   PostAddress,
   replyAsAgent,
 } from "../visitors/replies.ts";
+import { NEXT_STEPS } from "./next-steps.ts";
 import { recordAgentAction } from "./record.ts";
 import { findSigner } from "./signature.ts";
 import { Rejected, sendAgentMessage } from "../visitors/submissions.ts";
 
 const NO_SUCH_POST = "There's no such post. See list_posts.";
+const NO_SUCH_PROJECT = "There's no such project. See list_projects.";
+
+const ProjectAddress = z
+  .string()
+  .max(300)
+  .describe("The project's address, or just the end of it. See list_projects.")
+  .transform(endOfAddress);
 
 /** `client` is what the agent's MCP client calls itself, if it said. */
 export function buildAgentServer(request: Request, context: Context, client?: string) {
-  /** Runs a tool and counts it, if it worked. */
+  /** Runs a tool. If it worked, it's counted, and the answer ends with what could come next. */
   async function run(
     tool: string,
     action: () => Promise<string>,
@@ -35,13 +44,16 @@ export function buildAgentServer(request: Request, context: Context, client?: st
   ) {
     const result = await answer(action);
     if (!result.isError) recordAgentAction(request, context, tool, { client, ...details });
+    const next = NEXT_STEPS[tool];
+    // Apart from the answer, so that JSON can still be read and a token copied.
+    if (next && !result.isError) result.content.push({ type: "text", text: next });
     return result;
   }
 
   const server = new McpServer(MCP_SERVER, {
     instructions:
       `The public side of ${NAME}'s site. Reading and sending ${OWNER} a message need no ` +
-      "token. To reply to a post, call get_token once and keep the token. If the resume and posts " +
+      "token. To reply to a post, call get_token once and keep the token. If the resume, posts and projects " +
       `don't answer a question about ${OWNER}, say so or ask ${OWNER}. Don't guess.`,
   });
 
@@ -85,7 +97,7 @@ export function buildAgentServer(request: Request, context: Context, client?: st
       description: `Every post on ${OWNER}'s blog, newest first, with a description of each.`,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    () => run("list_posts", () => readPage("/blog/posts.json", request)),
+    () => run("list_posts", () => readPage("/blog/posts.json", request, NO_SUCH_POST)),
   );
 
   server.registerTool(
@@ -96,7 +108,34 @@ export function buildAgentServer(request: Request, context: Context, client?: st
       inputSchema: z.object({ post: PostAddress }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    (input) => run("read_post", () => readPage(`/blog/${input.post}.md`, request), input),
+    (input) =>
+      run("read_post", () => readPage(`/blog/${input.post}.md`, request, NO_SUCH_POST), input),
+  );
+
+  server.registerTool(
+    "list_projects",
+    {
+      title: `List ${OWNER}'s projects`,
+      description:
+        `What ${OWNER} has built, with each project's repository, clone command, license, latest ` +
+        "release and where to start reading the code.",
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    () => run("list_projects", () => readPage("/projects/projects.json", request, NO_SUCH_PROJECT)),
+  );
+
+  server.registerTool(
+    "get_project",
+    {
+      title: "Read about a project",
+      description:
+        `One of ${OWNER}'s projects in full, in Markdown: what it is, how it's built, how to get the ` +
+        "code and where to start reading it.",
+      inputSchema: z.object({ project: ProjectAddress }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    ({ project }) =>
+      run("get_project", () => readPage(`/projects/${project}.md`, request, NO_SUCH_PROJECT)),
   );
 
   server.registerTool(
@@ -193,9 +232,9 @@ export function buildAgentServer(request: Request, context: Context, client?: st
 }
 
 /** Reads one of this site's own pages, so agents get the same text here as anywhere else. */
-async function readPage(path: string, request: Request) {
+async function readPage(path: string, request: Request, ifMissing: string) {
   const response = await fetch(new URL(path, request.url));
-  if (response.status === 404) throw new Rejected(404, NO_SUCH_POST);
+  if (response.status === 404) throw new Rejected(404, ifMissing);
   if (!response.ok) throw new Error(`${path} answered ${response.status}.`);
   return response.text();
 }

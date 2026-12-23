@@ -3,8 +3,8 @@
 The code is yours to use under the [MIT license](LICENSE). What makes this site mine isn't part of
 it. Copyright © Chris Russell Jr., all rights reserved:
 
-- **My words:** the posts in `src/pages/blog/`, the home page in `src/home.ts`, and what
-  `src/config.ts` says about me
+- **My words:** the posts in `src/pages/blog/`, the home page in `src/home.ts`, my projects
+  in `src/projects.ts`, and what `src/config.ts` says about me
 - **My resume:** `public/resume.json`
 - **My name and photos,** and every picture they're in: `public/images/` and `docs/*.png`
 - **My drawings:** the paper plane, balloon, airliner, rocket and saucer in `src/craft/`

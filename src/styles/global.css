@@ -126,7 +126,11 @@ nav {
 nav div {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 24px;
+  gap: 0 18px;
+}
+/* Makes room for the picture of someone who's signed in. */
+nav:has(#visitor:not([hidden])) div {
+  column-gap: 13px;
 }
 /* The links inside line up with the ones around them. */
 .roomy-only {
@@ -289,6 +293,9 @@ button[aria-disabled="true"] {
 @media (max-width: 359px) {
   footer div {
     column-gap: 12px;
+  }
+  footer .phone-only {
+    font-size: 14px;
   }
 }
 

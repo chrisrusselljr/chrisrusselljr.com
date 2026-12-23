@@ -7,7 +7,7 @@ Start with [the commands in the README](../README.md#make-it-yours). This page h
 It asks for your name, your site's address, email, job, employer, LinkedIn, X and GitHub. Then it:
 
 - fills those in everywhere the site uses them
-- replaces my words, resume and posts with short starters
+- replaces my words, projects, resume and posts with short starters
 - swaps the five drawings beside my career for simple ones
 - draws icons, a stand-in photo and a link preview from your initials and name
 - writes a README for your site
@@ -30,6 +30,7 @@ npm run setup -- --name "Ada Lovelace" --first-name Ada --site www.example.com \
 | What                                         | Where                     |
 | -------------------------------------------- | ------------------------- |
 | Words and photo on the home page             | `src/home.ts`             |
+| Projects                                     | `src/projects.ts`         |
 | Resume                                       | `public/resume.json`      |
 | Photo, and the picture for link previews     | `public/images/`          |
 | Icons                                        | `public/`                 |
