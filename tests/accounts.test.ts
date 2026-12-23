@@ -17,7 +17,7 @@ import people from "../netlify/functions/studio-people.mts";
 import posts from "../netlify/functions/studio-posts.mts";
 import replies from "../netlify/functions/studio-replies.mts";
 import { openConnections } from "../netlify/lib/accounts/connections.ts";
-import { REPLY_AS_OWNER } from "../netlify/lib/studio-tools/index.ts";
+import { REPLY_AS_OWNER } from "../netlify/lib/studio-tools/visitors.ts";
 import { session } from "../netlify/lib/accounts/session.ts";
 import { startBlobs } from "./blobs.ts";
 import { makeKey, signInAs } from "./passkey.ts";

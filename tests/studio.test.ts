@@ -20,7 +20,7 @@ import upload from "../netlify/functions/upload.mts";
 import { findHeading } from "../netlify/lib/posts/pictures.ts";
 import { renderMarkdown } from "../netlify/lib/posts/markdown.ts";
 import { imageMarkdown } from "../netlify/lib/posts/save-image.ts";
-import { REPLY_AS_OWNER } from "../netlify/lib/studio-tools/index.ts";
+import { REPLY_AS_OWNER } from "../netlify/lib/studio-tools/visitors.ts";
 import { openTrash } from "../netlify/lib/storage/trash.ts";
 import { openBlobs, openBlog } from "../netlify/lib/posts/posts.ts";
 import { openReplies } from "../netlify/lib/visitors/replies.ts";

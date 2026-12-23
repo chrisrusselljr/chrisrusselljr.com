@@ -1,6 +1,7 @@
 /**
  * Whether someone said I can remember them. The server sets a cookie only after a yes, and this keeps
- * the answer in the browser, so that nobody is asked twice. netlify/lib/stats/remembered.ts keeps the rest.
+ * the answer in the browser, so that nobody is asked twice. netlify/lib/stats/remembered.ts keeps the
+ * rest.
  */
 import { isCountingOff } from "./privacy";
 

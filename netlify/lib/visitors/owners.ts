@@ -5,8 +5,8 @@
  *   owners/<account>/<id>    empty. The key says it all
  *
  * The account is Google's own number for it, which never changes, unlike a name or an email. It's
- * kept apart from notes and replies for the same reason as the addresses in lib/visitors/addresses.ts: so
- * that nothing that reads those can show it by mistake.
+ * kept apart from notes and replies for the same reason as the addresses in addresses.ts: so that
+ * nothing that reads those can show it by mistake.
  */
 import type { getStore } from "@netlify/blobs";
 

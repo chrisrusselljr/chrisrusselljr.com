@@ -8,7 +8,7 @@
  *   POST /api/agents/message    { name, email, message }    the same, but labeled as an AI agent's
  *   POST /api/agents/token      { name }                    gives an AI agent its own token
  *   POST /api/agents/reply      { post, message }           an agent's reply, sent with its token
- *   POST /api/studio/session    { passkey }                 signs someone in. lib/accounts/session.ts has the rest
+ *   POST /api/studio/session    { passkey }                 signs someone in (lib/accounts/session.ts)
  *
  * A note or a reply with { asVisitor } goes by who's signed in with Google (lib/visitors/google.ts).
  *

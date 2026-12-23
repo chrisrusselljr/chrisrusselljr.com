@@ -4,9 +4,9 @@
  *   sources/<name>    one source's numbers, by day, and how its last check went
  *   shares            what I've posted elsewhere, and how it did
  *
- * These are checked by themselves (lib/growth/collect.ts and lib/growth/social.ts), once they're set up. Any of
- * LinkedIn's and X's can also be typed in, or come from LinkedIn's own export. A day without a number
- * stays empty, because a guess would look just like a fact.
+ * These are checked by themselves (collect.ts and social.ts), once they're set up. Any of LinkedIn's
+ * and X's can also be typed in, or come from LinkedIn's own export. A day without a number stays
+ * empty, because a guess would look just like a fact.
  */
 import { createHash } from "node:crypto";
 import { getStore } from "@netlify/blobs";

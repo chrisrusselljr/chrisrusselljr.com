@@ -7,7 +7,7 @@
  *   invites/<hash>                        a link I've sent that hasn't been used
  *   used/<expires>_<id>                   things that only work once, and have been used
  *   password/<host>                       which GUESTBOOK_KEY I've used, and whether I turned it off
- *   signing-secret                        half of what signs tokens. lib/accounts/auth.ts has the other half
+ *   signing-secret                        half of what signs tokens. auth.ts has the other half
  *   activity/<time>_<id>                  who did what. lib/accounts/activity.ts explains it
  *
  * Blobs has no transactions, so every change here is a single entry, written only if nobody else

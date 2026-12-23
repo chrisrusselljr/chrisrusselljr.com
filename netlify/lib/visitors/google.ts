@@ -2,8 +2,8 @@
  * Visitors who sign in with Google to sign the guestbook or reply. It's optional, and it's off
  * unless both of the settings below are there.
  *
- * It has nothing to do with the accounts in lib/accounts/accounts.ts. A visitor's cookie has its own name
- * and its own kind of token, so it can't open the studio, not even with my own email address.
+ * It has nothing to do with the accounts in lib/accounts/. A visitor's cookie has its own name and its
+ * own kind of token, so it can't open the studio, not even with my own email address.
  *
  * Nothing is stored here. Google gives a name and an email, and those stay in a signed cookie in
  * the visitor's browser until they sign out, or post something with them.

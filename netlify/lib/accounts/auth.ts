@@ -1,5 +1,5 @@
 /**
- * Who's asking. People sign in with a passkey (lib/accounts/passkeys.ts) and get a session, which is a
+ * Who's asking. People sign in with a passkey (passkeys.ts) and get a session, which is a
  * random secret in a cookie. Only its hash is stored, so a copy of the store can't sign anyone in.
  *
  * GUESTBOOK_KEY, named for the guestbook because that came first, does two things. It's my password,

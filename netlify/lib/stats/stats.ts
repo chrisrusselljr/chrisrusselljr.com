@@ -3,7 +3,7 @@
  *
  * Nothing here keeps a visitor's name, IP address or cookie. A page view has a random id that lasts
  * until the page closes, so two views by one person look the same as two views by two people.
- * Readers who said I can remember them are counted here too, and lib/stats/remembered.ts keeps the rest.
+ * Readers who said I can remember them are counted here too, and remembered.ts keeps the rest.
  *
  *   views/<day>/<id>     one page view, replaced as the reader gets further
  *   agents/<day>/<id>    one request by an AI agent
