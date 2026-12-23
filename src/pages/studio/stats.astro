@@ -166,7 +166,7 @@ import Studio from "../../layouts/Studio.astro";
       "#parts",
       ["Starts near", "Got here", "Time"],
       post.parts.map((part, index) => {
-        const bar = make("span", { className: "bar" });
+        const bar = make("span", { className: "fill" });
         bar.style.width = `${part.reachedPercent}%`;
         const name = make("div", {}, part.startsNear ?? `Part ${index + 1}`);
         return [
@@ -262,10 +262,14 @@ import Studio from "../../layouts/Studio.astro";
     find("#campaign").hidden = !stats.campaigns.length;
     fill(
       "#agents",
-      ["Agent", "Why it came", "Last here", "Requests"],
+      ["Agent", "Last here", "Requests"],
       stats.agents.map(({ id, agent, runsOn, identity, purpose, lastAt, requests }) => {
         const query = new URLSearchParams({ agent: id, days: range.value });
-        const about = [runsOn && runsOn !== "Other" && `on ${runsOn}`, identity]
+        const about = [
+          runsOn && runsOn !== "Other" && `on ${runsOn}`,
+          identity,
+          purpose !== "unknown" && purpose,
+        ]
           .filter(Boolean)
           .join(", ");
         return [
@@ -275,7 +279,6 @@ import Studio from "../../layouts/Studio.astro";
             make("a", { href: `/studio/history/?${query}` }, agent),
             make("small", {}, about),
           ),
-          purpose === "unknown" ? "" : purpose,
           lastAt ? timeAgo(lastAt) : "",
           number(requests),
         ];
@@ -360,9 +363,25 @@ import Studio from "../../layouts/Studio.astro";
     text-align: left;
     overflow-wrap: anywhere;
   }
+  table :global(td) {
+    white-space: nowrap;
+  }
   table :global(thead th) {
     border-top: 0;
     color: var(--quiet);
+    font-size: 15px;
+    vertical-align: bottom;
+  }
+  @media (width < 560px) {
+    table {
+      font-size: 15px;
+    }
+    table :global(:is(th, td)) {
+      padding-left: 12px;
+    }
+    table :global(thead th) {
+      font-size: 14px;
+    }
   }
   table :global(small) {
     display: block;
@@ -377,6 +396,7 @@ import Studio from "../../layouts/Studio.astro";
   }
   table :global(strong) {
     color: var(--bright);
+    white-space: normal;
   }
   table :global(.link) {
     min-height: 0;
@@ -396,7 +416,7 @@ import Studio from "../../layouts/Studio.astro";
     border-radius: 3px;
     background: var(--panel);
   }
-  table :global(.bar) {
+  table :global(.fill) {
     display: block;
     height: 100%;
     border-radius: 0 3px 3px 0;

@@ -16,9 +16,11 @@ interface Props {
   title: string;
   /** Fills the window, for the editor. */
   fills?: boolean;
+  /** The page in the menu that this one belongs to, if it isn't there itself. */
+  under?: string;
 }
 
-const { title, fills = false } = Astro.props;
+const { title, fills = false, under } = Astro.props;
 const links: { href: string; label: string; isMine?: true }[] = [
   { href: "/studio/", label: "Posts" },
   { href: "/studio/replies/", label: "Replies" },
@@ -27,7 +29,8 @@ const links: { href: string; label: string; isMine?: true }[] = [
   { href: "/studio/growth/", label: "Growth", isMine: true },
   { href: "/studio/people/", label: "People", isMine: true }, // only I can open it
 ];
-const current = (href: string) => (Astro.url.pathname === href ? "page" : undefined);
+const current = (href: string) =>
+  Astro.url.pathname === href ? "page" : href === under ? "true" : undefined;
 ---
 
 <!doctype html>
