@@ -2,6 +2,7 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import { INDEXNOW_KEY, NAME, SITE } from "../../src/config.ts";
+import { PROJECTS } from "../../src/projects.ts";
 
 const PAGES = globSync("src/pages/**/*.{astro,md}")
   .map((file) => file.replaceAll("\\", "/").replace(/^src\/pages|(index)?\.(astro|md)$/g, ""))
@@ -70,7 +71,10 @@ test("search engines are told about every public page, and nothing else", async 
   // The other sitemap is only made by a build, which always comes first in CI.
   const built = "dist/sitemap-0.xml";
   if (!existsSync(built) && !process.env.CI) return;
-  const others = PUBLIC.filter((path) => !path.startsWith("/blog/")).map((path) => SITE + path);
+  const projects = PROJECTS.map(({ slug }) => `/projects/${slug}/`);
+  const others = [...PUBLIC.filter((path) => !path.startsWith("/blog/")), ...projects].map(
+    (path) => SITE + path,
+  );
   expect(addresses(readFileSync(built, "utf8"), "loc").sort()).toEqual(others.sort());
 });
 

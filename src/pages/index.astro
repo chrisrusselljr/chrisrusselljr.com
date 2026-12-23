@@ -1,10 +1,13 @@
 ---
 import Craft from "../components/Craft.astro";
+import ProjectCover from "../components/ProjectCover.astro";
 import Base from "../layouts/Base.astro";
 import { cachePage, listPosts } from "../lib/posts";
 import { curlQuotes } from "../lib/text";
 import { person } from "../lib/person";
 import { JOB, NAME, SUMMARY } from "../config";
+import { pathOf } from "../lib/projects";
+import { PROJECTS } from "../projects";
 import { PATH, PHOTO, STORY, TOP_LINE } from "../home";
 import resume from "../resume";
 
@@ -85,6 +88,21 @@ const website = {
     ))}
   </dl>
 
+  <h2>Projects</h2>
+  <ul class="projects">
+    {PROJECTS.map((project) => (
+      <li>
+        {project.pictures && <ProjectCover pictures={project.pictures} small />}
+        <div>
+          <a class="title-link" href={pathOf(project)}>
+            {project.name}
+          </a>
+          <p>{project.description}</p>
+        </div>
+      </li>
+    ))}
+  </ul>
+
   <h2>Writing</h2>
   <ul>
     {latestPosts.map((post) => (
@@ -120,7 +138,7 @@ const website = {
     margin-top: 8px;
     color: var(--quiet);
   }
-  img {
+  header img {
     display: block;
     border-radius: 50%;
   }
@@ -245,6 +263,27 @@ const website = {
     padding: 6px 0;
   }
 
+  .projects li {
+    position: relative;
+    align-items: center;
+    justify-content: start;
+    gap: 24px;
+  }
+  .projects :global(.stage) {
+    flex: none;
+    width: 232px;
+  }
+  /* The picture is part of the link. */
+  .projects a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .projects p {
+    color: var(--quiet);
+    font-size: 15px;
+  }
+
   @media (max-width: 480px) {
     header {
       grid-template-columns: 1fr;
@@ -254,7 +293,7 @@ const website = {
     .top-line {
       font-size: 23px;
     }
-    img {
+    header img {
       order: -1;
       width: 120px;
       height: 120px;
@@ -276,6 +315,14 @@ const website = {
     li a,
     time {
       padding: 8px 0;
+    }
+    .projects li {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .projects :global(.stage) {
+      width: 100%;
     }
   }
   /* Keeps the two buttons side by side on the smallest phones. */

@@ -4,8 +4,11 @@
  */
 import { listStores } from "@netlify/blobs";
 
-/** Only says how the jobs are running now, which would be wrong after a restore. */
-const SKIPPED_STORES = ["jobs"];
+/**
+ * The first only says how the jobs are running now, which would be wrong after a restore. The other is
+ * a copy of what GitHub says.
+ */
+const SKIPPED_STORES = ["jobs", "releases"];
 
 const SKIPPED: Record<string, string[]> = {
   // Anything that lets someone in. Restoring these could bring back access I had taken away, so

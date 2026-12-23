@@ -1,5 +1,6 @@
 /** Getting around without a mouse, or without seeing the page. */
 import { expect, type Page, test } from "@playwright/test";
+import { PROJECTS } from "../../../src/projects.ts";
 import { forgetLimits } from "../fixtures.ts";
 import { POST } from "../../posts.ts";
 
@@ -8,6 +9,8 @@ const PAGES = [
   "/resume/",
   "/blog/",
   `/blog/${POST}/`,
+  "/projects/",
+  `/projects/${PROJECTS[0].slug}/`,
   "/guestbook/",
   "/message/",
   "/privacy/",

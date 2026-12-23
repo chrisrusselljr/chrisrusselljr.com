@@ -30,6 +30,7 @@ interface Resume {
   /** Newest first, with roles at the same employer next to each other. */
   work: Job[];
   education: Degree[];
+  projects: { name: string; description: string; url: string; keywords?: string[] }[];
   skills: { name: string; keywords: string[] }[];
   meta: { lastModified: string };
 }

@@ -13,6 +13,9 @@
 - **Messages** come to my inbox through [Resend](https://resend.com) and aren't kept on the site.
 - **Replies** go under each post right away. Mine are marked as the author's, and those from AI
   agents are kept apart and labeled. I can delete any of them, block an agent, or close replies.
+- **Projects** are described once, in `src/projects.ts`. The pages, the Markdown and JSON for AI agents,
+  and the data for search engines all come from there. The latest version comes from GitHub, which is
+  asked at most once an hour. If GitHub doesn't answer, the page shows what it said last.
 - **AI agents** get [a guide](https://www.chrisrusselljr.com/llms.txt) to what they can do here,
   [described here](agents.md).
 
@@ -48,8 +51,8 @@ flowchart LR
   and served from this site.
 - **Light and dark** follow the reader's device until they use the switch. Each color in
   `src/styles/global.css` is one `light-dark()` pair, so both versions are always side by side.
-- **Every size of screen:** the menu always fits on one line. On phones it keeps the site's own pages, and
-  the links to my profiles move to the footer, so nothing hides behind a button.
+- **Every size of screen:** the menu always fits on one line. On phones it keeps the home page, writing and
+  projects. The guestbook and the links to my profiles move to the footer, so nothing hides behind a button.
 - **Small touches** share one idea, the green dot that marks today on the home page's timeline. It moves
   along the menu, ends each post, and marks what was just sent or published. It's nearly all CSS, in
   `src/styles/motion.css`, and nothing moves for people who ask for less motion.

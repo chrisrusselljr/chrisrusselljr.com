@@ -18,11 +18,15 @@ import type { Context } from "@netlify/functions";
 import { OWNER } from "../../../src/config.ts";
 import { isLive } from "../accounts/auth.ts";
 import { refreshCache } from "../http/cache.ts";
+import { PROJECTS } from "../../../src/projects.ts";
 import { type Fields, findBlockers } from "./check.ts";
 import { imagesIn, isVideoName, posterOf } from "./images.ts";
 import { openTrash } from "../storage/trash.ts";
 
 export const CACHE_TAG = "blog";
+
+/** Pictures and videos that a project's page shows, whether or not a post does. */
+const onProjects = imagesIn(JSON.stringify(PROJECTS));
 
 /** Who made a change: a person in the studio, or an app. "Claude" alone is mine. */
 export type Author = string;
@@ -193,7 +197,10 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
 
   /** Makes the public images match what published posts use, then refreshes the site. */
   async function refreshSite() {
-    const wanted = new Set((await blog.list()).flatMap((post) => imagesIn(post.body)));
+    const wanted = new Set([
+      ...onProjects,
+      ...(await blog.list()).flatMap((post) => imagesIn(post.body)),
+    ]);
     const { blobs: current } = await blobs.list({ prefix: "published-images/" });
     const existing = new Set(current.map(({ key }) => key.slice("published-images/".length)));
 
@@ -218,7 +225,10 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     const names = entries.map(({ key }) => key.slice("images/".length));
     const prefixes = ["drafts/", "history/", "deleted/", "published/"];
     const posts = await Promise.all(prefixes.map((prefix) => readAll<Post>(blobs, prefix)));
-    const used = new Set(posts.flat().flatMap((post) => imagesIn(JSON.stringify(post))));
+    const used = new Set([
+      ...onProjects,
+      ...posts.flat().flatMap((post) => imagesIn(JSON.stringify(post))),
+    ]);
     const videos = names.filter(isVideoName);
     const posters = new Set(videos.map(posterOf));
     return names.filter(

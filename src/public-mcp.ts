@@ -8,6 +8,6 @@ export const MCP_SERVER = {
   // Domains are written backwards in these names, such as com.example/public.
   name: `${DOMAIN.split(".").reverse().join(".")}/public`,
   title: NAME,
-  version: "1.1.0",
-  description: `Read ${NAME}'s resume and posts, reply to posts and send a message.`,
+  version: "1.2.0",
+  description: `Read ${NAME}'s resume, posts and projects, reply to posts and send a message.`,
 };

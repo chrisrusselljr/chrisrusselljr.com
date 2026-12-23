@@ -1,10 +1,12 @@
 /** The public pages on every size of screen, from a small phone to a large monitor. */
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { X } from "../../src/config.ts";
+import { PROJECTS } from "../../src/projects.ts";
 import { FIRST_POST } from "../posts.ts";
 
 const POST = `/blog/${FIRST_POST}/`;
-const PAGES = ["/", "/blog/", POST, "/guestbook/", "/message/", "/resume/"];
+const PROJECT = `/projects/${PROJECTS[0].slug}/`;
+const PAGES = ["/", "/blog/", POST, "/projects/", PROJECT, "/guestbook/", "/message/", "/resume/"];
 const SIZES = [
   { width: 320, height: 568 },
   { width: 375, height: 812 },
@@ -41,11 +43,19 @@ for (const isSignedIn of [false, true]) {
       await page.setViewportSize(size);
       const width = `at ${size.width}px`;
       expect(await lines(menu), width).toBe(1);
+      // Someone signed in with Google has their picture there too.
+      const setSignedIn = (signedIn: boolean) =>
+        page.locator("#visitor").evaluate((button, hidden) => {
+          (button as HTMLButtonElement).hidden = hidden;
+        }, !signedIn);
+      await setSignedIn(true);
+      expect(await lines(menu), `${width}, signed in`).toBe(1);
+      await setSignedIn(false);
       for (const row of await footer.locator("div:visible").all()) {
         expect(await lines(row), width).toBe(1);
       }
       // Each of these is in the menu or the footer, and never in both.
-      for (const name of ["LinkedIn", ...(X ? ["X"] : []), "GitHub", "Email"]) {
+      for (const name of ["Guestbook", "LinkedIn", ...(X ? ["X"] : []), "GitHub", "Email"]) {
         const links = menu.or(footer).getByRole("link", { name, exact: true });
         await expect(links, `${name} ${width}`).toHaveCount(1);
       }

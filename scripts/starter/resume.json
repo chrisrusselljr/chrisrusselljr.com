@@ -30,6 +30,14 @@
       "endDate": "2019"
     }
   ],
+  "projects": [
+    {
+      "name": "My first project",
+      "description": "One or two sentences on what this project does and who it helps. Search results show this too.",
+      "url": "{{site}}/projects/my-first-project/",
+      "repository": "{{github}}/my-first-project"
+    }
+  ],
   "skills": [{ "name": "What you're good at", "keywords": ["One thing", "Another thing"] }],
   "meta": {
     "canonical": "{{site}}/resume.json",

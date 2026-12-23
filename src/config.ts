@@ -41,6 +41,7 @@ export const TOPICS = [
 
 export const BLOG_TITLE = "Notes on work, teams and building software";
 export const BLOG_DESCRIPTION = `${BLOG_TITLE}, by ${NAME}, a senior software engineer at SpaceX.`;
+export const PROJECTS_DESCRIPTION = `Software by ${NAME} that you can use, read and take apart, with the code and how each one is built.`;
 export const MESSAGE_DESCRIPTION =
   "Write to me about procurement software, AI agents or anything else. Your message goes straight to my inbox.";
 export const RESUME_TITLE = "Resume: supply chain to AI agents";

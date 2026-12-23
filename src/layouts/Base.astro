@@ -75,13 +75,19 @@ const isHome = Astro.url.pathname === "/";
           Writing
         </a>
         <a
-          href="/guestbook/"
-          aria-current={Astro.url.pathname.startsWith("/guestbook") ? "page" : undefined}
+          href="/projects/"
+          aria-current={Astro.url.pathname.startsWith("/projects") ? "page" : undefined}
         >
-          Guestbook
+          Projects
         </a>
         {/* On phones the footer has these, so that the menu stays on one line. */}
         <span class="roomy-only">
+          <a
+            href="/guestbook/"
+            aria-current={Astro.url.pathname.startsWith("/guestbook") ? "page" : undefined}
+          >
+            Guestbook
+          </a>
           <a href={LINKEDIN} rel="me" target="_blank">
             LinkedIn
           </a>
@@ -107,6 +113,7 @@ const isHome = Astro.url.pathname === "/";
     </main>
     <footer>
       <div class="phone-only">
+        <a href="/guestbook/">Guestbook</a>
         <a href={LINKEDIN} rel="me" target="_blank">
           LinkedIn
         </a>

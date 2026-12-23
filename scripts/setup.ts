@@ -138,6 +138,7 @@ function writeConfig(answers: Record<string, string>) {
     TOPICS: [job],
     BLOG_TITLE: "Notes on work and what I’m learning",
     BLOG_DESCRIPTION: `Notes on work and what I’m learning, by ${name.replace(/\.$/, "")}.`,
+    PROJECTS_DESCRIPTION: "What I’ve built, with the code and how each project is made.",
     MESSAGE_DESCRIPTION:
       "Send me a message about work, or anything else. It goes straight to my inbox.",
     RESUME_TITLE: "Resume",
@@ -205,6 +206,7 @@ answers["year-month"] = answers["today-iso"].slice(0, 7);
 writeConfig(answers);
 replacePosts(answers);
 copyStarter("home.ts", "src/home.ts", answers);
+copyStarter("projects.ts", "src/projects.ts", answers);
 copyStarter("resume.json", "public/resume.json", answers);
 if (!answers.x) removeProfile("X");
 copyStarter("README.md", "README.md", answers);
@@ -246,6 +248,7 @@ console.log(`
 Done. This is your site now, with starters to write over:
 
   src/home.ts              the home page's words
+  src/projects.ts          an example project
   public/resume.json       your resume
   public/images/           your photo, and the picture for link previews
   src/pages/blog/          three example posts

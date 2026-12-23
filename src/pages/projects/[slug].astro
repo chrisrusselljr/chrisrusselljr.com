@@ -1,0 +1,219 @@
+---
+// One project: what it is, a video, how it's built, and where to get it.
+import { renderMarkdown } from "../../../netlify/lib/posts/markdown";
+import { imageSize, posterOf } from "../../../netlify/lib/posts/images";
+import Base from "../../layouts/Base.astro";
+import NotFound from "../../layouts/NotFound.astro";
+import { loadProject } from "../../lib/load-projects";
+import { author } from "../../lib/person";
+import { cachePage } from "../../lib/posts";
+import {
+  cloneCommand,
+  downloadOf,
+  fileIn,
+  issuesOf,
+  licenseOf,
+  pathOf,
+  structuredData,
+} from "../../lib/projects";
+import { curlQuotes } from "../../lib/text";
+
+export const prerender = false;
+
+const { context } = Astro.locals.netlify;
+const found = await loadProject(context, Astro.params.slug);
+if (found) cachePage(Astro.response.headers);
+else Astro.response.status = 404;
+
+const { project, latest } = found ?? {};
+const { app, video, pictures } = project ?? {};
+const { release, post } = latest ?? {};
+const text = (paragraphs: string[]) => renderMarkdown(paragraphs.join("\n\n"));
+const about = project && (await text(project.about));
+const needs = project?.needs && (await text([project.needs]));
+const built = project && (await text(project.built.map((point) => `- ${point}`)));
+
+const bytes = release?.files.find(({ name }) => name === app?.file)?.bytes;
+const released =
+  release &&
+  new Date(release.publishedAt).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
+// A preview has none of the site's uploads, so it shows the live site's video.
+const uploads = context.deploy.context === "deploy-preview" ? Astro.site : Astro.url;
+const upload = (path: string) => {
+  const { origin, href } = new URL(path, uploads);
+  return origin === Astro.url.origin ? path : href;
+};
+const data = project && structuredData(project, latest!, author(Astro.site!));
+---
+
+{project ? (
+  <Base
+    title={`${project.name}: ${project.tagline}`}
+    description={project.description}
+    image={`/cards/project-${project.slug}.png`}
+  >
+    <script
+      is:inline
+      type="application/ld+json"
+      set:html={JSON.stringify(data).replaceAll("<", "\\u003c")}
+      slot="head"
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href={pathOf(project).replace(/\/$/, ".md")}
+      slot="head"
+    />
+    <article>
+      <h1>
+        {pictures && <img src={pictures.icon} width="60" height="60" alt="" />}
+        {project.name}
+      </h1>
+      <p class="description">{project.description}</p>
+      <div class="actions">
+        {app && (
+          <a class="button" href={downloadOf(project)}>
+            Download for {app.system}
+          </a>
+        )}
+        <a class:list={["button", { plain: app }]} href={project.repo} target="_blank">
+          Code on GitHub
+        </a>
+      </div>
+      <p class="quiet">
+        {release && (
+          <>
+            <a href={release.url} target="_blank">
+              Version {release.version}
+            </a>
+            {`, ${released}. `}
+            {bytes && `${Math.round(bytes / 1e6)} MB. `}
+          </>
+        )}
+        Free under the{" "}
+        <a href={licenseOf(project)} target="_blank">
+          {project.license} license
+        </a>
+        .
+      </p>
+
+      <div class="prose sans">
+        {video && (
+          <figure>
+            <video
+              src={upload(video.src)}
+              poster={upload(posterOf(video.src))}
+              {...imageSize(video.src)}
+              aria-label={video.about}
+              controls
+              muted
+              playsinline
+              preload="none"
+            />
+            <figcaption>{video.caption}</figcaption>
+          </figure>
+        )}
+        <h2>What it is</h2>
+        <Fragment set:html={about} />
+        {pictures && (
+          <figure>
+            <img
+              src={pictures.chat.src}
+              width={pictures.chat.width}
+              height={pictures.chat.height}
+              alt={pictures.chat.about}
+              loading="lazy"
+            />
+            <figcaption>{pictures.chat.caption}</figcaption>
+          </figure>
+        )}
+        {needs && (
+          <>
+            <h2>What you need</h2>
+            <Fragment set:html={needs} />
+          </>
+        )}
+        <h2>How it’s built</h2>
+        <Fragment set:html={built} />
+        {pictures && (
+          <figure>
+            <img
+              src={pictures.work.src}
+              width={pictures.work.width}
+              height={pictures.work.height}
+              alt={pictures.work.about}
+              loading="lazy"
+            />
+            <figcaption>{pictures.work.caption}</figcaption>
+          </figure>
+        )}
+        <h2>Read the code</h2>
+        <pre tabindex="0"><code>{cloneCommand(project)}</code></pre>
+        <p>Good places to start:</p>
+        <ul>
+          {project.startReading.map(({ path, why }) => (
+            <li>
+              <a href={fileIn(project, path)} target="_blank">
+                {path}
+              </a>
+              {`: ${why}`}
+            </li>
+          ))}
+        </ul>
+        <p>
+          Found a problem, or have an idea?{" "}
+          <a href={issuesOf(project)} target="_blank">
+            Open an issue
+          </a>
+          .
+        </p>
+        {post && (
+          <>
+            <h2>The story behind it</h2>
+            <p>
+              <a href={post.url}>{curlQuotes(post.title)}</a>
+              <br />
+              {curlQuotes(post.description)}
+            </p>
+          </>
+        )}
+      </div>
+    </article>
+  </Base>
+) : (
+  <NotFound />
+)}
+
+<script>
+  import "../../scripts/videos";
+</script>
+
+<style>
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .description {
+    margin-top: 16px;
+    color: var(--quiet);
+    font: calc(var(--reading-size) + 1px) / 1.5 var(--serif);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 24px 0 14px;
+  }
+  .quiet {
+    color: var(--quiet);
+    font-size: 15px;
+  }
+  .prose {
+    margin-top: 40px;
+  }
+  /* A light window on a light page, or a dark one on a dark page, still has an edge. */
+  figure img {
+    box-shadow: 0 0 0 1px var(--line);
+  }
+</style>

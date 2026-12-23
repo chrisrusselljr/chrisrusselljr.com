@@ -2,7 +2,10 @@
 import type { APIContext } from "astro";
 import { makePortable } from "../../../netlify/lib/posts/embedded.ts";
 import { NAME, OWNER } from "../../config";
+import { afterPost } from "../../lib/next-steps";
 import { cachePage, followMove, readPost } from "../../lib/posts";
+import { findProject } from "../../lib/projects";
+import { PROJECTS } from "../../projects";
 
 export const prerender = false;
 
@@ -29,6 +32,10 @@ questions. Start at ${guide}
 ---
 
 ${makePortable(post.body, here.origin)}
+
+---
+
+${afterPost(post, findProject(PROJECTS, post), here)}
 `;
   const response = new Response(text, {
     headers: {

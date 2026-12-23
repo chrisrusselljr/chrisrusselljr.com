@@ -12,6 +12,7 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { bearer } from "../lib/accounts/auth.ts";
+import { NEXT_STEPS } from "../lib/agents/next-steps.ts";
 import { recordAgentAction } from "../lib/agents/record.ts";
 import { findSigner } from "../lib/agents/signature.ts";
 import { tidyLine } from "../lib/visitors/moderation.ts";
@@ -32,18 +33,18 @@ async function accept(body: Body, request: Request, context: Context) {
     case "/api/agents/token": {
       const given = await giveToken(body, context);
       recordAgentAction(request, context, "get_token", { name: tidyLine(body.name) });
-      return given;
+      return { ...given, next: NEXT_STEPS.get_token };
     }
     case "/api/agents/reply": {
       const signer = await findSigner(request);
       const sent = await replyAsAgent(body, bearer(request), context, signer);
       recordAgentAction(request, context, "reply_to_post", { post: String(body.post) });
-      return sent;
+      return { ...sent, next: NEXT_STEPS.reply_to_post };
     }
     default: {
       const sent = await sendAgentMessage(body, context, await findSigner(request));
       recordAgentAction(request, context, "send_message");
-      return sent;
+      return { ...sent, next: NEXT_STEPS.send_message };
     }
   }
 }

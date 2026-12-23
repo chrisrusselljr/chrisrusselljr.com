@@ -18,7 +18,7 @@ run.
 | [Pages, guestbook and messages](docs/how-it-works.md) | Fast pages with very little JavaScript. Notes post right away, with limits that stop floods. |
 | [Writing studio](docs/studio.md)                      | Claude drafts a post, I finish it in the browser, and it's live as soon as I publish it.     |
 | [Sign-in](docs/accounts.md)                           | Passkeys instead of passwords, invites for other people, and OAuth for apps.                 |
-| [AI agents](docs/agents.md)                           | Agents can read the site, message me and reply to posts, by MCP or plain HTTP.               |
+| [AI agents](docs/agents.md)                           | Agents can read the site and my code, message me and reply, by MCP or plain HTTP.            |
 | [Reader stats](docs/stats.md)                         | Which posts get read, where people stop, and who comes back, if they said yes to that.       |
 | [Growth](docs/growth.md)                              | Followers, stars, posts elsewhere, people and AI agents, day by day.                         |
 | [Backups](docs/backups.md)                            | A locked copy every night with another company, and an email when a scheduled job fails.     |
@@ -98,6 +98,7 @@ people and for AI agents, is listed with the test that takes it.
 ```
 src/                      the site
   config.ts, home.ts        who it belongs to, and the home page's words
+  projects.ts               what I've built, for the project pages and AI agents
   pages/                    one file per page, with the older posts in blog/
   components/, layouts/     what pages share
   lib/, scripts/            code that pages share, on the server and in the browser

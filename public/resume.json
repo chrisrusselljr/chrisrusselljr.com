@@ -194,6 +194,16 @@
       "endDate": "2015"
     }
   ],
+  "projects": [
+    {
+      "name": "Local Chat",
+      "description": "A free, open source Mac app that runs an AI model on your own computer. It needs no account, works offline, and nobody keeps your chats.",
+      "keywords": ["Python", "JavaScript", "Swift"],
+      "startDate": "2026-12",
+      "url": "https://www.chrisrusselljr.com/projects/local-chat/",
+      "repository": "https://github.com/chrisrusselljr/local-chat"
+    }
+  ],
   "skills": [
     {
       "name": "AI agents",
