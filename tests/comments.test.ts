@@ -90,7 +90,7 @@ const onReddit = {
 };
 
 test("comments on Hacker News are found by my links, and my answers settle them", async () => {
-  const lookalike = { ...story, objectID: "2", url: "https://example.com/other" };
+  const lookalike = { ...story, objectID: "2", url: "https://lookalike.test/" };
   const asked = pretend({
     search_by_date: { hits: [story, lookalike] },
     "items/1": {
