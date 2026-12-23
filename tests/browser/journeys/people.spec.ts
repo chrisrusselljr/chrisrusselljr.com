@@ -50,16 +50,22 @@ test("I invite a writer, who joins and drafts, and then I remove them", async ({
 
   await sam.getByRole("button", { name: "New post" }).click();
   await sam.getByRole("textbox", { name: "Title" }).fill(`Written by ${name}`);
-  await expect(sam.getByRole("status").first()).toHaveText("Draft saved");
-  await sam.getByRole("button", { name: "Publish…" }).click();
-  const dialog = sam.getByRole("dialog", { name: "Publish" });
-  await expect(dialog.getByText(`Only ${OWNER} or an admin can publish`)).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Publish" })).toBeDisabled();
+  await expect(sam.getByRole("status").first()).toHaveText("Saved");
+  await sam.getByRole("textbox", { name: "Post" }).fill("Words.");
+  await sam.getByRole("button", { name: "Post settings", exact: true }).click();
+  await sam.getByRole("dialog").getByLabel("Description").fill("A short test.");
+  await sam.getByRole("button", { name: "Done" }).click();
+  await expect(sam.getByText(`This draft is ready for ${OWNER}.`)).toBeVisible(SLOW);
+  await expect(sam.getByRole("button", { name: "Publish now" })).toBeHidden();
+  await expect(sam.getByRole("button", { name: "More" })).toBeHidden();
 
   await page.goto("/studio/");
   // Looks at the whole page, so that a failure says what was there instead.
   await expect(page.getByRole("main")).toContainText(`Written by ${name}`, SLOW);
-  const draft = page.getByRole("listitem").filter({ hasText: `Written by ${name}` });
+  const draft = page
+    .getByRole("region", { name: "Needs you" })
+    .getByRole("listitem")
+    .filter({ hasText: `Written by ${name}` });
   await expect(draft).toContainText(`${name} edited`);
 
   await page.goto("/studio/people/");

@@ -3,9 +3,12 @@
  * It uses the same Markdown code as the site, so what I see is what readers will get.
  */
 import type { Editor } from "@tiptap/core";
+import { compareText } from "../../netlify/lib/posts/changes";
+import type { Fields } from "../../netlify/lib/posts/check";
 import { renderMarkdown } from "../../netlify/lib/posts/markdown";
 import { curlQuotes, readingTime } from "../lib/text";
 import { find } from "./api";
+import { highlight, markWords } from "./highlight";
 
 /** How wide the page thinks its window is, at least. It's scaled down when there's less room. */
 const WIDTHS = { desktop: 800, phone: 390 };
@@ -22,6 +25,9 @@ export function createPreview(id: string, editor: Editor, readFields: ReadFields
   let device: Device = "desktop";
   let timer: number | undefined;
   let latest = 0;
+  /** An older copy of the post, while the page shows what's different from it. */
+  let older: Fields | null = null;
+  let isNewComparison = false;
 
   const page = () => frame.contentDocument;
   const blocks = () => [...(page()?.querySelector(".prose")?.children ?? [])] as HTMLElement[];
@@ -29,16 +35,42 @@ export function createPreview(id: string, editor: Editor, readFields: ReadFields
   async function draw() {
     const turn = ++latest;
     const body = editor.getMarkdown();
-    const html = await renderMarkdown(body);
+    const from = older;
+    const rows = from && (await compareText(from.body, body));
+    const html = rows ? highlight(rows) : await renderMarkdown(body);
     const article = page()?.querySelector("article");
     const text = article?.querySelector(".prose");
     // A slower, older render must not replace a newer one.
     if (turn !== latest || !article || !text) return;
     const { title, description } = readFields();
-    find("h1", article).textContent = curlQuotes(title || "Untitled");
-    find(".description", article).textContent = curlQuotes(description);
+    const details = [
+      ["h1", title || "Untitled", from?.title],
+      [".description", description, from?.description],
+    ] as const;
+    for (const [selector, now, before] of details) {
+      const element = find(selector, article);
+      element.textContent = curlQuotes(now);
+      if (before !== undefined && before !== now) markWords(curlQuotes(before), element);
+      element.toggleAttribute("data-change", before !== undefined && before !== now);
+    }
     find(".reading-time", article).textContent = readingTime(body);
     replaceChanged(text, html);
+    if (isNewComparison) {
+      isNewComparison = false;
+      nextChange();
+    }
+  }
+
+  const marks = () => [
+    ...(page()?.querySelectorAll<HTMLElement>("[data-change]:not([data-half])") ?? []),
+  ];
+
+  /** Goes to the first change below the one that was shown last, or back to the first. */
+  let shown = -1;
+  function nextChange() {
+    const all = marks();
+    shown = all.length ? (shown + 1) % all.length : -1;
+    all[shown]?.scrollIntoView({ block: "center" });
   }
 
   function resize() {
@@ -52,6 +84,7 @@ export function createPreview(id: string, editor: Editor, readFields: ReadFields
 
   /** Scrolls the page to the same paragraph that's at the top of the writing side. */
   function follow() {
+    if (older) return; // it has paragraphs that the writing side doesn't
     const top = writing.getBoundingClientRect().top + 80;
     const mine = [...editor.view.dom.children];
     const index = mine.findIndex((block) => block.getBoundingClientRect().bottom > top);
@@ -76,6 +109,14 @@ export function createPreview(id: string, editor: Editor, readFields: ReadFields
       clearTimeout(timer);
       timer = window.setTimeout(draw, DELAY);
     },
+    /** Shows what's different from an older copy, or stops when there's none. */
+    compare(from: Fields | null) {
+      older = from;
+      isNewComparison = from !== null;
+      shown = -1;
+      draw();
+    },
+    nextChange,
     setDevice(next: Device) {
       device = next;
       resize();

@@ -32,6 +32,14 @@ export async function renderMarkdown(markdown: string) {
   return String(await processor.process(markdown));
 }
 
+/** The same HTML, with each paragraph, heading, picture or list by itself. */
+export async function renderBlocks(markdown: string) {
+  const { children } = await processor.run(processor.parse(markdown));
+  return children
+    .filter((node) => node.type === "element")
+    .map((node) => processor.stringify({ type: "root", children: [node] }));
+}
+
 /** Lets people scroll wide code with the keyboard. */
 function scrollableCode() {
   return (tree: Root) => {

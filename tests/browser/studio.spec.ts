@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { signIn } from "./fixtures.ts";
+import { signIn, SLOW } from "./fixtures.ts";
 
 test("I write a draft, watch the preview, and publish it", async ({ page, browser }, testInfo) => {
   test.slow(); // the local server prepares each page the first time it's opened
@@ -19,7 +19,7 @@ test("I write a draft, watch the preview, and publish it", async ({ page, browse
   await page.keyboard.type("Why");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Because.");
-  await expect(page.getByRole("status").first()).toHaveText("Draft saved");
+  await expect(page.getByRole("status").first()).toHaveText("Saved");
 
   // The preview is the real page, and only I can see it.
   await page.getByRole("button", { name: "Preview", exact: true }).click();
@@ -29,9 +29,12 @@ test("I write a draft, watch the preview, and publish it", async ({ page, browse
   const visitor = await (await browser.newContext()).newPage();
   expect((await visitor.goto(address))?.status()).toBe(404);
 
-  await page.getByRole("button", { name: "Publish…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Publish" });
-  await expect(dialog.getByRole("button", { name: "Publish" })).toBeDisabled();
+  const bar = page.getByRole("region", { name: "Where this post stands" });
+  const publish = bar.getByRole("button", { name: "Publish now" });
+  await expect(bar).toContainText("This draft isn’t ready yet. Add a description.");
+  await expect(publish).toBeDisabled();
+  await bar.getByRole("button", { name: "Open post settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Post settings" });
   await dialog.getByLabel("Description").fill("A short test.");
   await expect(preview.getByText("A short test.")).toBeAttached();
   for (const colorScheme of ["light", "dark"] as const) {
@@ -39,8 +42,11 @@ test("I write a draft, watch the preview, and publish it", async ({ page, browse
     const { violations } = await new AxeBuilder({ page }).exclude("#frame").analyze();
     expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
   }
-  await dialog.getByRole("button", { name: "Publish" }).click();
-  await expect(page.locator("#toast")).toContainText("It’s on your site.");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(bar).toContainText("This draft is ready for you. It isn’t on your site yet.");
+  await publish.click();
+  await expect(bar).toContainText("It’s live.", SLOW);
+  await expect(bar.getByRole("link", { name: "View post" })).toHaveAttribute("href", address);
 
   await visitor.goto("/blog/");
   await visitor.getByRole("link", { name: title }).click();
@@ -65,7 +71,7 @@ test("when a draft changes somewhere else while I type, I choose which to keep",
   const status = page.getByRole("status").first();
   const warning = page.getByRole("alert").filter({ hasText: "changed somewhere else" });
   await title.fill("First");
-  await expect(status).toHaveText("Draft saved");
+  await expect(status).toHaveText("Saved");
 
   const api = `/api/studio/posts/${new URL(page.url()).searchParams.get("id")}`;
   const read = async () => (await page.request.get(api)).json();
@@ -90,18 +96,18 @@ test("when a draft changes somewhere else while I type, I choose which to keep",
   await typeDuring("Mine", "Theirs");
   await page.getByRole("button", { name: "Keep mine" }).click();
   await expect(warning).toBeHidden();
-  await expect(status).toHaveText("Draft saved");
+  await expect(status).toHaveText("Saved");
   expect((await read()).post.title).toBe("Mine");
 
   await typeDuring("Mine again", "Theirs again");
   await page.getByRole("button", { name: "Use the newer version" }).click();
   await expect(warning).toBeHidden();
   await expect(title).toHaveValue("Theirs again");
-  await expect(status).toHaveText("Draft saved");
+  await expect(status).toHaveText("Saved");
 
   // Both wrote the same thing, so there's nothing left to save.
   await typeDuring("The same", "The same");
   await page.getByRole("button", { name: "Keep mine" }).click();
   await expect(warning).toBeHidden();
-  await expect(status).toHaveText("Draft saved");
+  await expect(status).toHaveText("Saved");
 });
