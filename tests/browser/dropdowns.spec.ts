@@ -13,14 +13,19 @@ async function expectListClearOfBox(page: Page, select: Locator) {
         option.parentElement!.getAnimations({ subtree: true }).map(({ finished }) => finished),
       ),
     );
-  const [box, first, last] = [
-    (await select.boundingBox())!,
-    (await options.first().boundingBox())!,
-    (await options.last().boundingBox())!,
-  ];
-  const isBelow = first.y >= box.y + box.height;
-  const isAbove = last.y + last.height <= box.y;
-  expect(isBelow || isAbove).toBe(true);
+  // A long list scrolls, so this looks for the rows that are on screen, not for every row there is.
+  const { box, rows } = await select.evaluate((select) => {
+    const { left, right, top, bottom } = select.getBoundingClientRect();
+    const isRow = (y: number) =>
+      document.elementFromPoint((left + right) / 2, y)?.tagName === "OPTION";
+    return {
+      box: { top, bottom },
+      rows: Array.from({ length: innerHeight }, (_, y) => y).filter(isRow),
+    };
+  });
+  const isBelow = rows[0] >= box.bottom;
+  expect(isBelow || rows.at(-1)! <= box.top).toBe(true);
+  const first = (await options.first().boundingBox())!;
   expect(first.x).toBeGreaterThanOrEqual(0);
   expect(first.x + first.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.keyboard.press("Escape");
@@ -35,7 +40,17 @@ test("every dropdown in the studio opens clear of its box", async ({ page }) => 
   expect(await expectListClearOfBox(page, page.getByLabel("Show this time"))).toBe(true);
   expect(await expectListClearOfBox(page, page.getByLabel("for this page"))).toBe(true);
   await page.getByRole("button", { name: "Add numbers" }).click();
-  await expectListClearOfBox(page, page.getByLabel("Page of your site it linked to"));
+  const linked = page.getByLabel("Page of your site it linked to");
+  await linked.evaluate((select: HTMLSelectElement) => {
+    for (let at = 1; at <= 20; at++) select.add(new Option(`/page-${at}/`));
+  });
+  await expectListClearOfBox(page, linked);
+  // Even with the box in the middle of a short window.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: 480 });
+  await linked.evaluate((select) => select.scrollIntoView({ block: "center" }));
+  await expectListClearOfBox(page, linked);
+  await page.setViewportSize(size);
 
   await page.goto("/studio/stats/");
   expect(await expectListClearOfBox(page, page.getByLabel("Show"))).toBe(true);
