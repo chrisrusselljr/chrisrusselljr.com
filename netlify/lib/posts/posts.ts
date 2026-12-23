@@ -5,6 +5,7 @@
  *   history/<id>/<time>_<author>    earlier copies of the draft
  *   deleted/...             drafts deleted in the last 30 days. lib/storage/trash.ts explains it
  *   published/<slug>        a snapshot taken when I publish, which the public pages read
+ *   replaced/<id>           what the last publish replaced, so that I can undo it
  *   moved/<slug>            { id, to }: where a published post went from an earlier address
  *   images/<name>           every upload
  *   published-images/<name> the uploads that a published post uses
@@ -60,6 +61,16 @@ export interface PublishedPost extends Fields {
   updatedAt: string;
   /** The first address it had. Its replies and its place in RSS go by this, so it never changes. */
   firstSlug?: string;
+}
+
+/** How things were just before a publish. */
+interface Replaced {
+  /** When that publish was, so that this can't undo any other. */
+  at: string;
+  /** What readers saw, or null if the post wasn't on the site. */
+  copy: PublishedPost | null;
+  live: Post["live"];
+  addresses: string[];
 }
 
 interface Moved {
@@ -195,6 +206,27 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
     return had.filter((_, index) => [id, undefined].includes(owners[index]));
   }
 
+  /** Puts a copy where readers find it, and leads the post's other addresses there. */
+  async function putOnSite(copy: PublishedPost, addresses: string[]) {
+    await blobs.setJSON(`published/${copy.slug}`, copy);
+    await blobs.delete(`moved/${copy.slug}`); // it may be back at an address it had before
+    for (const old of addresses.filter((address) => address !== copy.slug)) {
+      const moved: Moved = { id: copy.id, to: copy.slug };
+      await blobs.setJSON(`moved/${old}`, moved);
+      await blobs.delete(`published/${old}`);
+    }
+  }
+
+  async function takeOffSite(addresses: string[]) {
+    for (const address of addresses) {
+      await blobs.delete(`published/${address}`);
+      await blobs.delete(`moved/${address}`);
+    }
+  }
+
+  /** What readers see now, or null while the post is only a draft. */
+  const readLive = async ({ live }: Post) => live && (await blog.get(live.slug));
+
   /** Makes the public images match what published posts use, then refreshes the site. */
   async function refreshSite() {
     const wanted = new Set([
@@ -217,13 +249,14 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
 
   /**
    * Pictures that no post uses. Earlier copies, deleted drafts and published posts count too,
-   * because each of those can come back or is on the site now. A video stands for its poster too, and
+   * because each of those can come back or is on the site now. So does what a publish replaced, for
+   * as long as it can be undone. A video stands for its poster too, and
    * a post that only shows the poster still needs both.
    */
   async function unusedImages() {
     const { blobs: entries } = await blobs.list({ prefix: "images/" });
     const names = entries.map(({ key }) => key.slice("images/".length));
-    const prefixes = ["drafts/", "history/", "deleted/", "published/"];
+    const prefixes = ["drafts/", "history/", "deleted/", "published/", "replaced/"];
     const posts = await Promise.all(prefixes.map((prefix) => readAll<Post>(blobs, prefix)));
     const used = new Set([
       ...onProjects,
@@ -238,6 +271,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
 
   return {
     get,
+    readLive,
     unusedImages,
 
     /** Deletes a picture for good, if nothing uses it. */
@@ -318,8 +352,9 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
       if (needsApproval && !post.approvedAt) {
         throw new PostError(
           `${OWNER} hasn't approved this version. Ask ${OWNER} to open the draft's editUrl and press ` +
-            "“Approve this version”. Then read the post again, because approving it gives it a new " +
-            "version. Any edit takes the approval away.",
+            "“Publish now”, or to choose “Approve for Claude to publish later” in the menu there. " +
+            "Once it's approved, read the post again, because approving it gives it a new version. " +
+            "Any edit takes the approval away.",
         );
       }
       const [blocker] = findBlockers(post);
@@ -327,13 +362,17 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
 
       const owner = await ownerOf(post.slug);
       if (owner && owner !== id) throw new PostError("Another post already has that address.");
-      const addresses = [...new Set([...(await addressesOf(post)), post.slug])];
+      const before = await addressesOf(post);
+      const addresses = [...new Set([...before, post.slug])];
+      const replaced = await readLive(post);
 
       const at = new Date().toISOString();
       const firstAt = post.live?.firstAt ?? at;
       // Saving the draft first proves that this is still the version that was reviewed.
       const live = { slug: post.slug, firstAt, at };
       const saved = await write({ ...post, live, addresses }, version);
+      const undo: Replaced = { at, copy: replaced, live: post.live, addresses: before };
+      await blobs.setJSON(`replaced/${id}`, undo);
       const { title, slug, description, body } = post;
       const copy: PublishedPost = {
         id,
@@ -345,13 +384,31 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
         updatedAt: at,
         firstSlug: addresses[0],
       };
-      await blobs.setJSON(`published/${slug}`, copy);
-      await blobs.delete(`moved/${slug}`); // it may be back at an address it had before
-      for (const old of addresses.filter((address) => address !== slug)) {
-        const moved: Moved = { id, to: slug };
-        await blobs.setJSON(`moved/${old}`, moved);
-        await blobs.delete(`published/${old}`);
-      }
+      await putOnSite(copy, addresses);
+      await refreshSite();
+      return saved;
+    },
+
+    /**
+     * Undoes the publish that made this version: readers get back what they had, or the post leaves
+     * the site if it was new. The draft keeps its text. The approval goes, or an app could put
+     * straight back what I just took down.
+     */
+    async undoPublish(id: string, version: string) {
+      const { post } = await get(id);
+      const replaced: Replaced | null = await blobs.get(`replaced/${id}`, { type: "json" });
+      if (
+        !post.live ||
+        replaced?.at !== post.live.at ||
+        Boolean(replaced.live) !== Boolean(replaced.copy)
+      )
+        throw new PostError("That can't be undone any more.");
+      const { copy, live, addresses } = replaced;
+      const current = await addressesOf(post);
+      const saved = await write({ ...post, live, addresses, approvedAt: null }, version);
+      await takeOffSite(current.filter((address) => !copy || !addresses.includes(address)));
+      if (copy) await putOnSite(copy, addresses);
+      await blobs.delete(`replaced/${id}`);
       await refreshSite();
       return saved;
     },
@@ -363,10 +420,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
       const addresses = await addressesOf(post);
       const saved = await write({ ...post, live: null, approvedAt: null, addresses }, version);
       // All of them, in case an earlier move stopped halfway and left a copy behind.
-      for (const address of addresses) {
-        await blobs.delete(`published/${address}`);
-        await blobs.delete(`moved/${address}`);
-      }
+      await takeOffSite(addresses);
       await refreshSite();
       return saved;
     },
@@ -387,6 +441,7 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
       for (const key of await trash.empty()) {
         const id = key.slice("drafts/".length);
         for (const copy of await history(id)) await blobs.delete(copy.key);
+        await blobs.delete(`replaced/${id}`);
       }
     },
   };
@@ -394,10 +449,6 @@ export function openStudio(context: Pick<Context, "deploy">, author: Author) {
 
 /** A name that can't be mistaken for the parts of a key around it. */
 const nameInKey = (name: string) => encodeURIComponent(name).replaceAll("_", "%5F");
-
-/** Whether the draft has edits that aren't on the site yet. */
-export const hasUnpublishedEdits = ({ live, updatedAt }: Post) =>
-  live !== null && updatedAt > live.at;
 
 async function readAll<T>(blobs: Blobs, prefix: string): Promise<T[]> {
   const { blobs: entries } = await blobs.list({ prefix });
