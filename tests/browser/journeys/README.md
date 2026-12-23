@@ -17,6 +17,7 @@ If you add something to the site, add its journey here.
 | Someone who wants to work with me | Sees who I am without scrolling, reads the resume, and gets in touch                      | [visitor](visitor.spec.ts)                                       |
 | Guest                             | Signs the guestbook, or rewords a note that was turned away                               | [site](../site.spec.ts), [visitor](visitor.spec.ts)              |
 |                                   | Signs in with Google instead of typing a name, or changes their mind                      | [google](../google.spec.ts)                                      |
+|                                   | Deletes a note or a reply they wrote while signed in                                      | [google](../google.spec.ts)                                      |
 | Anyone on a poor connection       | Sees that something is sending, sends it once, and loses nothing                          | [visitor](visitor.spec.ts)                                       |
 | Anyone who reaches a limit        | Is told when to come back, and keeps their text                                           | [visitor](visitor.spec.ts)                                       |
 | Someone using a keyboard          | Skips the menu, signs the guestbook, and keeps their place                                | [access](access.spec.ts)                                         |
@@ -28,7 +29,7 @@ If you add something to the site, add its journey here.
 |                                   | Deletes notes and replies, blocks an agent, and closes replies                            | [site](../site.spec.ts), [replies](../replies.spec.ts)           |
 |                                   | Sees who's reading                                                                        | [stats](../stats.spec.ts)                                        |
 |                                   | Looks up what one reader or AI agent did, and deletes a reader                            | [readers](../readers.spec.ts)                                    |
-|                                   | Signs in with the password, adds a passkey, and turns the password off                    | [people](people.spec.ts)                                         |
+|                                   | Signs in with the password, adds a passkey, and turns the password off, and back on       | [people](people.spec.ts)                                         |
 |                                   | Gets around the studio on a phone, from its menu                                          | [people](people.spec.ts)                                         |
 |                                   | Makes an access token for a script, uses it, and deletes it                               | [people](people.spec.ts)                                         |
 |                                   | Invites someone, changes what they can do, sees what they did, and removes them           | [people](people.spec.ts)                                         |
