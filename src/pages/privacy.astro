@@ -1,28 +1,52 @@
 ---
+import { isGoogleOn } from "../../netlify/lib/visitors.ts";
 import Base from "../layouts/Base.astro";
 ---
 
 <Base
   title="Privacy"
   image="/cards/privacy.png"
-  description="What this site counts, what it never keeps, and how to turn counting off. There are no cookies or ads."
+  description="What this site counts, what it remembers if you say yes, and how to turn it all off. There are no ads or trackers from other companies."
 >
   <h1>Privacy</h1>
   <div class="prose sans">
     <p>
-      I count visits so I know which posts are worth writing. The numbers are only for me, they stay
-      on this site, and there are no cookies or ads.
+      I like to know who’s reading and what’s worth writing next. I count every visit without
+      knowing whose it is, and I only remember you if you say yes. It’s only to make the site
+      better. There are no ads, no trackers from other companies, and I never sell, share or buy
+      information about you.
+    </p>
+    <h2>Every visit</h2>
+    <p>
+      <strong>What’s counted:</strong> the page, the site or link you came from, the links you
+      click, and for posts, how far you read and how long you spend on each part. Your country and
+      region, and the kind of device, browser and system you use, are counted too. The place is a
+      guess from your network address, which isn’t kept.
     </p>
     <p>
-      <strong>What’s counted:</strong> the page, the site you came from, the links you click, and
-      for posts, how far you read and how long you spend on each part. Each page view is counted by
-      itself. After about two days the views are added into daily totals and deleted.
+      <strong>What isn’t:</strong> your name, or anything that connects one visit to another. After
+      about two days, the views are added into daily totals and deleted. The host, Netlify, handles
+      IP addresses to deliver pages and stop abuse.
+    </p>
+    <h2>If you say I can remember you</h2>
+    <p>
+      <strong>What’s kept:</strong> a cookie with a random number, so I can tell it’s you when you
+      come back. Under that number, from the page where you say yes, I keep each page you open,
+      when, everything counted above, and your city. If you give me your email here, in a note, a
+      reply, a message or the signup for new posts, I link it to your history.
     </p>
     <p>
-      <strong>What isn’t kept:</strong> your name, IP address, location or device, or anything that
-      connects one visit to another. The host, Netlify, handles IP addresses to deliver pages and
-      stop abuse.
+      <strong>Why, and for how long:</strong> to see what brings people back, and to know who I’m
+      writing to. The cookie lasts six months. Each visit is deleted after a year. Only I can see
+      your history. It’s stored with Netlify.
     </p>
+    <p>
+      <strong>Changing your mind:</strong> the button below deletes your history and the cookie
+      right away. The site works the same either way. To be forgotten from another device, or to
+      have your email deleted too, <a href="/message/">ask me</a>. If you’re in the EU or the UK,
+      you can also complain to your data protection authority.
+    </p>
+    <h2>What you send</h2>
     <p>
       <strong>If you write to me:</strong> guestbook notes are public and are stored with Netlify.
       When you send me a message or leave a note, it is emailed to me through Resend. Messages
@@ -40,56 +64,128 @@ import Base from "../layouts/Base.astro";
       from the site too, and you can ask me to do that at any time. The email I already got stays in
       my inbox until I delete it, and Resend may keep a copy.
     </p>
+    {isGoogleOn() && (
+      <p>
+        <strong>If you sign in with Google:</strong> it’s optional. Google gives me your name, email
+        and profile picture, and I don’t use the picture. A cookie keeps you signed in for 30 days,
+        or until you sign out, and it’s only used when you post. Nothing is stored on the site until
+        you do. Then your name shows with what you wrote, marked “via Google”, and your email is
+        kept like one you’d typed, as described above. I also keep the number Google gives your
+        account, privately, so I can tell which notes and replies are yours. It’s deleted along with
+        them. Google knows that you signed in here. You can disconnect this site in{" "}
+        <a href="https://myaccount.google.com/connections">your Google Account</a>.
+      </p>
+    )}
+    <p>
+      <strong>If you ask for new posts by email:</strong> I keep your address, when you gave it and
+      the page you were on. I haven’t started sending emails yet. The first one will ask you to
+      confirm, and each one will have a link to stop. You can ask me to delete your address at any
+      time.
+    </p>
     <p>
       <strong>If I take something down:</strong> it leaves the site right away. I keep a private
       copy for 30 days in case it was a mistake, and then it’s deleted.
     </p>
     <p>
-      <strong>If you send anything:</strong> to stop one person or agent from flooding the site, I
-      keep a scrambled form of your network address with that day’s count. It isn’t linked to what
-      you wrote, and it’s deleted the next night.
+      <strong>If you send anything, or say yes to being remembered:</strong> to stop one person or
+      agent from flooding the site, I keep a scrambled form of your network address with that day’s
+      count. It isn’t linked to what you wrote, and it’s deleted the next night.
     </p>
+    <h2>AI agents</h2>
     <p>
-      AI agents that say who they are get counted too, by name and by the page or tool they used. If
-      one proves which company it comes from, what it writes says so.
+      I keep a history of what each AI agent does here, for a year: the page or tool it used and
+      when, the name and software it says it is, the page that sent it, the country it came from,
+      and whether its company proved it was theirs. It never includes what an agent was asked.
     </p>
+    <h2>Your choices here</h2>
   </div>
-  <button type="button" id="choice" class="plain" hidden></button>
+  <div id="choices">
+    <button type="button" id="remember" class="plain" hidden></button>
+    <button type="button" id="choice" class="plain" hidden></button>
+  </div>
   <p id="status" role="status"></p>
+  <p id="copy" hidden>
+    <a href="/api/reader" download="what-is-remembered.json">
+      Download what’s kept about you
+    </a>
+  </p>
 </Base>
 
 <script>
   import { browserSaysNo, hasOptedOut, setOptedOut } from "../lib/privacy";
+  import { isRemembered, sendAnswer } from "../lib/remember";
 
-  const button = document.querySelector<HTMLButtonElement>("#choice")!;
-  const status = document.querySelector<HTMLElement>("#status")!;
+  const find = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
+  const count = find<HTMLButtonElement>("choice");
+  const remember = find<HTMLButtonElement>("remember");
+  const status = find("status");
+  let remembered = false;
 
-  function show() {
+  function describe() {
     if (browserSaysNo()) {
-      status.textContent = "Your browser asks sites not to track you, so you aren’t counted.";
-      return;
+      return remembered
+        ? "Your browser asks sites not to track you, so I keep nothing new. What I kept before is still here."
+        : "Your browser asks sites not to track you, so you aren’t counted or remembered.";
     }
-    button.hidden = false;
-    button.textContent = hasOptedOut() ? "Count me again" : "Don’t count me";
-    status.textContent = hasOptedOut()
-      ? "You aren’t counted in this browser. The choice is saved only here."
-      : "";
+    if (hasOptedOut()) {
+      return "You aren’t counted or remembered in this browser. The choice is saved only here.";
+    }
+    return remembered ? "I remember you in this browser." : "You’re counted, but not remembered.";
   }
 
-  button.addEventListener("click", () => {
+  function show() {
+    find("copy").hidden = !remembered;
+    remember.textContent = remembered ? "Forget me" : "Remember me";
+    remember.hidden = !remembered && (browserSaysNo() || hasOptedOut());
+    count.hidden = browserSaysNo();
+    count.textContent = hasOptedOut() ? "Count me again" : "Don’t count me";
+    status.textContent = describe();
+  }
+
+  async function attempt(action: () => Promise<void>) {
     try {
+      await action();
+    } catch {
+      status.textContent = "That didn’t work. Please try again.";
+    }
+  }
+
+  remember.addEventListener("click", () =>
+    attempt(async () => {
+      await sendAnswer(remembered ? "no" : "yes");
+      remembered = !remembered;
+      show();
+    }),
+  );
+  count.addEventListener("click", () =>
+    attempt(async () => {
+      // Someone who doesn't want to be counted doesn't want to be remembered either.
+      if (!hasOptedOut() && remembered) {
+        await sendAnswer("no");
+        remembered = false;
+      }
       setOptedOut(!hasOptedOut());
       show();
-    } catch {
-      status.textContent = "This browser won’t save your choice.";
-    }
+    }),
+  );
+  // Goes by what's really kept. A browser can lose someone's answer and still have their cookie.
+  attempt(async () => {
+    remembered = await isRemembered();
+    show();
   });
-  show();
 </script>
 
 <style>
   .prose {
     margin: 28px 0 32px;
+  }
+  .prose h2 {
+    margin-top: 40px;
+  }
+  #choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
   }
   #status {
     min-height: 1.65em;

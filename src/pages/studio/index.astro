@@ -2,6 +2,7 @@
 // Every post, and where people sign in. netlify/lib/passkeys.ts explains how.
 import KeyRound from "@lucide/astro/icons/key-round";
 import Plus from "@lucide/astro/icons/plus";
+import { OWNER } from "../../config";
 import Studio from "../../layouts/Studio.astro";
 ---
 
@@ -20,7 +21,7 @@ import Studio from "../../layouts/Studio.astro";
     <details>
       <summary>Use a password</summary>
       <form id="with-password">
-        <p class="hint">For Chris, until it’s turned off.</p>
+        <p class="hint">For {OWNER}, until it’s turned off.</p>
         <input type="text" value="Studio" autocomplete="username" hidden />
         <label>
           Password <input id="password" type="password" autocomplete="current-password" required />
@@ -115,16 +116,17 @@ import Studio from "../../layouts/Studio.astro";
   }
 
   async function load() {
-    const [{ posts }, account, { connections }] = await Promise.all([
-      call<{ posts: Summary[] }>("GET", "posts"),
-      call<Account>("GET", "account"),
-      call<{ connections: Connection[] }>("GET", "connections"),
-    ]);
+    // By itself, so that someone who isn't signed in finds out as soon as possible.
+    const account = await call<Account>("GET", "account");
     me = account.me;
     setRole(me.role);
     const next = nextPage();
     if (next) return location.replace(next);
 
+    const [{ posts }, { connections }] = await Promise.all([
+      call<{ posts: Summary[] }>("GET", "posts"),
+      call<{ connections: Connection[] }>("GET", "connections"),
+    ]);
     find("#no-passkey").hidden = passkeysHere(account).length > 0;
     find("#no-apps").hidden = connections.some(({ expires }) => !expires);
     showPosts(posts);

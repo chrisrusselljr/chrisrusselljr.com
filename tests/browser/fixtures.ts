@@ -3,10 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
+/** Someone who's never been here, for test.use(). They're asked whether I can remember them. */
+export const NEW_HERE = { storageState: { cookies: [], origins: [] } };
+
 export const PASSWORD = "only-ever-used-in-tests";
 /** My make-believe passkey, kept for as long as the local server's store. */
-export const PASSKEY = join(tmpdir(), "chrisrusselljr-passkey.json");
-export const CAUGHT_EMAILS = join(tmpdir(), "chrisrusselljr-caught-emails.jsonl");
+export const PASSKEY = join(tmpdir(), "site-tests-passkey.json");
+export const CAUGHT_EMAILS = join(tmpdir(), "site-tests-caught-emails.jsonl");
 
 interface Email {
   to: string;

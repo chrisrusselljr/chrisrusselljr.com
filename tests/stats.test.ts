@@ -5,10 +5,14 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import type { Context } from "@netlify/functions";
 import countAgents from "../netlify/edge-functions/count-agents.ts";
 import count from "../netlify/functions/count.mts";
+import studioAgents from "../netlify/functions/studio-agents.mts";
 import studioStats from "../netlify/functions/studio-stats.mts";
+import { agentHistory } from "../netlify/lib/agent-history.ts";
 import { nameAgent } from "../netlify/lib/agents.ts";
+import { openReplies } from "../netlify/lib/replies.ts";
 import { summarize, summarizePost } from "../netlify/lib/report.ts";
-import { openStats, recordAgentAction } from "../netlify/lib/stats.ts";
+import { recordAgentAction } from "../netlify/lib/record-agent.ts";
+import { openStats } from "../netlify/lib/stats.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
 
@@ -60,10 +64,10 @@ async function send(body: object | string, headers: Record<string, string> = {})
 test("a view sent twice counts once, with the newer numbers", async () => {
   const first = view();
   await send(first);
-  await send({ ...first, clicks: ["github.com/chrisrusselljr"] });
+  await send({ ...first, clicks: ["github.com/someone"] });
   const { views, visits, clicks } = await summarize(context, 1);
   assert.deepEqual({ views, visits }, { views: 1, visits: 1 });
-  assert.deepEqual(clicks, [{ name: "github.com/chrisrusselljr", count: 1 }]);
+  assert.deepEqual(clicks, [{ name: "github.com/someone", count: 1 }]);
 });
 
 test("following a link within the site is a view but not another visit", async () => {
@@ -130,8 +134,10 @@ test("finished days become totals, and the separate views are deleted", async ()
   assert.deepEqual({ ...after, days: [] }, { ...before, days: [] });
   const { getStore } = await import("@netlify/blobs");
   const { blobs } = await getStore("stats-preview").list();
-  assert.equal(blobs.length, 1);
-  assert.match(blobs[0].key, /^days\//);
+  assert.deepEqual(
+    blobs.map(({ key }) => key.split("/")[0]),
+    ["days", "log"],
+  );
 });
 
 test("a flood stops being saved", async () => {
@@ -170,6 +176,107 @@ test("agents opening pages are counted, and ordinary search engines aren't", asy
     "Claude / (as Markdown)",
     "Other /",
   ]);
+});
+
+test("visits are counted by place, device and campaign", async () => {
+  const geo = { country: { name: "France" }, subdivision: { name: "Brittany" }, city: "Brest" };
+  const phone =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
+  const request = new Request(`${ORIGIN}/api/count`, {
+    method: "POST",
+    headers: { origin: ORIGIN, "user-agent": phone },
+    body: JSON.stringify(view({ campaign: "spring" })),
+  });
+  await count(request, { ...context, geo } as Context);
+  await send(view({ path: "/blog/", source: undefined })); // the same visit goes on
+  const { places, devices, browsers, systems, campaigns } = await summarize(context, 1);
+  const names = [places, devices, browsers, systems, campaigns].map(([first, ...rest]) => [
+    first.name,
+    first.count,
+    rest.length,
+  ]);
+  assert.deepEqual(names, [
+    ["Brittany, France", 1, 0],
+    ["Phone", 1, 0],
+    ["Safari", 1, 0],
+    ["iOS", 1, 0],
+    ["spring", 1, 0],
+  ]);
+});
+
+test("clicks to follow me are counted by page", async () => {
+  await send(view({ path: POST, clicks: ["follow-x", "/blog/"] }));
+  const { follows } = await summarize(context, 1);
+  assert.deepEqual(follows, [{ path: POST, name: "x", count: 1 }]);
+});
+
+test("days saved before places were counted still add up", async () => {
+  const { getStore } = await import("@netlify/blobs");
+  const page = { views: 3, visits: 2, sources: { direct: 2 }, clicks: {} };
+  const today = new Date().toISOString().slice(0, 10);
+  await getStore("stats-preview").setJSON(`days/${today}`, { pages: { "/": page }, agents: {} });
+  const { views, places } = await summarize(context, 1);
+  assert.deepEqual({ views, places }, { views: 3, places: [] });
+});
+
+test("our own tests and browsers that say no aren't counted", async () => {
+  await send(view({ source: "test" }));
+  await send(view(), { "sec-gpc": "1" });
+  await send(view(), { dnt: "1" });
+  const headers = { "netlify-agent-category": "ai-agent;user", "user-agent": "Claude-User/1.0" };
+  countAgents(new Request(`${ORIGIN}/?utm_source=test`, { headers }), context as never);
+  await Promise.all(waiting);
+  const { views, agentRequests } = await summarize(context, 1);
+  assert.deepEqual({ views, agentRequests }, { views: 0, agentRequests: 0 });
+});
+
+test("each agent has a history that outlives the nightly tidying", async () => {
+  const headers = {
+    "netlify-agent-category": "ai-agent;user",
+    "user-agent": "Claude-User/1.0",
+    referer: "https://example.com/list?q=private",
+  };
+  countAgents(new Request(`${ORIGIN}/blog/a-post/`, { headers }), context as never);
+  const token = await openReplies(context).addAgent("Goose");
+  const goose = new Request(ORIGIN, {
+    headers: { "user-agent": "Claude-User/1.0", authorization: `Bearer ${token}` },
+  });
+  recordAgentAction(goose, context, "read_post", { post: "a-post", client: "goose 1.2" });
+  await Promise.all(waiting);
+
+  mock.timers.enable({ apis: ["Date"], now: Date.now() + 3 * DAY });
+  await openStats(context).closeDays();
+  const { agents } = await summarize(context, 7);
+  assert.deepEqual(
+    agents
+      .map(({ id, identity, runsOn }) => ({ id, identity, runsOn }))
+      .sort((a, b) => a.id.localeCompare(b.id)),
+    [
+      { id: "Claude", identity: "claimed", runsOn: undefined },
+      { id: "Goose / Claude", identity: "named itself", runsOn: "Claude" },
+    ],
+  );
+  const [read] = (await agentHistory(context, 7, "Goose / Claude"))!.actions;
+  assert.equal(read.post, "a-post");
+  assert.equal(read.client, "goose 1.2");
+  const [opened] = (await agentHistory(context, 7, "Claude"))!.actions;
+  assert.equal(opened.used, "/blog/a-post/");
+  assert.equal(opened.from, "example.com/list");
+  assert.ok(opened.at);
+  assert.equal(await agentHistory(context, 7, "Nobody"), null);
+
+  const remove = async (role: "owner" | "admin") => {
+    const request = new Request(`${ORIGIN}/api/studio/agents`, {
+      method: "DELETE",
+      headers: { origin: ORIGIN, cookie: await signInAs(role, context) },
+      body: JSON.stringify({ agent: "Goose / Claude" }),
+    });
+    return (await studioAgents(request, context)).status;
+  };
+  assert.equal(await remove("admin"), 403);
+  assert.equal(await remove("owner"), 200);
+  assert.equal(await agentHistory(context, 7, "Goose / Claude"), null);
+  assert.ok(await agentHistory(context, 7, "Claude"), "others stay");
 });
 
 test("only I can read the numbers", async () => {

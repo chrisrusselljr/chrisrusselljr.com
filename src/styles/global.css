@@ -176,6 +176,10 @@ label {
   color: var(--quiet);
   font-size: 15px;
 }
+label[hidden],
+button[hidden] {
+  display: none;
+}
 input,
 textarea {
   width: 100%;

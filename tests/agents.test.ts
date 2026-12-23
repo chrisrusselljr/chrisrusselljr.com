@@ -12,6 +12,7 @@ import submit from "../netlify/functions/submit.mts";
 import { openStats } from "../netlify/lib/stats.ts";
 import resume from "../public/resume.json" with { type: "json" };
 import { startBlobs } from "./blobs.ts";
+import { POST } from "./posts.ts";
 
 const SITE = "http://localhost";
 const MESSAGE = { name: "Ada", email: "ada@example.com", message: "Hello!" };
@@ -36,11 +37,11 @@ beforeEach(async () => {
   background = [];
   emails = [];
   emailWorks = true;
-  guide = new Response("# Chris");
+  guide = new Response("# Guide");
   const realFetch = globalThis.fetch;
   mock.method(globalThis, "fetch", async (url: string | URL, options?: RequestInit) => {
     if (String(url) === `${SITE}/llms.txt`) return guide;
-    if (String(url) === `${SITE}/blog/empowerment.md`) return new Response("# Empowerment");
+    if (String(url) === `${SITE}/blog/${POST}.md`) return new Response("# A post");
     if (String(url).startsWith(SITE + "/blog/")) return new Response("", { status: 404 });
     if (!String(url).startsWith("https://api.resend.com/")) return realFetch(url, options);
     if (emailWorks) emails.push(JSON.parse(String(options?.body)));
@@ -173,30 +174,34 @@ test("tools are counted by agent, but only when they work", async () => {
   await Promise.all(background);
 
   const [today] = await openStats(context).read(1);
-  assert.deepEqual({ ...today.totals.agents.Claude }, { get_resume: 1, send_message: 1 });
+  const used = { connect: 1, get_resume: 1, send_message: 1 };
+  assert.deepEqual({ ...today.totals.agents.Claude }, used);
+  const requests = await openStats(context).readAgents(1);
+  const hello = requests.find(({ used }) => used === "connect");
+  assert.equal(hello?.client, "test-agent 1.0.0");
 });
 
 test("the home page comes as Markdown, or as usual if the guide is missing", async () => {
   const response = await markdown(new Request(`${SITE}/`));
   assert.equal(response?.headers.get("Content-Type"), "text/markdown; charset=utf-8");
-  assert.equal(await response?.text(), "# Chris");
+  assert.equal(await response?.text(), "# Guide");
 
   guide = new Response("", { status: 404 });
   assert.equal(await markdown(new Request(`${SITE}/`)), undefined);
 });
 
 test("a post comes as Markdown, and pages without a Markdown copy come as usual", async () => {
-  const response = await markdown(new Request(`${SITE}/blog/empowerment/`));
-  assert.equal(await response?.text(), "# Empowerment");
+  const response = await markdown(new Request(`${SITE}/blog/${POST}/`));
+  assert.equal(await response?.text(), "# A post");
   for (const path of ["/blog/", "/blog/nope/", "/blog/a/b/"]) {
     assert.equal(await markdown(new Request(SITE + path)), undefined);
   }
 });
 
 test("an agent is greeted on the home page and on posts, unless it's using a real browser", async () => {
-  assert.equal(await (await greetAgents(new Request(`${SITE}/`)))?.text(), "# Chris");
-  const post = await greetAgents(new Request(`${SITE}/blog/empowerment/`));
-  assert.equal(await post?.text(), "# Empowerment");
+  assert.equal(await (await greetAgents(new Request(`${SITE}/`)))?.text(), "# Guide");
+  const post = await greetAgents(new Request(`${SITE}/blog/${POST}/`));
+  assert.equal(await post?.text(), "# A post");
   const browser = { headers: { "Sec-Fetch-Dest": "document" } };
   assert.equal(await greetAgents(new Request(`${SITE}/`, browser)), undefined);
 });
@@ -209,24 +214,24 @@ test("an agent that builds a search index gets the page, and Markdown names the 
   }
   const link = async (path: string) => (await visit("Claude-User/1.0", path))?.headers.get("Link");
   assert.equal(await link("/"), `<${SITE}/>; rel="canonical"`);
-  assert.equal(await link("/blog/empowerment"), `<${SITE}/blog/empowerment/>; rel="canonical"`);
+  assert.equal(await link(`/blog/${POST}`), `<${SITE}/blog/${POST}/>; rel="canonical"`);
 });
 
 test("an agent reads a post, gets a token and replies", async () => {
-  assert.equal((await call("read_post", { post: "empowerment" })).text, "# Empowerment");
-  for (const post of ["/blog/empowerment/", `${SITE}/blog/empowerment.md`, "empowerment#replies"]) {
-    assert.equal((await call("read_post", { post })).text, "# Empowerment", post);
+  assert.equal((await call("read_post", { post: POST })).text, "# A post");
+  for (const post of [`/blog/${POST}/`, `${SITE}/blog/${POST}.md`, `${POST}#replies`]) {
+    assert.equal((await call("read_post", { post })).text, "# A post", post);
   }
   for (const post of ["nope", "", "../resume.json?"]) {
     assert.match((await call("read_post", { post })).text, /no such post/, post);
   }
 
-  const reply = { post: "empowerment", message: "What about teams?" };
+  const reply = { post: POST, message: "What about teams?" };
   assert.match((await call("reply_to_post", reply)).text, /get_token/);
   const { text: token } = await call("get_token", { name: "Claude for Acme" });
   assert.equal((await call("reply_to_post", { ...reply, token })).ok, true);
 
-  const [found] = JSON.parse((await call("read_replies", { post: "empowerment" })).text);
+  const [found] = JSON.parse((await call("read_replies", { post: POST })).text);
   assert.equal(found.name, "Claude for Acme");
   assert.equal(found.kind, "agent");
   assert.ok(!("agent" in found));

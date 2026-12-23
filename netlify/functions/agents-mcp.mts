@@ -8,13 +8,36 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import type { Config, Context } from "@netlify/functions";
 import { buildAgentServer } from "../lib/agent-tools.ts";
+import { readJson } from "../lib/body.ts";
+import { recordAgentAction } from "../lib/record-agent.ts";
+
+const MAX_BODY = 20_000;
 
 export const config: Config = { path: "/agents/mcp" };
 
-export default function agentsMcp(request: Request, context: Context): Promise<Response> {
-  const handler = createMcpHandler(() => buildAgentServer(request, context), {
-    maxRequestBodySize: 20_000,
+export default async function agentsMcp(request: Request, context: Context): Promise<Response> {
+  const { method, client } = await readHello(request.clone());
+  if (method === "initialize") recordAgentAction(request, context, "connect", { client });
+
+  const handler = createMcpHandler(() => buildAgentServer(request, context, client), {
+    maxRequestBodySize: MAX_BODY,
     maxSubscriptions: 0, // Nothing here changes, and an open stream would keep the function running.
   });
   return handler.fetch(request);
+}
+
+/**
+ * What an MCP client calls itself, like "claude-code 2.1". Older clients say it once, when they
+ * connect. Newer ones never connect, and say it with every request instead.
+ */
+async function readHello(request: Request) {
+  const { method, params } = (await readJson(request, MAX_BODY)) ?? {};
+  const info = params?.clientInfo ?? params?._meta?.["io.modelcontextprotocol/clientInfo"];
+  const words = [info?.name, info?.version].filter((word) => typeof word === "string");
+  const client =
+    words
+      .join(" ")
+      .replace(/[^\w ./@-]/g, "")
+      .slice(0, 60) || undefined;
+  return { method, client };
 }

@@ -17,9 +17,11 @@ import people from "../netlify/functions/studio-people.mts";
 import posts from "../netlify/functions/studio-posts.mts";
 import replies from "../netlify/functions/studio-replies.mts";
 import { openConnections } from "../netlify/lib/connections.ts";
+import { REPLY_AS_OWNER } from "../netlify/lib/tools.ts";
 import { session } from "../netlify/lib/session.ts";
 import { startBlobs } from "./blobs.ts";
 import { makeKey, signInAs } from "./passkey.ts";
+import { DOMAIN, OWNER } from "../src/config.ts";
 
 const ORIGIN = "https://site.test";
 const PASSWORD = "only-used-in-these-tests";
@@ -337,11 +339,11 @@ test("junk is refused, not crashed on", async () => {
 });
 
 test("the live site works with and without www, and nowhere else", async () => {
-  const other = browser("https://abc--creative-centaur.netlify.app", "production");
+  const other = browser("https://abc--old-deploy.netlify.app", "production");
   assert.equal((await askForPasskey(other)).status, 403);
   assert.equal((await other.call(session, "POST", SESSION, { password: PASSWORD })).status, 403);
 
-  const [www, bare] = ["https://www.chrisrusselljr.com", "https://chrisrusselljr.com"];
+  const [www, bare] = [`https://www.${DOMAIN}`, `https://${DOMAIN}`];
   const me = browser(www, "production");
   const key = makeKey(www);
   assert.equal(await usePassword(me), 200);
@@ -405,10 +407,10 @@ test("only I can decide who gets in", async () => {
   assert.equal((await sam.call(people, "PUT", "/", { role: "admin" }, me)).status, 403);
 
   // And nobody can become a second owner, or change me.
-  const { me: chris } = await owner();
+  const { me: mine } = await owner();
   const second = { name: "Eve", role: "owner" };
-  assert.equal((await chris.call(people, "POST", "/api/studio/people", second)).status, 400);
-  assert.equal((await chris.call(people, "DELETE", "/", undefined, { id: "owner" })).status, 404);
+  assert.equal((await mine.call(people, "POST", "/api/studio/people", second)).status, 400);
+  assert.equal((await mine.call(people, "DELETE", "/", undefined, { id: "owner" })).status, 404);
 });
 
 test("a writer can write, but not change the public site", async () => {
@@ -589,8 +591,8 @@ async function connect(who: Browser, can?: string[]) {
   return { status, data, trade, token: tokens.access_token, refresh: tokens.refresh_token };
 }
 
-/** The names of the tools a token can use, or the status it was refused with. */
-async function tools(token: string) {
+/** Asks for something as an app would, or returns the status it was refused with. */
+async function askMcp(token: string, method: string, params = {}) {
   const request = new Request(`${ORIGIN}/mcp`, {
     method: "POST",
     headers: {
@@ -598,11 +600,17 @@ async function tools(token: string) {
       accept: "application/json, text/event-stream",
       "content-type": "application/json",
     },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
   const response = await mcp(request, contextFor());
   if (response.status !== 200) return response.status as never;
-  const { result } = await response.json();
+  return (await response.json()).result;
+}
+
+/** The names of the tools a token can use, or the status it was refused with. */
+async function tools(token: string) {
+  const result = await askMcp(token, "tools/list");
+  if (typeof result === "number") return result as never;
   return result.tools.map(({ name }: { name: string }) => name) as string[];
 }
 
@@ -622,12 +630,78 @@ test("someone who can't publish can't let an app do it either", async () => {
 
 test("only my own apps can answer replies as me", async () => {
   const { me } = await owner();
-  assert.ok((await tools((await connect(me)).token)).includes("reply_as_chris"));
+  assert.ok((await tools((await connect(me)).token)).includes(REPLY_AS_OWNER));
   const sam = browser();
   await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "admin"));
   const allowed = await tools((await connect(sam)).token);
   assert.ok(allowed.includes("set_who_may_reply"));
-  assert.equal(allowed.includes("reply_as_chris"), false);
+  assert.equal(allowed.includes(REPLY_AS_OWNER), false);
+});
+
+test("only an app I let can see who has access, and it learns nothing that lets anyone in", async () => {
+  const { me } = await owner();
+  const sam = browser();
+  await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "admin"));
+  const link = await invite(me, "Kim", "writer");
+  const secret = (await makeToken(me, { name: "Old script" })).data.token;
+  const everything = { can: ["draft", "publish", "moderate", "security"] };
+
+  const usual = (await connect(me)).token;
+  const theirs = (await makeToken(sam, everything)).data.token;
+  for (const token of [usual, theirs]) {
+    assert.equal((await tools(token)).includes("see_who_has_access"), false);
+    const { isError } = await askMcp(token, "tools/call", { name: "see_who_has_access" });
+    assert.equal(isError, true);
+  }
+
+  const mine = (await makeToken(me, { ...everything, name: "Mine" })).data.token;
+  const look = async () => {
+    const { content } = await askMcp(mine, "tools/call", { name: "see_who_has_access" });
+    return content[0].text as string;
+  };
+  const text = await look();
+  const seen = JSON.parse(text);
+  assert.deepEqual(seen.password, { works: false });
+  assert.deepEqual(
+    seen.people.map(({ name, role, passkeys }: Record<string, never[]>) => [
+      name,
+      role,
+      passkeys.length,
+    ]),
+    [
+      [OWNER, "owner", 1],
+      ["Sam", "admin", 1],
+    ],
+  );
+  const [boss, other] = seen.people;
+  assert.deepEqual(
+    boss.apps.map(({ name, kind }: Record<string, string>) => `${name}, ${kind}`).sort(),
+    ["Claude, app", "Mine, access token", "Old script, access token"],
+  );
+  assert.deepEqual(other.apps[0].can, ["read", "draft", "publish", "moderate"]);
+  assert.deepEqual(
+    seen.openInvites.map(({ name }: { name: string }) => name),
+    ["Kim"],
+  );
+  assert.match(seen.recentActivity[0].did, /made the access token “Mine”/);
+
+  // Not one stored key, id or hash, and none of the secrets.
+  for (const name of ["accounts-preview", "blog-preview"]) {
+    const store = getStore({ name, consistency: "strong" });
+    for (const { key } of (await store.list()).blobs) {
+      for (const part of key.split(/[/_]/).filter((part) => part.length > 30)) {
+        assert.equal(text.includes(part), false, key);
+      }
+      const kept = (await store.get(key, { type: "text" }))!;
+      for (const [word] of kept.matchAll(/[\w-]{32,}/g)) assert.equal(text.includes(word), false);
+    }
+  }
+  for (const known of [link, secret.slice(5), mine.slice(5), PASSWORD]) {
+    assert.equal(text.includes(known), false);
+  }
+
+  mock.timers.enable({ apis: ["Date"], now: Date.now() + 29 * 86_400_000 });
+  assert.deepEqual(JSON.parse(await look()).openInvites, []);
 });
 
 test("an app only gets what I tick", async () => {
@@ -659,7 +733,7 @@ test("an access token does what it was made for, until it ends, and is never kep
   const { token } = data;
   assert.match(
     emails.at(-1)!.text,
-    /Chris made the access token “Backup script” to read and draft/,
+    new RegExp(`^${OWNER} made the access token “Backup script” to read and draft`),
   );
   const allowed = await tools(token);
   assert.ok(allowed.includes("create_draft"));
@@ -805,10 +879,10 @@ test("I can see who did what", async () => {
     data.activity.map(({ who, did }: { who: string; did: string }) => `${who} ${did}`),
     [
       "Sam joined as an admin",
-      "Chris invited Sam as an admin",
-      "Chris turned off the password",
-      "Chris added a passkey",
-      "Chris signed in with the password",
+      `${OWNER} invited Sam as an admin`,
+      `${OWNER} turned off the password`,
+      `${OWNER} added a passkey`,
+      `${OWNER} signed in with the password`,
     ],
   );
 });

@@ -39,6 +39,7 @@ async function connect(page: Page, canPublish: boolean) {
   await signIn(page, `${pathname}?${asked}`);
   await expect(page.getByText("You’ll be sent back to localhost:4398")).toBeVisible(SLOW);
   await page.getByLabel("Publish and unpublish").setChecked(canPublish);
+  await expect(page.getByLabel("See who and what can get in")).not.toBeChecked();
   await page.getByLabel("Look after the guestbook").setChecked(canPublish);
   await page.getByRole("button", { name: "Allow" }).click();
   await expect(page.getByText("Back in Claude")).toBeVisible();
@@ -132,7 +133,7 @@ test("Claude adds a picture to a draft and checks how it looks, in a browser of 
   expect(command).toContain("Content-Type: image/");
   const uploaded = await own.request.post(url, {
     // Netlify's local server decodes images from base64 without having encoded them first.
-    data: readFileSync("docs/studio.png", "base64"),
+    data: readFileSync("public/images/share.png", "base64"),
     headers: { "Content-Type": "image/png" },
   });
   expect(uploaded.ok(), await uploaded.text()).toBe(true);

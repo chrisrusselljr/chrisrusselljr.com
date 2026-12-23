@@ -3,18 +3,21 @@
 // For me and other admins, each note also has a Delete button.
 import Base from "../../layouts/Base.astro";
 import BotTrap from "../../components/BotTrap.astro";
+import GoogleSignIn from "../../components/GoogleSignIn.astro";
 import SendButton from "../../components/SendButton.astro";
+import { NAME } from "../../config";
 ---
 
 <Base
   title="Guestbook"
   image="/cards/guestbook.png"
-  description="Say hi to Chris Russell Jr. Leave a thought, a tip or a joke, and read what other visitors wrote."
+  description={`Say hi to ${NAME.replace(/\.$/, "")}. Leave a thought, a tip or a joke, and read what other visitors wrote.`}
 >
   <h1>Guestbook</h1>
   <p class="intro">Stop by and say hi. A thought, a tip, a joke, anything friendly goes.</p>
 
   <form id="sign">
+    <GoogleSignIn />
     <label>
       Your name <input name="name" maxlength="60" autocomplete="name" required />
     </label>
@@ -46,7 +49,14 @@ import SendButton from "../../components/SendButton.astro";
   import { onSubmit, sendForm, toName } from "../../scripts/send";
   import { showToast } from "../../scripts/toast";
 
-  type Note = { id: string; name: string; message: string; createdAt: string; verifiedAs?: string };
+  type Note = {
+    id: string;
+    name: string;
+    message: string;
+    createdAt: string;
+    verifiedAs?: string;
+    signedIn?: boolean;
+  };
 
   const form = document.querySelector<HTMLFormElement>("#sign")!;
   const owner = document.querySelector<HTMLElement>("#owner")!;
@@ -61,7 +71,8 @@ import SendButton from "../../components/SendButton.astro";
     const item = document.createElement("li");
     const date = new Date(note.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" });
     const agent = note.verifiedAs ? `, AI agent, verified as ${note.verifiedAs}` : "";
-    item.append(el("p", note.message), el("small", `${note.name}, ${date}${agent}`));
+    const google = note.signedIn ? ", via Google" : "";
+    item.append(el("p", note.message), el("small", `${note.name}, ${date}${google}${agent}`));
     if (canModerate()) item.append(deleteButton(note, item));
     return item;
   }

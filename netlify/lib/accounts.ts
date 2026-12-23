@@ -30,12 +30,17 @@ export type Role = "owner" | "admin" | "writer";
  *   draft       write, edit and delete posts that aren't public
  *   publish     put posts on the site, and take them off
  *   moderate    delete and bring back guestbook notes and replies, block agents, and say who may reply
+ *   security    see who and what can get in, but never change it. Only I have this
  */
-export const RIGHTS = ["draft", "publish", "moderate"] as const;
+export const RIGHTS = ["draft", "publish", "moderate", "security"] as const;
 export type Right = (typeof RIGHTS)[number];
 
-export const rightsOf = ({ role }: Pick<Person, "role">): readonly Right[] =>
-  role === "writer" ? ["draft"] : RIGHTS;
+const RIGHTS_OF: Record<Role, readonly Right[]> = {
+  owner: RIGHTS,
+  admin: ["draft", "publish", "moderate"],
+  writer: ["draft"],
+};
+export const rightsOf = ({ role }: Pick<Person, "role">) => RIGHTS_OF[role];
 
 /** The id of my own account. Everyone else's is random. */
 export const OWNER_ID = "owner";

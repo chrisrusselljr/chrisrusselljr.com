@@ -47,15 +47,51 @@ import Studio from "../../layouts/Studio.astro";
     <h2>What people click</h2>
     <table id="clicks"></table>
 
+    <section id="follow" hidden>
+      <h2>Clicks to follow you</h2>
+      <p class="hint">These are clicks, not new followers.</p>
+      <table id="follows"></table>
+    </section>
+
+    <h2>Where people are</h2>
+    <p class="hint">A guess from their network, so it can be wrong.</p>
+    <table id="places"></table>
+
+    <h2>What people use</h2>
+    <div class="side-by-side">
+      <table id="devices"></table>
+      <table id="browsers"></table>
+      <table id="systems"></table>
+    </div>
+
+    <section id="campaign" hidden>
+      <h2>Campaigns</h2>
+      <p class="hint">Visits from links that end in ?utm_campaign=.</p>
+      <table id="campaigns"></table>
+    </section>
+
+    <section id="remembered" hidden>
+      <h2>Readers you can remember</h2>
+      <p class="hint">
+        People who said yes when asked. Pick one to see everything they did. Only you can see this.
+      </p>
+      <table id="readers"></table>
+    </section>
+
     <h2>AI agents</h2>
-    <p class="hint">Only agents that say who they are.</p>
+    <p class="hint">
+      Pick one to see everything it did. “Verified” means its company proved it. Others could be
+      using a name that isn’t theirs.
+    </p>
     <table id="agents"></table>
   </div>
 </Studio>
 
 <script>
   import type { PostSummary, Summary } from "../../../netlify/lib/report";
-  import { call, find, make } from "../../studio/api";
+  import type { openRemembered } from "../../../netlify/lib/remembered";
+  import { isOwner } from "../../lib/owner";
+  import { call, find, make, timeAgo } from "../../studio/api";
   import { attempt } from "../../studio/rows";
 
   const range = find<HTMLSelectElement>("#days");
@@ -153,6 +189,28 @@ import Studio from "../../layouts/Studio.astro";
     return button;
   }
 
+  type Reader = Awaited<ReturnType<ReturnType<typeof openRemembered>["list"]>>[number];
+
+  async function showRemembered() {
+    const { readers } = await call<{ readers: Reader[] }>("GET", "readers");
+    fill(
+      "#readers",
+      ["Reader", "Last here", "Days", "Pages"],
+      readers.map(({ id, emails, city, place, device, browser, last, days, views }) => {
+        const where = [city, place].filter(Boolean).join(", ") || "Somewhere";
+        const link = make("a", { href: `/studio/history/?reader=${id}` }, emails[0] ?? where);
+        const about = [emails[0] && where, `${device}, ${browser}`].filter(Boolean).join(". ");
+        return [
+          make("div", {}, link, make("small", {}, about)),
+          last ? day(last) : "",
+          number(days),
+          number(views),
+        ];
+      }),
+    );
+    find("#remembered").hidden = false;
+  }
+
   async function load() {
     const stats = await call<Summary>("GET", `stats?days=${range.value}`);
     const totals: [string, number][] = [
@@ -183,15 +241,39 @@ import Studio from "../../layouts/Studio.astro";
     fill("#sources", ["Source", "Visits"], counted(stats.sources));
     fill("#clicks", ["Link", "Clicks"], counted(stats.clicks));
     fill(
-      "#agents",
-      ["Agent", "Why it came", "Most used", "Requests"],
-      stats.agents.map(({ agent, purpose, used }) => [
-        agent,
-        purpose,
-        used[0].name,
-        number(used.reduce((sum, { count }) => sum + count, 0)),
-      ]),
+      "#follows",
+      ["Page", "Link", "Clicks"],
+      stats.follows.map(({ path, name, count }) => [path, name, number(count)]),
     );
+    find("#follow").hidden = !stats.follows.length;
+    fill("#places", ["Place", "Visits"], counted(stats.places));
+    fill("#devices", ["Device", "Visits"], counted(stats.devices));
+    fill("#browsers", ["Browser", "Visits"], counted(stats.browsers));
+    fill("#systems", ["System", "Visits"], counted(stats.systems));
+    fill("#campaigns", ["Campaign", "Visits"], counted(stats.campaigns));
+    find("#campaign").hidden = !stats.campaigns.length;
+    fill(
+      "#agents",
+      ["Agent", "Why it came", "Last here", "Requests"],
+      stats.agents.map(({ id, agent, runsOn, identity, purpose, lastAt, requests }) => {
+        const query = new URLSearchParams({ agent: id, days: range.value });
+        const about = [runsOn && runsOn !== "Other" && `on ${runsOn}`, identity]
+          .filter(Boolean)
+          .join(", ");
+        return [
+          make(
+            "div",
+            {},
+            make("a", { href: `/studio/history/?${query}` }, agent),
+            make("small", {}, about),
+          ),
+          purpose === "unknown" ? "" : purpose,
+          lastAt ? timeAgo(lastAt) : "",
+          number(requests),
+        ];
+      }),
+    );
+    if (isOwner()) await showRemembered();
     find("#status").textContent = "";
     find("#stats").hidden = false;
   }
@@ -217,7 +299,7 @@ import Studio from "../../layouts/Studio.astro";
   }
   #totals {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
     gap: 24px;
     margin: 32px 0 0;
   }
@@ -273,6 +355,17 @@ import Studio from "../../layouts/Studio.astro";
   table :global(thead th) {
     border-top: 0;
     color: var(--quiet);
+  }
+  table :global(small) {
+    display: block;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  .side-by-side {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    align-items: start;
+    gap: 12px 40px;
   }
   table :global(strong) {
     color: var(--bright);

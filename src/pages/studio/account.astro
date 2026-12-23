@@ -222,7 +222,10 @@ import Studio from "../../layouts/Studio.astro";
     find<HTMLDetailsElement>("#connect").open ||= apps.length === 0;
     find("#tokens").replaceChildren(...tokens.map(connectionRow));
     for (const box of document.querySelectorAll<HTMLInputElement>("#new-token [name=can]")) {
-      box.disabled = me.role === "writer" && box.value !== "draft";
+      const { value } = box;
+      box.disabled =
+        (value === "security" && me.role !== "owner") ||
+        (value !== "draft" && me.role === "writer");
     }
     find<HTMLInputElement>("#address").value = `${location.origin}/mcp`;
     find("#status").textContent = "";
