@@ -33,7 +33,7 @@ If you add something to the site, add its journey here.
 |                                   | Deletes notes and replies, blocks an agent, and closes replies                             | [site](../site.spec.ts), [replies](../replies.spec.ts)           |
 |                                   | Sees who's reading                                                                         | [stats](../stats.spec.ts)                                        |
 |                                   | Sees how the audience grows, and adds numbers from elsewhere                               | [growth](../growth.spec.ts)                                      |
-|                                   | Plans a launch, copies a link for a place, and sees who came from it and tried it          | [launches](../launches.spec.ts)                                  |
+|                                   | Plans a launch, copies its links and posts, and sees who came from each place and tried it | [launches](../launches.spec.ts)                                  |
 |                                   | Picks from a dropdown that opens beside its box, never over it                             | [dropdowns](../dropdowns.spec.ts)                                |
 |                                   | Looks up what one reader or AI agent did, and deletes a reader                             | [readers](../readers.spec.ts)                                    |
 |                                   | Signs in with the password, adds a passkey, and turns the password off, and back on        | [people](people.spec.ts)                                         |

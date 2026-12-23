@@ -4,6 +4,7 @@ import { z } from "zod";
 import { record } from "../accounts/activity.ts";
 import { type Caller, openConnections } from "../accounts/connections.ts";
 import { Refused } from "../accounts/studio.ts";
+import { LaunchError } from "../launches/launches.ts";
 import { findBlockers, findSuggestions } from "../posts/check.ts";
 import { hasUnpublishedEdits, openStudio, PostError, type Versioned } from "../posts/posts.ts";
 import { openStore } from "../visitors/notes.ts";
@@ -62,7 +63,7 @@ export async function answer(action: () => Promise<object>) {
   try {
     return { content: [{ type: "text" as const, text: JSON.stringify(await action()) }] };
   } catch (error) {
-    if ([PostError, Rejected, Refused].some((kind) => error instanceof kind))
+    if ([LaunchError, PostError, Rejected, Refused].some((kind) => error instanceof kind))
       return problem((error as Error).message);
     throw error;
   }

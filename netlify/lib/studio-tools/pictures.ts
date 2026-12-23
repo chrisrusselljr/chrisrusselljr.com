@@ -256,7 +256,7 @@ export function addImageTools(server: McpServer, desk: Desk) {
     "list_unused_images",
     {
       description:
-        "List the images and videos on the site that no post uses. An image in an earlier copy, a deleted " +
+        "List the images and videos on the site that no post or launch uses. An image in an earlier copy, a deleted " +
         "draft or a published post still counts as used, so a deleted draft's images only show " +
         "up here once it's gone for good, after 30 days.",
       annotations: { readOnlyHint: true },

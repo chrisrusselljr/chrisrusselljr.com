@@ -67,6 +67,56 @@ test("I plan a launch, copy a link, and see who came and tried it", async ({ pag
   await expect(page.getByText("Plan a launch, and you get a link")).toBeVisible(SLOW);
 });
 
+test("I read what's prepared for a place, change it, and copy it", async ({ page }) => {
+  test.slow();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signIn(page, "/studio/launches/");
+  await page.getByRole("button", { name: "Plan a launch" }).click(SLOW);
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  const row = page.locator("#posting > li").filter({ hasText: "Product Hunt" });
+  await expect(row).toBeVisible(SLOW);
+
+  // What my Claude does through its tools.
+  const pictures = [project.pictures!.cover.src];
+  const video = project.video!.src;
+  const saved = await page.evaluate(
+    async (post) => {
+      const launch = document.querySelector<HTMLSelectElement>("#which")!.value;
+      const body = JSON.stringify({ launch, place: "product-hunt", ...post });
+      return (await fetch("/api/studio/launches", { method: "PUT", body })).status;
+    },
+    { title: "A tagline", text: "What it is.", notes: "Post it early.", pictures, video },
+  );
+  expect(saved).toBe(200);
+  await page.reload();
+  await row.getByText("Your post").click(SLOW);
+  await expect(row.getByText("Post it early.")).toBeVisible();
+  await expect(row.getByText("9 of 60")).toBeVisible();
+  await expect(row.locator("img, video")).toHaveCount(2);
+  await expectAccessible(page);
+
+  const text = row.getByRole("textbox", { name: "Description" });
+  await text.fill("What it is, in my words.");
+  await text.blur();
+  await expect(row.getByText("Saved", { exact: true })).toBeVisible(SLOW);
+  await row.getByRole("button", { name: "Copy description for Product Hunt" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "What it is, in my words.",
+  );
+  const download = page.waitForEvent("download");
+  await row.getByRole("button", { name: "Save picture 1 for Product Hunt" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.png$/);
+  await page.reload();
+  await row.getByText("Your post").click(SLOW);
+  await expect(text).toHaveValue("What it is, in my words.");
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+  page.on("dialog", (question) => question.accept());
+  await page.getByRole("button", { name: "Remove it" }).click();
+  await expect(page.getByText("Plan a launch, and you get a link")).toBeVisible(SLOW);
+});
+
 test("the studio's menu fits on one line wherever it isn't folded", async ({ page }) => {
   test.slow();
   await signIn(page, "/studio/growth/");

@@ -12,6 +12,7 @@ import type { Caller } from "../accounts/connections.ts";
 import { addDeletedTools } from "./deleted.ts";
 import { openDesk } from "./desk.ts";
 import { addPublishingTools, addReadingTools, addWritingTools } from "./drafts.ts";
+import { addLaunchTools } from "./launches.ts";
 import { addGrowthTools, addStatsTools } from "./numbers.ts";
 import { addImageTools, addLookingTools } from "./pictures.ts";
 import { addSecurityTools } from "./security.ts";
@@ -36,7 +37,7 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
         "Then look at it with see_draft, on a desktop and a phone, and fix what looks wrong. Use " +
         `check_links and see_share_card too. Then ask ${OWNER} to press “Approve this version” in ` +
         "the studio, because publish_post refuses anything else. Drafts, notes and replies you delete can be brought back " +
-        "for 30 days with restore_deleted. You may not have every tool, because each app is given " +
+        "for 30 days with restore_deleted. To launch a project, start with get_launches. You may not have every tool, because each app is given " +
         "its own rights.",
     },
   );
@@ -54,7 +55,10 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
   if (can.includes("publish")) addPublishingTools(server, desk);
   if (can.includes("moderate")) addModerationTools(server, desk);
   if (can.includes("security")) addSecurityTools(server, desk);
-  if (isMine) addGrowthTools(server, desk);
+  if (isMine) {
+    addGrowthTools(server, desk);
+    addLaunchTools(server, desk);
+  }
   addDeletedTools(server, desk); // checks the rights itself, because each kind needs its own
   return server;
 }
