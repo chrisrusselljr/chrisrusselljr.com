@@ -31,7 +31,7 @@ export const DESCRIPTION =
   "Senior software engineer at SpaceX. I build the software that purchasing teams use.";
 /** What search results say about me. They have room for more than the line above. */
 export const SUMMARY =
-  "Senior software engineer at SpaceX. I was a buyer and a supply chain analyst. Now I build procurement software and put AI agents to work.";
+  "Senior software engineer at SpaceX. I was a buyer and a supply chain analyst. Now I build purchasing software that AI agents can use.";
 export const TOPICS = [
   "Procurement",
   "Supply chain management",
