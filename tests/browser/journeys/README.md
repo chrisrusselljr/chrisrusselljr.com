@@ -27,6 +27,7 @@ If you add something to the site, add its journey here.
 |                                      | Writes, previews and publishes, and loses nothing when offline or when Claude saves first | [studio](../studio.spec.ts), [chris](chris.spec.ts)              |
 |                                      | Deletes notes and replies, blocks an agent, and closes replies                            | [site](../site.spec.ts), [replies](../replies.spec.ts)           |
 |                                      | Sees who's reading                                                                        | [stats](../stats.spec.ts)                                        |
+|                                      | Sees how the audience grows, and adds numbers from elsewhere                              | [growth](../growth.spec.ts)                                      |
 |                                      | Looks up what one reader or AI agent did, and deletes a reader                            | [readers](../readers.spec.ts)                                    |
 |                                      | Signs in with the password, adds a passkey, and turns the password off                    | [people](people.spec.ts)                                         |
 |                                      | Gets around the studio on a phone, from its menu                                          | [people](people.spec.ts)                                         |

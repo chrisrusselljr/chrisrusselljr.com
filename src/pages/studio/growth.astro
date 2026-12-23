@@ -1,0 +1,998 @@
+---
+// How my audience grows, on the site and elsewhere. netlify/lib/growth.ts explains where it comes from.
+import Craft from "../../components/Craft.astro";
+import Studio from "../../layouts/Studio.astro";
+import { pathTo, place, STAGES } from "../../lib/flight";
+
+const today = new Date().toISOString().slice(0, 10);
+---
+
+<Studio title="Growth">
+  <h1>Growth</h1>
+  <div class="filters">
+    <label>
+      <span>Show</span>
+      <select id="days" aria-label="Show this time">
+        <option value="30">the last 30 days</option>
+        <option value="90" selected>
+          the last 90 days
+        </option>
+        <option value="365">the last year</option>
+      </select>
+    </label>
+    <label>
+      <span>for</span>
+      <select id="page" aria-label="for this page">
+        <option value="">the whole site</option>
+      </select>
+    </label>
+    <button type="button" id="add">
+      Add numbers
+    </button>
+  </div>
+  <p id="status" class="status" role="status">
+    Loading…
+  </p>
+
+  <div id="growth" hidden>
+    <section id="flight" aria-labelledby="flight-title">
+      <div class="lead">
+        <h2 id="flight-title">Following you</h2>
+        <p id="following"></p>
+        <p id="next" class="hint"></p>
+      </div>
+      <div class="sky" aria-hidden="true">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path class="ahead" d={pathTo(1)}></path>
+          <path class="flown" d={pathTo(0)}></path>
+        </svg>
+        {STAGES.map(({ craft, from }, index) => {
+          const { x, y } = place(index / (STAGES.length - 1));
+          return (
+            <div class="stage" style={`left: ${x}%; top: ${y}%`}>
+              <Craft name={craft} size={44} />
+              <span>{from >= 1000 ? `${from / 1000}K` : from}</span>
+            </div>
+          );
+        })}
+        <i id="here"></i>
+      </div>
+      <div id="audience" class="charts four"></div>
+    </section>
+
+    <section>
+      <h2>On this site</h2>
+      <p class="hint">A diamond marks a day when you published something, here or elsewhere.</p>
+      <div id="site" class="charts"></div>
+    </section>
+
+    <section>
+      <h2>How often you’re seen elsewhere</h2>
+      <div id="seen" class="charts"></div>
+      <div class="heading">
+        <h3>Your posts on LinkedIn, X and elsewhere</h3>
+        <span id="week" class="hint"></span>
+      </div>
+      <div class="wide">
+        <table id="shares"></table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Who comes back</h2>
+      <p id="returning" class="hint"></p>
+      <div class="wide">
+        <table id="weeks" class="grid"></table>
+      </div>
+      <h3>AI agents</h3>
+      <table id="agents"></table>
+    </section>
+
+    <section id="repos-section">
+      <h2>Your repositories</h2>
+      <div class="wide">
+        <table id="repos"></table>
+      </div>
+    </section>
+
+    <section id="pages-section">
+      <h2>Every page</h2>
+      <p class="hint">Pick one to see only that page.</p>
+      <div class="wide">
+        <table id="pages"></table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Where these numbers come from</h2>
+      <ul id="sources" class="box"></ul>
+      <p class="actions">
+        <button type="button" id="check" class="plain">
+          Check GitHub and Google now
+        </button>
+        <button type="button" id="download" class="plain">
+          Download as a spreadsheet
+        </button>
+      </p>
+    </section>
+  </div>
+
+  <dialog id="adding" aria-labelledby="adding-title">
+    <div class="heading">
+      <h2 id="adding-title">Add numbers</h2>
+      <button type="button" id="close" class="quiet">
+        Close
+      </button>
+    </div>
+    <p id="saved" class="hint" role="status"></p>
+
+    <form id="counts">
+      <h3>Followers</h3>
+      <div class="fields">
+        <label>
+          LinkedIn <input name="linkedin" type="number" min="0" inputmode="numeric" />
+        </label>
+        <label>
+          X <input name="x" type="number" min="0" inputmode="numeric" />
+        </label>
+        <label>
+          Day <input name="day" type="date" max={today} value={today} required />
+        </label>
+      </div>
+      <button>Save followers</button>
+    </form>
+
+    <form id="export">
+      <h3>LinkedIn’s export</h3>
+      <p class="hint">
+        On LinkedIn, open your post analytics and choose Export. The file has every day’s
+        impressions, new followers and top posts. It’s read here in your browser, and only the
+        numbers are saved.
+      </p>
+      <label>
+        The .xlsx file <input name="file" type="file" accept=".xlsx" required />
+      </label>
+      <button>Save what’s in it</button>
+    </form>
+
+    <form id="share">
+      <h3>One post</h3>
+      <div class="fields">
+        <label class="full">
+          Its address
+          <input name="url" type="url" placeholder="https://www.linkedin.com/posts/…" required />
+        </label>
+        <label>
+          What it was about <input name="about" maxlength="120" />
+        </label>
+        <label>
+          Day <input name="day" type="date" max={today} value={today} required />
+        </label>
+        <label class="full">
+          Page of your site it linked to
+          <select name="page">
+            <option value="">None</option>
+          </select>
+        </label>
+        <label>
+          Impressions or views <input name="impressions" type="number" min="0" />
+        </label>
+        <label>
+          Reactions <input name="reactions" type="number" min="0" />
+        </label>
+        <label>
+          Comments <input name="comments" type="number" min="0" />
+        </label>
+        <label>
+          Reposts <input name="reposts" type="number" min="0" />
+        </label>
+      </div>
+      <button>Save post</button>
+    </form>
+  </dialog>
+</Studio>
+
+<script>
+  import type { Growth } from "../../../netlify/lib/growth-report";
+  import { pathTo, place, progress, stageOf } from "../../lib/flight";
+  import { call, find, make, timeAgo } from "../../studio/api";
+  import { drawChart, shortDay } from "../../studio/chart";
+  import { readLinkedInExport } from "../../studio/linkedin-export";
+  import { attempt } from "../../studio/rows";
+
+  type Trend = Growth["people"]["views"];
+  type Cell = string | number | null | Node;
+
+  const range = find<HTMLSelectElement>("#days");
+  const pagePicker = find<HTMLSelectElement>("#page");
+  const dialog = find<HTMLDialogElement>("#adding");
+  const number = (value: number) => value.toLocaleString();
+  const several = (one: string, many: string) => (count: number) =>
+    `${number(count)} ${count === 1 ? one : many}`;
+  const plus = (value: number) => (value > 0 ? `+${number(value)}` : number(value));
+
+  let growth: Growth;
+
+  /** How a count compares with the same stretch of time before it. */
+  function change({ total, before, points }: Trend) {
+    if (before) {
+      const percent = Math.round(((total - before) / before) * 100);
+      return `${plus(percent)}% on the ${points.length} days before`;
+    }
+    if (before === 0) return `None in the ${points.length} days before`;
+    const first = points.findIndex((count) => count !== null);
+    return first < 0 ? "" : `Counting since ${shortDay(growth.days[first])}`;
+  }
+
+  function trendChart(
+    title: string,
+    trend: Trend,
+    count: (value: number) => string,
+    empty: string,
+  ) {
+    const isEmpty = trend.points.every((value) => value === null);
+    return drawChart({
+      title,
+      lead: isEmpty ? "–" : number(trend.total),
+      about: isEmpty ? empty : change(trend),
+      days: growth.days,
+      points: trend.points,
+      count,
+      shape: "bars",
+      events: growth.events,
+    });
+  }
+
+  function showFlight() {
+    const isWhole = !growth.page;
+    find("#flight").hidden = !isWhole;
+    if (!isWhole) return;
+    const known = growth.audience.filter(({ now }) => now !== null);
+    const total = known.reduce((sum, { now }) => sum + now!, 0);
+    const { index, stage, next } = stageOf(total);
+    find("#following").textContent = number(total);
+    const missing = growth.audience.filter(({ now }) => now === null).map(({ name }) => name);
+    find("#next").textContent = [
+      next
+        ? `You’re flying the ${stage.name.toLowerCase()}. ${number(next.from - total)} more to the ${next.name.toLowerCase()}.`
+        : "You’re flying the saucer. There’s nothing higher.",
+      missing.length ? `Not counted yet: ${missing.join(" and ")}.` : "",
+      "Someone who follows you in two places counts twice.",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    const along = progress(total);
+    find(".flown").setAttribute("d", pathTo(along));
+    const { x, y } = place(along);
+    Object.assign(find("#here").style, { left: `${x}%`, top: `${y}%` });
+    document.querySelectorAll(".stage").forEach((element, position) => {
+      element.classList.toggle("reached", position <= index);
+    });
+
+    find("#audience").replaceChildren(
+      ...growth.audience.map(({ id, name, now, asOf, gained, points }) => {
+        const byHand = id === "linkedin" || id === "x";
+        const change = gained === null ? "" : plus(gained);
+        const about = byHand && asOf ? `${change} as of ${shortDay(asOf)}`.trim() : change;
+        return drawChart({
+          title: name,
+          lead: now === null ? "–" : number(now),
+          about: now === null ? (byHand ? "Add your first number" : "Not checked yet") : about,
+          days: growth.days,
+          points,
+          count: several("follower", "followers"),
+          shape: "line",
+        });
+      }),
+    );
+  }
+
+  /** Fills a table. The first column is the row's name. A number that isn't known is a dash. */
+  function fill(selector: string, headings: string[], rows: Cell[][], empty: string) {
+    const table = find(selector);
+    if (!rows.length) {
+      table.replaceChildren(make("tbody", {}, make("tr", {}, make("td", {}, empty))));
+      return;
+    }
+    const show = (cell: Cell) =>
+      cell === null ? "–" : typeof cell === "number" ? number(cell) : cell;
+    table.replaceChildren(
+      make(
+        "thead",
+        {},
+        make(
+          "tr",
+          {},
+          ...headings.map((text) => (text ? make("th", { scope: "col" }, text) : make("td"))),
+        ),
+      ),
+      make(
+        "tbody",
+        {},
+        ...rows.map(([name, ...cells]) =>
+          make(
+            "tr",
+            {},
+            make("th", { scope: "row" }, show(name)),
+            ...cells.map((cell) => make("td", {}, show(cell))),
+          ),
+        ),
+      ),
+    );
+  }
+
+  function showShares() {
+    const { count, goal } = growth.sharesThisWeek;
+    find("#week").hidden = Boolean(growth.page);
+    find("#week").textContent =
+      count >= goal ? `${count} this week. Goal met.` : `${count} of ${goal} this week`;
+    fill(
+      "#shares",
+      ["Post", "Seen", "Reactions", "Comments", "Reposts", ""],
+      growth.shares.map(({ id, url, network, day, about, page, results }) => {
+        const remove = make("button", { type: "button", className: "quiet" }, "Remove");
+        remove.ariaLabel = `Remove ${about ?? `the ${network} post`} from ${shortDay(day)}`;
+        remove.addEventListener("click", () =>
+          attempt(async () => {
+            if (!confirm("Remove this post and its numbers from here? The post itself stays up."))
+              return;
+            await call("DELETE", "growth", { share: id });
+            await load();
+          }),
+        );
+        const link = make(
+          "a",
+          { href: url, target: "_blank", rel: "noopener" },
+          about ?? `${network} post`,
+        );
+        const small = make("small", {}, [network, shortDay(day), page].filter(Boolean).join(", "));
+        return [
+          make("div", {}, link, small),
+          results.impressions ?? null,
+          results.reactions ?? null,
+          results.comments ?? null,
+          results.reposts ?? null,
+          remove,
+        ];
+      }),
+      "None yet. Add one to see how it does beside your visits.",
+    );
+  }
+
+  function showReturns() {
+    const { people, cameBack, weeks } = growth.readers;
+    find("#returning").textContent = people
+      ? `${number(cameBack)} of ${several("reader", "readers")(people)} came on more than one day. ` +
+        `This only covers people who said you can remember them, so treat it as a sample.`
+      : "Nobody who said you can remember them has been here in this time. Everyone else is counted without being recognized, so there’s no telling if they came back.";
+    find("#weeks").hidden = !weeks.length;
+    const longest = Math.max(0, ...weeks.map(({ back }) => back.length));
+    fill(
+      "#weeks",
+      [
+        "First came in the week of",
+        "People",
+        ...Array.from({ length: longest }, (_, i) => `Week ${i + 2}`),
+      ],
+      weeks.map(({ week, people, back }) => [
+        shortDay(week),
+        people,
+        ...Array.from({ length: longest }, (_, index) => {
+          if (index >= back.length) return "";
+          const share = back[index] / people;
+          const cell = make("span", { className: "heat" }, `${Math.round(share * 100)}%`);
+          cell.style.setProperty("--share", `${Math.round(Math.min(40, share * 70))}%`);
+          cell.title = `${back[index]} of ${people} came back`;
+          return cell;
+        }),
+      ]),
+      "",
+    );
+    fill(
+      "#agents",
+      ["Assistant", "Days it came", "Requests", "Last here"],
+      growth.agentsBack.map(({ agent, days, requests, last }) => [
+        agent,
+        days,
+        requests,
+        timeAgo(last),
+      ]),
+      "None in this time.",
+    );
+  }
+
+  function showRepos() {
+    find("#repos-section").hidden = Boolean(growth.page);
+    fill(
+      "#repos",
+      ["Repository", "Stars", "Gained", "Forks", "Views", "Clones"],
+      growth.repos.map(({ name, stars, forks, views, clones }) => [
+        name,
+        stars.now,
+        stars.gained === null ? null : plus(stars.gained),
+        forks,
+        views,
+        clones,
+      ]),
+      "GitHub hasn’t been checked yet.",
+    );
+  }
+
+  function showPages() {
+    find("#pages-section").hidden = Boolean(growth.page);
+    fill(
+      "#pages",
+      ["Page", "Views", "AI agents", "Shown in Google", "Shares", "Reposts"],
+      growth.pages.map(({ path, views, agents, searchImpressions, shares, reposts }) => {
+        const button = make("button", { type: "button", className: "link" }, path);
+        button.addEventListener("click", () => {
+          pagePicker.value = path;
+          attempt(load);
+          scrollTo({ top: 0 });
+        });
+        return [
+          button,
+          views.total,
+          agents.total,
+          growth.canSee.search ? searchImpressions : null,
+          shares,
+          reposts,
+        ];
+      }),
+      "Nothing in this time.",
+    );
+  }
+
+  function showSources() {
+    const { traffic, search } = growth.canSee;
+    const about = {
+      linkedin:
+        "Entered by you, or from LinkedIn’s export. LinkedIn only lets companies read this automatically.",
+      x: "Entered by you. X charges for reading this automatically.",
+      github: traffic
+        ? "Followers, stars, forks, views and clones, four times a day."
+        : "Followers, stars and forks, four times a day. To add views and clones, set GITHUB_STATS_TOKEN in Netlify.",
+      search: search
+        ? "How often Google shows each page, four times a day. Google is two or three days behind."
+        : "Off. To turn it on, set GOOGLE_SEARCH_KEY in Netlify.",
+      email: "People who asked for new posts by email.",
+    };
+    const names = {
+      linkedin: "LinkedIn",
+      x: "X",
+      github: "GitHub",
+      search: "Google Search",
+      email: "Email signups",
+    };
+    find("#sources").replaceChildren(
+      ...growth.sources.map(({ name, checkedAt, problem }) =>
+        make(
+          "li",
+          {},
+          make("div", {}, names[name], make("small", {}, about[name])),
+          make(
+            "small",
+            { className: problem ? "problem" : "" },
+            problem ?? (checkedAt ? `Updated ${timeAgo(checkedAt)}` : "Nothing yet"),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /** Keeps the page's list up to date, without losing the one that's picked. */
+  function listPages() {
+    if (growth.page) return;
+    for (const select of [pagePicker, find<HTMLSelectElement>("#share select")]) {
+      const picked = select.value;
+      select.replaceChildren(
+        select.options[0],
+        ...growth.pages.map(({ path }) => make("option", { value: path }, path)),
+      );
+      select.value = picked;
+    }
+  }
+
+  async function load() {
+    const query = new URLSearchParams({ days: range.value });
+    if (pagePicker.value) query.set("page", pagePicker.value);
+    growth = await call<Growth>("GET", `growth?${query}`);
+    listPages();
+    showFlight();
+    find("#site").replaceChildren(
+      trendChart(
+        "Page views by people",
+        growth.people.views,
+        several("view", "views"),
+        "Nobody yet",
+      ),
+      trendChart(
+        "Requests by AI agents",
+        growth.agents,
+        several("request", "requests"),
+        "None yet",
+      ),
+    );
+    find("#seen").replaceChildren(
+      ...(growth.page
+        ? []
+        : [
+            trendChart(
+              "LinkedIn impressions",
+              growth.linkedin.impressions,
+              several("impression", "impressions"),
+              "Add LinkedIn’s export to see these",
+            ),
+          ]),
+      trendChart(
+        "Shown in Google",
+        growth.search.impressions,
+        several("time", "times"),
+        growth.canSee.search ? "Nothing yet" : "Not turned on yet",
+      ),
+    );
+    showShares();
+    showReturns();
+    showRepos();
+    showPages();
+    showSources();
+    find("#status").textContent = "";
+    find("#growth").hidden = false;
+  }
+
+  /** Every day's numbers. A day without one is left empty. */
+  function download() {
+    const columns: [string, (number | null)[]][] = [
+      ["Page views", growth.people.views.points],
+      ["Visits", growth.people.visits.points],
+      ["AI agent requests", growth.agents.points],
+      ["Google impressions", growth.search.impressions.points],
+      ["Google clicks", growth.search.clicks.points],
+      ["LinkedIn impressions", growth.linkedin.impressions.points],
+      ["LinkedIn new followers", growth.linkedin.newFollowers.points],
+      ...growth.audience.map(({ name, points }): [string, (number | null)[]] => [name, points]),
+    ];
+    const rows = [
+      ["Day", ...columns.map(([name]) => name)],
+      ...growth.days.map((day, index) => [
+        day,
+        ...columns.map(([, points]) => points[index] ?? ""),
+      ]),
+    ];
+    const file = new Blob([rows.map((row) => row.join(",")).join("\n")], { type: "text/csv" });
+    const link = make("a", { href: URL.createObjectURL(file), download: "growth.csv" });
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  /** Saves a form, says so in the dialog, and draws the page again behind it. */
+  function onSave(selector: string, save: (data: FormData) => Promise<string>) {
+    const form = find<HTMLFormElement>(selector);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const said = find("#saved");
+      const button = find<HTMLButtonElement>("button", form);
+      button.disabled = true;
+      try {
+        said.textContent = "Saving…";
+        const done = await save(new FormData(form));
+        form.reset();
+        await load();
+        said.textContent = done;
+      } catch (error) {
+        said.textContent = (error as Error).message;
+      }
+      button.disabled = false;
+      said.scrollIntoView({ block: "nearest" });
+    });
+  }
+  const typed = (data: FormData, name: string) => {
+    const value = String(data.get(name) ?? "").trim();
+    return value === "" ? undefined : value;
+  };
+  const count = (data: FormData, name: string) => {
+    const value = typed(data, name);
+    return value === undefined ? undefined : Number(value);
+  };
+
+  onSave("#counts", async (data) => {
+    const entries = (["linkedin", "x"] as const).flatMap((network) => {
+      const followers = count(data, network);
+      return followers === undefined ? [] : [{ network, day: typed(data, "day"), followers }];
+    });
+    if (!entries.length) throw new Error("Please fill in at least one of them.");
+    await call("POST", "growth", { entries });
+    return "Saved.";
+  });
+  onSave("#export", async (data) => {
+    const { entries, shares } = await readLinkedInExport(data.get("file") as File);
+    await call("POST", "growth", { entries, shares });
+    return `Saved ${several("day", "days")(entries.length)} and ${several("post", "posts")(shares.length)}.`;
+  });
+  onSave("#share", async (data) => {
+    const results = Object.fromEntries(
+      ["impressions", "reactions", "comments", "reposts"].map((name) => [name, count(data, name)]),
+    );
+    const [url, day, about, page] = ["url", "day", "about", "page"].map((name) =>
+      typed(data, name),
+    );
+    await call("POST", "growth", { shares: [{ url, day, about, page, results }] });
+    return "Saved. Add the same address again later to update it.";
+  });
+
+  find("#add").addEventListener("click", () => {
+    find("#saved").textContent = "";
+    dialog.showModal();
+  });
+  find("#close").addEventListener("click", () => dialog.close());
+  find("#download").addEventListener("click", download);
+  find("#check").addEventListener("click", ({ currentTarget }) => {
+    const button = currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    attempt(async () => {
+      await call("POST", "growth", { check: true });
+      await load();
+    }).finally(() => (button.disabled = false));
+  });
+  for (const filter of [range, pagePicker]) filter.addEventListener("change", () => attempt(load));
+  attempt(load);
+</script>
+
+<style>
+  h2 {
+    margin-top: 64px;
+    font: 400 28px/1.2 var(--serif);
+  }
+  h3 {
+    margin-top: 36px;
+  }
+  .hint {
+    margin-top: 8px;
+    color: var(--quiet);
+    font-size: 15px;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    margin-top: 22px;
+  }
+  .filters label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    font-size: 16px;
+  }
+  .filters select {
+    min-width: 0;
+    max-width: 260px;
+  }
+  .filters button {
+    margin-left: auto;
+  }
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 16px;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 18px;
+  }
+
+  /* The flight path. Its size comes from its box, so the aircraft are placed in percent. */
+  #flight h2 {
+    margin-top: 36px;
+    color: var(--quiet);
+    font: 500 15px/1.6 var(--sans);
+    letter-spacing: 0;
+  }
+  #following {
+    color: var(--bright);
+    font: 400 68px/1.05 var(--serif);
+    letter-spacing: -0.02em;
+  }
+  .lead {
+    position: relative;
+    z-index: 1;
+    max-width: 400px;
+  }
+  .sky {
+    position: relative;
+    height: 300px;
+    margin-top: -120px;
+  }
+  .sky svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .sky path {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 2;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .sky .flown {
+    stroke: var(--link);
+  }
+  .stage {
+    position: absolute;
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    translate: -50% -52px;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  .stage:not(.reached) :global(.craft) {
+    opacity: 0.45;
+    filter: grayscale(1);
+  }
+  #here {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--bg);
+    border-radius: 50%;
+    background: var(--link);
+    translate: -50% -50%;
+  }
+
+  .charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    gap: 32px 40px;
+    margin-top: 22px;
+  }
+  .charts.four {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 28px;
+  }
+  .charts :global(.chart) {
+    min-width: 0;
+    margin: 0;
+  }
+  .charts :global(figcaption) {
+    display: grid;
+  }
+  .charts :global(.name) {
+    color: var(--quiet);
+    font-size: 15px;
+  }
+  .charts :global(figcaption strong) {
+    color: var(--bright);
+    font: 400 36px/1.25 var(--serif);
+  }
+  .four :global(figcaption strong) {
+    font-size: 28px;
+  }
+  .charts :global(small) {
+    min-height: 1.6em;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  .charts :global(.plot) {
+    position: relative;
+    display: flex;
+    height: 130px;
+    margin-top: 14px;
+    border-bottom: 1px solid var(--line);
+    touch-action: pan-y;
+  }
+  .four :global(.plot) {
+    height: 64px;
+  }
+  .charts :global(.column) {
+    flex: 1;
+    align-self: end;
+    margin: 0 min(1px, 0.2%);
+    border-radius: 4px 4px 0 0;
+    background: var(--link);
+  }
+  .charts :global(.drawing) {
+    position: relative;
+    flex: 1;
+  }
+  .charts :global(.drawing svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .charts :global(.line) {
+    fill: none;
+    stroke: var(--link);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .charts :global(.wash) {
+    fill: var(--link);
+    opacity: 0.1;
+  }
+  .charts :global(.end) {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--bg);
+    border-radius: 50%;
+    background: var(--link);
+    translate: -50% -50%;
+  }
+  /* A day when I published something, here or elsewhere. */
+  .charts :global(.event) {
+    position: absolute;
+    bottom: -4px;
+    width: 7px;
+    height: 7px;
+    border: 1px solid var(--bg);
+    background: var(--bright);
+    translate: -50% 0;
+    rotate: 45deg;
+  }
+  .charts :global(.hair) {
+    position: absolute;
+    inset-block: 0;
+    width: 1px;
+    background: var(--edge);
+    pointer-events: none;
+  }
+  .charts :global(.tip) {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    z-index: 2;
+    display: grid;
+    width: max-content;
+    max-width: 240px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--raised);
+    color: var(--quiet);
+    font-size: 14px;
+    line-height: 1.45;
+    pointer-events: none;
+  }
+  .charts :global(.tip strong) {
+    color: var(--bright);
+    font-weight: 600;
+  }
+  .charts :global(.tip em) {
+    color: var(--text);
+    font-style: normal;
+  }
+  .charts :global(.ends) {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  .wide {
+    overflow-x: auto;
+  }
+  .wide :global(:is(th, td):first-child) {
+    min-width: 170px;
+  }
+  table {
+    width: 100%;
+    margin-top: 14px;
+    border-collapse: collapse;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  table :global(:is(th, td)) {
+    padding: 10px 0 10px 18px;
+    border-top: 1px solid var(--line);
+    font-weight: 400;
+    text-align: right;
+    vertical-align: baseline;
+  }
+  table :global(:is(th, td):first-child) {
+    min-width: 130px;
+    padding-left: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  table :global(thead :is(th, td)) {
+    border-top: 0;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  table :global(small) {
+    display: block;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  table :global(.link) {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--link);
+    font-weight: 400;
+    text-align: left;
+  }
+  table :global(.link:hover) {
+    text-decoration: underline;
+  }
+  .grid :global(td:has(.heat)) {
+    padding: 2px 0 2px 2px;
+  }
+  .grid :global(tr > :nth-child(2)) {
+    padding-right: 16px;
+  }
+  /* The darker, the more came back. The number says it too. */
+  .grid :global(.heat) {
+    display: block;
+    min-width: 56px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--link) var(--share), var(--panel));
+    color: var(--bright);
+  }
+  #sources :global(li > small) {
+    margin: 0;
+  }
+  #sources :global(.problem) {
+    max-width: 260px;
+    color: var(--warning);
+  }
+
+  dialog h2,
+  dialog h3 {
+    margin: 0;
+  }
+  dialog form {
+    margin: 24px 0 0;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+  }
+  dialog .hint {
+    margin: 0;
+  }
+  dialog select {
+    width: 100%;
+  }
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+  }
+  .full {
+    grid-column: 1 / -1;
+  }
+
+  @media (width < 700px) {
+    .filters button {
+      margin-left: 0;
+    }
+    .sky {
+      height: 200px;
+      margin-top: 24px;
+    }
+    .stage {
+      translate: -50% -42px;
+    }
+    .stage :global(svg) {
+      width: 32px;
+      height: 32px;
+    }
+    .charts.four {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

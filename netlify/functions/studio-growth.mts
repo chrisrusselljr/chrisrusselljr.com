@@ -1,0 +1,47 @@
+/**
+ * How my audience grows, on the site and elsewhere. Only for me.
+ *
+ *   GET    /api/studio/growth?days=90             the whole site
+ *   GET    /api/studio/growth?days=90&page=/x/    one page
+ *   POST   /api/studio/growth    { entries?, shares? }    numbers I typed in or took from an export
+ *   POST   /api/studio/growth    { check: true }          asks GitHub and Google Search now
+ *   DELETE /api/studio/growth    { share }                removes a post from elsewhere
+ */
+import type { Config, Context } from "@netlify/functions";
+import { z } from "zod";
+import type { Me } from "../lib/auth.ts";
+import { collect } from "../lib/collect.ts";
+import { Entry, openGrowth, Share } from "../lib/growth.ts";
+import { describeGrowth, GrowthRequest } from "../lib/growth-report.ts";
+import { fail, reply } from "../lib/reply.ts";
+import { mustBeOwner, signedInOnly } from "../lib/studio.ts";
+
+export const config: Config = { path: "/api/studio/growth" };
+
+const Added = z.object({
+  check: z.boolean().default(false),
+  entries: z.array(Entry).max(1000).default([]), // an export has up to a year of days
+  shares: z.array(Share).max(200).default([]),
+});
+const Removed = z.object({ share: z.string().regex(/^[\da-f]{16}$/) });
+
+export default signedInOnly(async (request: Request, context: Context, me: Me) => {
+  mustBeOwner(me);
+  if (request.method === "GET") {
+    const query = new URL(request.url).searchParams;
+    return reply(await describeGrowth(context, GrowthRequest.parse(Object.fromEntries(query))));
+  }
+  const growth = openGrowth(context);
+  if (request.method === "POST") {
+    const { check, entries, shares } = Added.parse(await request.json());
+    if (entries.length) await growth.enter(entries);
+    if (shares.length) await growth.addShares(shares);
+    if (check) await collect(context);
+    return reply({ ok: true });
+  }
+  if (request.method === "DELETE") {
+    await growth.removeShare(Removed.parse(await request.json()).share);
+    return reply({ ok: true });
+  }
+  return fail(405, "Not allowed.");
+});

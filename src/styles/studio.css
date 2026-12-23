@@ -101,7 +101,7 @@ body.studio {
 }
 
 /* The dot that the public site's menu has too. */
-@media (width >= 700px) {
+@media (width >= 780px) {
   #links a {
     position: relative;
   }
@@ -118,7 +118,7 @@ body.studio {
 }
 
 /* On a phone, the links open from a button. Before someone signs in, there's only one to show. */
-@media (width < 700px) {
+@media (width < 780px) {
   .bar #menu {
     display: inline-flex;
     min-height: 44px;
