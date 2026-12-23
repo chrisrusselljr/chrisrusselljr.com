@@ -31,7 +31,7 @@ jobs:
           npm run setup --
           --name "Grace Hopper" --first-name Grace --site www.example.com --email grace@example.com
           --job "Software engineer" --company "Compilers" --company-site example.org
-          --linkedin linkedin.com/in/example --github github.com/example
+          --linkedin linkedin.com/in/example --x x.com/example --github github.com/example
       - name: Nothing of mine is left
         run: "! grep -rnIiE 'chris|russell|spacex|procure|supply chain' src public netlify tests package.json"
       - name: Formatting and types

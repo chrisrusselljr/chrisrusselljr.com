@@ -111,3 +111,15 @@ for (const path of PAGES) {
     expect(bytes / 1024).toBeLessThan(300);
   });
 }
+
+// Here because the build rewrites the styles, and once turned this off without the local server showing it.
+test("the timeline's line draws itself as the page scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 500 });
+  await page.goto(site);
+  const row = page.locator("dl > div:not(:last-child)").last();
+  const drawn = () =>
+    row.evaluate((element) => new DOMMatrix(getComputedStyle(element, "::after").transform).d);
+  expect(await drawn()).toBe(0);
+  await row.evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await expect.poll(drawn).toBe(1);
+});

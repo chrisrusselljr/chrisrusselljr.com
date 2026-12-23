@@ -25,9 +25,10 @@ flowchart LR
   the studio, except decide who gets in.
 - **Claude can build a whole post.** It can use all the formatting that the editor has, and copy
   pictures to the site from a file or a web address. Then it can look at the draft as readers will
-  see it, and bring back an earlier version.
+  see it, see how its link looks when shared, check its links, compare it with the published post,
+  and bring back an earlier version.
 - **Deleting can be undone** for 30 days: drafts, notes and replies are set aside first, and Claude can
-  bring them back.
+  bring them back. A picture can only be deleted when nothing uses it, and that's for good.
 - **Working together:** Claude's changes appear while the post is open, with a note about what to look
   at. Earlier versions are kept, so either of us can change anything without losing the other's work.
 - **Why not a ready-made CMS?** The ones that save to Git would put drafts in this public repository.
