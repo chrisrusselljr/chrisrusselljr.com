@@ -24,7 +24,8 @@ flowchart LR
 - **Signing in isn't a yes to being remembered.** That's a box of its own, never ticked for them, and not
   shown to someone who said no. [Who's reading](stats.md) has the rest.
 - **People can delete what they wrote** while they're signed in. Google's number for their account says
-  what's theirs. It's kept apart from the note or reply, and nobody is shown it.
+  what's theirs. It's kept apart from the note or reply. Only someone who links their account sees it, in
+  the copy of what's kept about them.
 - **It doesn't prove who someone is,** because a Google account can have any name. An account with my name
   is turned away unless it has my address too.
 
