@@ -48,7 +48,7 @@ export default defineConfig({
       GOOGLE_SIGN_IN_SECRET: "not-a-real-secret",
       CAUGHT_EMAILS,
       NODE_OPTIONS:
-        "--import ./tests/browser/catch-email.mjs --import ./tests/browser/build-once.mjs",
+        "--import ./tests/browser/catch-email.mjs --import ./tests/browser/build-once.mjs --import ./tests/browser/keep-cookies.mjs",
     },
   },
 });

@@ -13,16 +13,28 @@ flowchart LR
 
 - **It's apart from the studio.** A visitor's sign-in has its own cookie and its own kind of token, so it
   can't open the studio, even with my own email address.
-- **Nothing is stored** until someone posts or asks to be remembered. The name, email and picture stay in
-  a cookie in their browser, which scripts can't read, for 30 days or until they sign out.
+- **People stay signed in until they sign out,** and the text beside the button says so. The name, email
+  and picture stay in a cookie in their browser, which scripts can't read. It lasts a year and is renewed
+  about once a week when they visit, because browsers don't keep a cookie much longer than that. A sign-in
+  from when the privacy page said 30 days still ends after 30 days.
+- **Nothing is stored on the site** until someone posts or says yes to being remembered.
 - **Visitors' pages load nothing from Google.** The button is a link, and the server does the rest. Their
   own picture in the menu comes by way of this site. Only the studio loads the pictures of people who
   linked their account from Google.
 - **It fills in what they'd type.** Being signed in shows in the menu on every page, with a way to sign
   out. The message form and the signup for new posts start with their name and email, which they can
   change.
-- **Signing in isn't a yes to being remembered.** That's a box of its own, never ticked for them, and not
-  shown to someone who said no. [Who's reading](stats.md) has the rest.
+- **Signing in isn't a yes to being remembered.** Only the notice asks that:
+
+  | Their answer to the notice               | Signed in until they sign out | Visits kept | Google account linked |
+  | ---------------------------------------- | ----------------------------- | ----------- | --------------------- |
+  | Yes                                      | Yes                           | Yes         | Yes                   |
+  | Yes, from before the notice named Google | Yes                           | Yes         | Only if it was before |
+  | No, or none yet                          | Yes                           | No          | No                    |
+
+  If someone signs in where the history belongs to another account, this browser lets go of that history
+  and the notice asks again. [Who's reading](stats.md) has the rest.
+
 - **People can delete what they wrote** while they're signed in. Google's number for their account says
   what's theirs. It's kept apart from the note or reply. Only someone who links their account sees it, in
   the copy of what's kept about them.
