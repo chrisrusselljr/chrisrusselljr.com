@@ -12,12 +12,21 @@ export function keepTick(isTicked: boolean) {
   else sessionStorage.removeItem(KEY);
 }
 
+/** Whether the box was ticked. It's dropped first, so an old tick can't count for a later sign-in. */
+function takeTick() {
+  try {
+    const wasTicked = sessionStorage.getItem(KEY) !== null;
+    keepTick(false);
+    return wasTicked;
+  } catch {
+    return false; // without storage, there was never a tick
+  }
+}
+
 /** Links the account if they ticked the box and then signed in. After a Cancel, nothing happens. */
 export async function finishTick(hasJustSignedIn: boolean) {
-  if (!mayAskAgain()) return;
-  const wasTicked = sessionStorage.getItem(KEY) !== null;
-  keepTick(false);
-  if (!wasTicked || !hasJustSignedIn) return;
+  const wasTicked = takeTick();
+  if (!wasTicked || !hasJustSignedIn || !mayAskAgain()) return;
   try {
     await sendAnswer("yes", { account: true });
     showToast("You’re signed in, and I’ll remember you.");
