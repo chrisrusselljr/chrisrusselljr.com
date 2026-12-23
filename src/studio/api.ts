@@ -25,8 +25,12 @@ export interface Draft {
 export interface PostState {
   post: Draft;
   version: string;
-  /** Whether a published post has changes that aren't on the site yet. */
-  edited: boolean;
+  /** How many changes to a published post aren't on the site yet. */
+  changes: number;
+  /** Whether nothing is missing. */
+  isReady: boolean;
+  /** Whether it's waiting for whoever is signed in to publish it. */
+  needsYou: boolean;
   blockers: string[];
   suggestions: string[];
 }

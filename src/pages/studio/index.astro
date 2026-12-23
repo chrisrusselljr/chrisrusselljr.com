@@ -1,5 +1,6 @@
 ---
 // Every post, and where people sign in. netlify/lib/accounts/passkeys.ts explains how.
+import CircleAlert from "@lucide/astro/icons/circle-exclamation-point";
 import KeyRound from "@lucide/astro/icons/key-round";
 import Plus from "@lucide/astro/icons/plus";
 import { OWNER } from "../../config";
@@ -48,9 +49,17 @@ import Studio from "../../layouts/Studio.astro";
       <a href="/studio/account/#apps">Connect Claude</a> to draft posts here from any of your chats.
     </p>
 
+    <section id="needs-you" aria-labelledby="needs-you-title" hidden>
+      <h2 id="needs-you-title">
+        <CircleAlert size={18} aria-hidden="true" />
+        Needs you
+      </h2>
+      <ul id="waiting" class="rows"></ul>
+    </section>
+
     <h2>Drafts</h2>
     <p id="no-drafts" class="hint">
-      Nothing in progress. Drafts stay private to people who can sign in.
+      Nothing here. Drafts stay private to people who can sign in.
     </p>
     <ul id="drafts" class="rows"></ul>
 
@@ -65,19 +74,31 @@ import Studio from "../../layouts/Studio.astro";
 <script>
   import { setRole } from "../../lib/owner";
   import { curlQuotes } from "../../lib/text";
-  import { call, type Draft, find, make, SignedOut, timeAgo } from "../../studio/api";
+  import {
+    call,
+    type Draft,
+    find,
+    make,
+    type PostState,
+    SignedOut,
+    timeAgo,
+  } from "../../studio/api";
   import type { Connection } from "../../studio/connections";
   import { type Account, passkeysHere, signIn, type SignedIn } from "../../studio/passkeys";
   import { attempt, removeButton } from "../../studio/rows";
 
-  type Summary = Omit<Draft, "body"> & { edited: boolean };
+  type Summary = Omit<Draft, "body"> & Pick<PostState, "changes" | "isReady" | "needsYou">;
 
   const status = find("#status");
   let me: SignedIn["me"];
 
-  function postRow({ id, title, description, note, editedBy, updatedAt, live, edited }: Summary) {
+  function postRow(post: Summary) {
+    const { id, title, description, note, editedBy, updatedAt, live, changes } = post;
     const about = [`${editedBy === me.name ? "You" : editedBy} edited ${timeAgo(updatedAt)}`];
-    if (live && edited) about.push("has changes that aren’t on the site yet");
+    if (changes)
+      about.push(`${changes === 1 ? "1 change isn’t" : `${changes} changes aren’t`} live yet`);
+    else if (!live && post.needsYou) about.push(post.isReady ? "ready to publish" : "not finished");
+    if (post.approvedAt && (changes || !live)) about.push("approved for Claude to publish");
     if (note) about.push("has a note");
     const link = make(
       "a",
@@ -98,8 +119,12 @@ import Studio from "../../layouts/Studio.astro";
   }
 
   function showPosts(posts: Summary[]) {
-    const drafts = posts.filter(({ live }) => !live);
-    const published = posts.filter(({ live }) => live);
+    const waiting = posts.filter(({ needsYou }) => needsYou);
+    const others = posts.filter(({ needsYou }) => !needsYou);
+    const drafts = others.filter(({ live }) => !live);
+    const published = others.filter(({ live }) => live);
+    find("#waiting").replaceChildren(...waiting.map(postRow));
+    find("#needs-you").hidden = !waiting.length;
     find("#drafts").replaceChildren(...drafts.map(postRow));
     find("#published").replaceChildren(...published.map(postRow));
     find("#no-drafts").hidden = drafts.length > 0;
@@ -203,6 +228,12 @@ import Studio from "../../layouts/Studio.astro";
   header h1 {
     flex: 1;
   }
+  #needs-you-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--warning);
+  }
   ul :global(a) {
     flex: 1;
     min-width: 0;
@@ -214,6 +245,9 @@ import Studio from "../../layouts/Studio.astro";
     display: block;
     color: var(--bright);
     font: 500 21px/1.4 var(--serif);
+  }
+  ul :global(a small) {
+    display: block;
   }
   ul :global(a:hover strong) {
     color: var(--link);

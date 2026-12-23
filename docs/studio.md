@@ -28,8 +28,14 @@ flowchart LR
   pictures and videos to the site from a file or a web address. Then it can look at the draft as
   readers will see it, see how its link looks when shared, check its links, compare it with the
   published post, and bring back an earlier version.
-- **Only I approve.** Claude can publish a post only after I press "Approve this version" in the studio,
-  and any edit takes that away. No tool can approve, and neither can anyone else I let in.
+- **A post says whether it needs me.** A bar at the top of the editor says if changes are waiting, if
+  everything is live, or if I've approved it. "See what changed" marks the differences from the live
+  version, and the posts list starts with what needs me.
+- **"Publish now" is one press.** It publishes what's on screen and nothing else. If the post changed in
+  the meantime, it shows me what's new instead. "Undo" gives readers back what they had before.
+- **Only I approve.** Claude can publish a post only after I choose "Approve for Claude to publish later"
+  in the editor's menu, and any edit takes that away. So does undoing a publish. No tool can approve,
+  and neither can anyone else I let in.
 - **Search engines hear about it** when a post goes up. [IndexNow](https://www.indexnow.org) tells Bing and
   others, and Google gets the sitemap again once [it's connected](growth.md). Previews tell nobody.
 - **Pictures that move** stay that way: GIF, and animated WebP and PNG.

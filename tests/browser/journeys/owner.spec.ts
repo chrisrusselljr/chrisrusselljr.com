@@ -56,7 +56,7 @@ test("what I type while offline is saved once I'm back", async ({ page, context 
   await expect(status).toContainText("check your connection");
 
   await context.setOffline(false);
-  await expect(status).toHaveText("Draft saved");
+  await expect(status).toHaveText("Saved");
   await page.reload();
   await expect(title).toHaveValue("Written on a plane");
 });

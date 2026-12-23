@@ -29,7 +29,9 @@ If you add something to the site, add its journey here.
 | Me                                | Signs in, after a wrong password, too many tries or a lost connection                      | [owner](owner.spec.ts)                                           |
 |                                   | Comes back to the same page when a sign-in runs out, and signs out                         | [owner](owner.spec.ts)                                           |
 |                                   | Writes, previews and publishes, and loses nothing when offline or when Claude saves first  | [studio](../studio.spec.ts), [owner](owner.spec.ts)              |
-|                                   | Approves a version for Claude to publish, and moves a post to a new address                | [moving](../moving.spec.ts)                                      |
+|                                   | Sees that a draft needs me and what changed, publishes it, and undoes that                 | [needs-you](../needs-you.spec.ts)                                |
+|                                   | Approves a version for Claude to publish, or takes a post down                             | [needs-you](../needs-you.spec.ts)                                |
+|                                   | Moves a post to a new address                                                              | [moving](../moving.spec.ts)                                      |
 |                                   | Deletes notes and replies, blocks an agent, and closes replies                             | [site](../site.spec.ts), [replies](../replies.spec.ts)           |
 |                                   | Sees who's waiting for an answer, fixes a suggested reply, and sends it                    | [replies](../replies.spec.ts)                                    |
 |                                   | Sees who's reading                                                                         | [stats](../stats.spec.ts)                                        |
