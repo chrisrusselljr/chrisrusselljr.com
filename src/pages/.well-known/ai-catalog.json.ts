@@ -3,6 +3,7 @@
  * This is a young standard that few agents check yet.
  */
 import type { APIRoute } from "astro";
+import { DOMAIN } from "../../config.ts";
 import { MCP_PATH } from "../../public-mcp.ts";
 
 export const GET: APIRoute = ({ site }) =>
@@ -10,7 +11,7 @@ export const GET: APIRoute = ({ site }) =>
     specVersion: "1.0",
     entries: [
       {
-        identifier: "urn:air:chrisrusselljr.com:mcp:public",
+        identifier: `urn:air:${DOMAIN}:mcp:public`,
         type: "application/mcp-server-card+json",
         url: new URL(`${MCP_PATH}/server-card`, site),
       },

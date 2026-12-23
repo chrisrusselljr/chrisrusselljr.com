@@ -1,5 +1,6 @@
 /** Shared by the studio's functions: who may do what, and turning mistakes into replies. */
 import type { Context } from "@netlify/functions";
+import { OWNER } from "../../src/config.ts";
 import { ZodError } from "zod";
 import { type Right, rightsOf } from "./accounts.ts";
 import { isSameOrigin, type Me, whoIs } from "./auth.ts";
@@ -51,12 +52,12 @@ export function signedInOnly(handler: SignedInHandler): Handler {
 
 export function mustHave({ person }: Me, right: Right) {
   if (!rightsOf(person).includes(right))
-    throw new Refused(403, "Ask Chris to do that. You can write drafts.");
+    throw new Refused(403, `Ask ${OWNER} to do that. You can write drafts.`);
 }
 
 /** For deciding who gets in. */
 export function mustBeOwner({ person }: Me) {
-  if (person.role !== "owner") throw new Refused(403, "Only Chris can do that.");
+  if (person.role !== "owner") throw new Refused(403, `Only ${OWNER} can do that.`);
 }
 
 /** For anything that lets someone or something in. A borrowed, unlocked laptop isn't enough. */
