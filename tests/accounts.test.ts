@@ -664,11 +664,12 @@ test("my own app can ask every source for new numbers, and hears what went wrong
 
   const { content, isError } = await askMcp(token, "tools/call", { name: "check_growth" });
   assert.ok(!isError, content[0].text);
-  const { sources } = JSON.parse(content[0].text);
+  const { sources, canSee } = JSON.parse(content[0].text);
   const problemOf = (name: string) =>
     sources.find((source: { name: string }) => source.name === name).problem;
   assert.match(problemOf("github"), /didn’t answer/);
   assert.equal(problemOf("email"), null);
+  assert.equal(canSee.search, false, "there's no key for it here");
 });
 
 test("only an app I let can see who has access, and it learns nothing that lets anyone in", async () => {

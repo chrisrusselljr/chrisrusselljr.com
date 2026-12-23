@@ -60,8 +60,8 @@ export function addGrowthTools(server: McpServer, { context, can, did }: Desk) {
     {
       description:
         "Ask GitHub, Google Search, LinkedIn and X for new numbers now, instead of waiting for the " +
-        "next of the four checks a day. Says when each was last read and what went wrong, if " +
-        "anything did. X costs money, so it's read once a day at most. Then use get_growth to see " +
+        "next of the four checks a day. Says when each last got numbers and what went " +
+        "wrong, if anything did. False in canSee means it isn't set up. X costs money, so it's read once a day at most. Then use get_growth to see " +
         "the numbers.",
       annotations: { destructiveHint: false },
     },
@@ -69,7 +69,8 @@ export function addGrowthTools(server: McpServer, { context, can, did }: Desk) {
       answer(async () => {
         await collect(context);
         await did("checked for new growth numbers");
-        return { sources: (await describeGrowth(context, GrowthRequest.parse({}))).sources };
+        const { sources, canSee } = await describeGrowth(context, GrowthRequest.parse({}));
+        return { sources, canSee };
       }),
   );
 
