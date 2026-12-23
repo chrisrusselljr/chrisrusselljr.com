@@ -37,6 +37,8 @@ interface Slot {
   from: string;
   to: string;
   value: number | null;
+  /** Days in it without a number, which make its sum too low. */
+  missing: number;
 }
 
 function toSlots({ days, points, shape }: Chart): Slot[] {
@@ -47,7 +49,12 @@ function toSlots({ days, points, shape }: Chart): Slot[] {
     const start = Math.max(0, end - size);
     const known = points.slice(start, end).filter((value) => value !== null);
     const value = known.length ? known.reduce((sum, count) => sum + count, 0) : null;
-    slots.unshift({ from: days[start], to: days[end - 1], value });
+    slots.unshift({
+      from: days[start],
+      to: days[end - 1],
+      value,
+      missing: end - start - known.length,
+    });
   }
   return slots;
 }
@@ -107,7 +114,11 @@ export function drawChart(chart: Chart) {
       slot.from === slot.to
         ? shortDay(slot.from)
         : `${shortDay(slot.from)} to ${shortDay(slot.to)}`;
-    const value = slot.value === null ? "No number" : count(slot.value);
+    const days = slot.missing === 1 ? "1 day" : `${slot.missing} days`;
+    const value =
+      slot.value === null
+        ? "No number"
+        : count(slot.value) + (slot.missing ? `, with ${days} missing` : "");
     return { when, value, happened: eventsIn(slot).map(({ what }) => what) };
   };
 

@@ -18,7 +18,7 @@ export async function readLinkedInExport(file: Blob): Promise<LinkedInExport> {
   const engagement = find(/^engagement/i);
   const followers = find(/^followers/i);
   const top = find(/^top posts/i);
-  const readDay = dayReader([...engagement, ...followers, ...top].flat());
+  const readDay = dayReader([...engagement, ...followers].flat(), top.flat());
 
   const days = new Map<string, Entry>();
   const entryFor = (day: string) => {
@@ -93,11 +93,24 @@ function readCount(cell = "") {
 
 /**
  * Dates are like 12/22/2026, but some countries put the day first. If any first number is over 12, it's
- * a day. They can also be a count of days since 1900, which is how spreadsheets save them.
+ * a day. If that doesn't settle it, the right way is the one that puts the counted days next to each
+ * other. They can also be a count of days since 1900, which is how spreadsheets save them.
  */
-function dayReader(cells: string[]) {
+function dayReader(counted: string[], others: string[]) {
   const split = (cell: string) => cell.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  const isDayFirst = cells.some((cell) => Number(split(cell)?.[1]) > 12);
+  const dates = counted.flatMap((cell) => {
+    const parts = split(cell);
+    return parts ? [parts.slice(1).map(Number)] : [];
+  });
+  const spread = (time: (parts: number[]) => number) => {
+    const times = dates.map(time);
+    return Math.max(...times) - Math.min(...times);
+  };
+  const isDayFirst =
+    [...counted, ...others].some((cell) => Number(split(cell)?.[1]) > 12) ||
+    (dates.every(([, second]) => second <= 12) &&
+      spread(([day, month, year]) => Date.UTC(year, month - 1, day)) <
+        spread(([month, day, year]) => Date.UTC(year, month - 1, day)));
   return (cell = "") => {
     if (/^\d{4}-\d\d-\d\d/.test(cell)) return cell.slice(0, 10);
     if (/^\d{5}(\.\d+)?$/.test(cell)) {

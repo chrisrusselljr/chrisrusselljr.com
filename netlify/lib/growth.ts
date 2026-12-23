@@ -105,10 +105,14 @@ export function openGrowth(site: Site) {
       return Object.fromEntries(entries) as Record<SourceName, Source>;
     },
 
-    /** Adds numbers to a source. A newer number for the same day takes the place of the older one. */
-    async save(name: SourceName, numbers: Source["numbers"]) {
+    /**
+     * Adds numbers to a source. A newer number for the same day takes the place of the older one.
+     * With a problem, these are only what could be read.
+     */
+    async save(name: SourceName, numbers: Source["numbers"], problem?: string) {
       await change<Source>(`sources/${name}`, { numbers: {} }, (source) => ({
         checkedAt: new Date().toISOString(),
+        ...(problem && { problem }),
         numbers: {
           ...source.numbers,
           ...Object.fromEntries(
@@ -192,9 +196,9 @@ function idOf(url: string) {
 
 function networkOf(url: string) {
   const host = new URL(url).hostname.replace(/^www\./, "");
-  if (host.endsWith("linkedin.com")) return "LinkedIn";
+  if (/(^|\.)linkedin\.com$/.test(host)) return "LinkedIn";
   if (/^(mobile\.)?(x|twitter)\.com$/.test(host)) return "X";
   if (host === "news.ycombinator.com") return "Hacker News";
-  if (host.endsWith("reddit.com")) return "Reddit";
+  if (/(^|\.)reddit\.com$/.test(host)) return "Reddit";
   return host;
 }

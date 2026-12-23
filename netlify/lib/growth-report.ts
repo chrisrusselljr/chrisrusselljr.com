@@ -9,7 +9,9 @@ import { type AgentRequest, openStats, sum, type Totals } from "./stats.ts";
 const DAY = 86_400_000;
 /** How many weeks of newcomers are followed, and for how long. */
 const WEEKS = 8;
-/** What I aim for, from the growth plan. */
+/** With fewer readers than this, a count could give away what one of them did. */
+const SMALLEST_GROUP = 5;
+/** How often I aim to post elsewhere. */
 const SHARES_A_WEEK = 2;
 
 export const GrowthRequest = z.object({
@@ -26,9 +28,13 @@ export type GrowthRequest = z.infer<typeof GrowthRequest>;
 /** A count for each day, and the same stretch of time just before. A day that wasn't counted is null. */
 interface Trend {
   points: (number | null)[];
-  total: number;
-  /** Null when I wasn't counting yet for all of that time, so there's nothing fair to compare. */
-  before: number | null;
+  /** Null when none of these days has a number. */
+  total: number | null;
+  /**
+   * As many days as were counted, from just before. Null when a day is missing from either, because
+   * then there's nothing fair to compare.
+   */
+  before: { days: number; total: number } | null;
 }
 
 /** Something that's counted as a total, like followers. A day nobody looked is null. */
@@ -48,14 +54,21 @@ function spanOf(numbers: Days) {
   return { from: known[0] as string | undefined, to: known.at(-1) ?? "" };
 }
 
+/** Adds up the numbers there are. Null when there are none, which isn't the same as zero. */
+function sumKnown(numbers: (number | null | undefined)[]) {
+  const known = numbers.filter((number) => typeof number === "number");
+  return known.length ? sum(known) : null;
+}
+
 const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 
 export async function describeGrowth(context: Context, { days: length, page }: GrowthRequest) {
   const growth = openGrowth(context);
   const stats = openStats(context);
+  const requestDays = Math.min(length * 2, 365);
   const [daily, requests, sources, shares, visitors, posts] = await Promise.all([
     stats.read(length * 2),
-    stats.readAgents(Math.min(length * 2, 365)),
+    stats.readAgents(requestDays),
     growth.readSources(),
     growth.listShares(),
     openRemembered(context).listDays(page),
@@ -74,11 +87,14 @@ export async function describeGrowth(context: Context, { days: length, page }: G
       from !== undefined && day >= from && day <= to ? (numbers[day] ?? missing) : null,
     );
     const [earlier, recent] = [points.slice(0, length), points.slice(length)];
-    const total = (some: (number | null)[]) => sum(some.map((count) => count ?? 0));
+    // The latest numbers can be a few days late, so only the days up to the last one are compared.
+    const counted = recent.slice(0, recent.findLastIndex((count) => count !== null) + 1);
+    const before = earlier.slice(length - counted.length);
+    const isFair = counted.length > 0 && ![...before, ...counted].includes(null);
     return {
       points: recent,
-      total: total(recent),
-      before: earlier.every((count) => count !== null) ? total(earlier) : null,
+      total: sumKnown(recent),
+      before: isFair ? { days: before.length, total: sumKnown(before)! } : null,
     };
   };
   const today = days.at(-1)!;
@@ -104,7 +120,10 @@ export async function describeGrowth(context: Context, { days: length, page }: G
   );
 
   const agentsByPage = countAgents(requests);
-  const agentsOf = (path: string) => trend(agentsByPage.get(path) ?? {}, agentsSpan);
+  // Requests are only kept for a year, so there's nothing to say about a page's agents before that.
+  const agentsFrom = agentsSpan.from && [agentsSpan.from, every.at(-requestDays)!].sort()[1];
+  const agentsOf = (path: string) =>
+    trend(agentsByPage.get(path) ?? {}, { from: agentsFrom, to: today });
   const everyAgent = trend(
     fromTotals(({ agents }) => sum(Object.values(agents).map((used) => sum(Object.values(used))))),
     agentsSpan,
@@ -202,7 +221,11 @@ export async function describeGrowth(context: Context, { days: length, page }: G
         searchImpressions: searchOf("impressions", path).total,
         ...addResults(shares.filter((share) => share.page === path)),
       }))
-      .sort((a, b) => b.views.total - a.views.total || b.agents.total - a.agents.total),
+      .sort(
+        (a, b) =>
+          (b.views.total ?? 0) - (a.views.total ?? 0) ||
+          (b.agents.total ?? 0) - (a.agents.total ?? 0),
+      ),
     sources: (Object.keys(sources) as SourceName[]).map((name) => ({
       name,
       checkedAt: sources[name].checkedAt ?? null,
@@ -215,6 +238,19 @@ export async function describeGrowth(context: Context, { days: length, page }: G
   };
 }
 export type Growth = Awaited<ReturnType<typeof describeGrowth>>;
+
+/** For my apps, which may never see what one reader did. Only I can, on the site. */
+export function hideSmallGroups(growth: Growth) {
+  const { people, cameBack, weeks } = growth.readers;
+  return {
+    ...growth,
+    readers: {
+      people,
+      cameBack: people < SMALLEST_GROUP ? null : cameBack,
+      weeks: weeks.filter((group) => group.people >= SMALLEST_GROUP),
+    },
+  };
+}
 
 /** The page an agent opened, or that its tool was about. */
 function pageOf({ used, post }: AgentRequest) {
@@ -236,7 +272,7 @@ function countAgents(requests: AgentRequest[]) {
 
 function addResults(shares: SavedShare[]) {
   const add = (what: "impressions" | "reposts") =>
-    sum(shares.map(({ results }) => results[what] ?? 0));
+    sumKnown(shares.map(({ results }) => results[what]));
   return { shares: shares.length, shareImpressions: add("impressions"), reposts: add("reposts") };
 }
 

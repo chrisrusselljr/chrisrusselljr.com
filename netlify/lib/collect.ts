@@ -14,13 +14,18 @@ import { openRemembered } from "./remembered.ts";
 
 const MAX_REPOS = 30;
 /** Google fills in the last few days late, so they're asked for again each time. */
-const SEARCH_DAYS = 10;
+const LATE_DAYS = 10;
 /** The first check goes back as far as Google keeps. */
 const FIRST_SEARCH_DAYS = 480;
 const TIMEOUT = 10_000;
 const DAY = 86_400_000;
 
 type Numbers = Source["numbers"];
+/** What a check found. With a problem too, only some of it could be read. */
+interface Found {
+  numbers: Numbers;
+  problem?: string;
+}
 
 /** Something I can fix. The message is shown on the page. */
 class Problem extends Error {}
@@ -33,10 +38,10 @@ export async function collect(site: Site) {
   const growth = openGrowth(site);
   const sources = await growth.readSources();
 
-  const check = async (name: SourceName, read: () => Promise<Numbers | null>) => {
+  const check = async (name: SourceName, read: () => Promise<Found | null>) => {
     try {
-      const numbers = await read();
-      if (numbers) await growth.save(name, numbers);
+      const found = await read();
+      if (found) await growth.save(name, found.numbers, found.problem);
     } catch (error) {
       console.error(`Couldn't check ${name}:`, error);
       const why = error instanceof Problem ? error.message : "It didn’t answer. I’ll try again.";
@@ -47,9 +52,10 @@ export async function collect(site: Site) {
   await Promise.all([
     check("github", () => readGitHub(sources.github)),
     check("search", () => readSearch(sources.search)),
-    check("email", async () => ({
-      subscribers: { [daysAgo(0)]: (await openRemembered(site).listSubscribers()).length },
-    })),
+    check("email", async () => {
+      const { length } = await openRemembered(site).listSubscribers();
+      return { numbers: { subscribers: { [daysAgo(0)]: length } } };
+    }),
   ]);
 }
 
@@ -61,18 +67,25 @@ interface Repo {
   forks_count: number;
 }
 
-async function readGitHub({ numbers: known }: Source): Promise<Numbers> {
-  const token = process.env.GITHUB_STATS_TOKEN;
+async function readGitHub({ numbers: known }: Source): Promise<Found> {
+  let token = process.env.GITHUB_STATS_TOKEN;
   const user = new URL(GITHUB).pathname.slice(1);
   const today = daysAgo(0);
+  let problem: string | undefined;
 
   async function ask<T>(path: string, accept = "application/vnd.github+json"): Promise<T> {
+    const used = token;
     const response = await fetch(`https://api.github.com/${path}`, {
-      headers: { accept, ...(token && { authorization: `Bearer ${token}` }) },
+      headers: { accept, ...(used && { authorization: `Bearer ${used}` }) },
       signal: AbortSignal.timeout(TIMEOUT),
     });
     if (response.ok) return response.json();
-    if (response.status === 401) throw new Problem("GitHub didn’t accept GITHUB_STATS_TOKEN.");
+    if (response.status === 401 && token) {
+      // Only views and clones need it, so the rest is read without.
+      problem = "GitHub didn’t accept GITHUB_STATS_TOKEN. It may have expired.";
+      token = undefined;
+    }
+    if (response.status === 401 && used) return ask(path, accept);
     // Without a token, everyone on the same Netlify address shares 60 requests an hour.
     if (response.status === 403 || response.status === 429) {
       throw new Problem("GitHub was too busy, or the token can’t read that. I’ll try again.");
@@ -89,8 +102,9 @@ async function readGitHub({ numbers: known }: Source): Promise<Numbers> {
   const numbers: Numbers = { followers: { [today]: followers } };
   await Promise.all(
     repos.map(async ({ name, stargazers_count: stars, forks_count: forks }) => {
-      const isNew = !known[`${name}/stars`];
-      const past = isNew && stars ? await pastStars(name).catch(() => ({})) : {};
+      // The past starts at zero, so without a zero it hasn't been filled in yet.
+      const needsPast = stars && !Object.values(known[`${name}/stars`] ?? {}).includes(0);
+      const past = needsPast ? await pastStars(name).catch(() => ({})) : {};
       numbers[`${name}/stars`] = { ...past, [today]: stars };
       numbers[`${name}/forks`] = { [today]: forks };
       if (!token) return;
@@ -103,10 +117,14 @@ async function readGitHub({ numbers: known }: Source): Promise<Numbers> {
           answer[what].map(({ timestamp, count }) => [timestamp.slice(0, 10), count]),
         );
       };
-      await Promise.all([traffic("views"), traffic("clones")]);
+      await Promise.all([traffic("views"), traffic("clones")]).catch((error) => {
+        console.error(`Couldn't read the traffic of ${name}:`, error);
+        problem ??=
+          "GitHub didn’t give me the views and clones of every repository. I’ll try again.";
+      });
     }),
   );
-  return numbers;
+  return { numbers, problem };
 
   /** GitHub says when each star was given, so the past can be filled in, apart from stars taken back. */
   async function pastStars(name: string) {
@@ -126,7 +144,7 @@ async function readGitHub({ numbers: known }: Source): Promise<Numbers> {
 }
 
 /** Null when it isn't set up. */
-async function readSearch({ numbers: known }: Source): Promise<Numbers | null> {
+async function readSearch({ numbers: known }: Source): Promise<Found | null> {
   const key = process.env.GOOGLE_SEARCH_KEY;
   if (!key) return null;
   const authorization = `Bearer ${await searchToken(key)}`;
@@ -155,11 +173,18 @@ async function readSearch({ numbers: known }: Source): Promise<Numbers | null> {
     throw new Problem("The key works, but Search Console hasn’t given it access to this site.");
   }
 
-  const back = known.impressions ? SEARCH_DAYS : FIRST_SEARCH_DAYS;
+  // Starts before the last saved day, however long ago that was, so that no day goes unasked. A day
+  // that Google leaves out of its answer really is zero.
+  const last = Object.keys(known.impressions ?? {})
+    .sort()
+    .at(-1);
+  const first = daysAgo(FIRST_SEARCH_DAYS);
+  const again = last ? dayOf(Date.parse(last) - LATE_DAYS * DAY) : first;
+  const startDate = again > first ? again : first;
   const query = (dimensions: string[]) =>
     ask<{ rows?: { keys: string[]; clicks: number; impressions: number }[] }>(
       `/${encodeURIComponent(property)}/searchAnalytics/query`,
-      { startDate: daysAgo(back), endDate: daysAgo(0), dimensions, rowLimit: 25_000 },
+      { startDate, endDate: daysAgo(0), dimensions, rowLimit: 25_000 },
     );
   // Asked twice, because a search that shows two of my pages counts once for the site.
   const [site, pages] = await Promise.all([query(["date"]), query(["date", "page"])]);
@@ -178,7 +203,7 @@ async function readSearch({ numbers: known }: Source): Promise<Numbers | null> {
     add(`${pathname} impressions`, keys[0], impressions);
     add(`${pathname} clicks`, keys[0], clicks);
   }
-  return numbers;
+  return { numbers };
 }
 
 /** Swaps the service account's key for a token that can only read Search Console, for an hour. */

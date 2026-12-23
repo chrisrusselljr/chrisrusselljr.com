@@ -19,6 +19,8 @@ test("I add numbers from elsewhere, and see how far I've flown", async ({ page }
 
   await page.getByRole("button", { name: "Add numbers" }).click();
   const dialog = page.getByRole("dialog");
+  const today = await page.evaluate(() => new Date().toLocaleDateString("en-CA"));
+  await expect(dialog.getByLabel("Day").first()).toHaveValue(today);
   const saved = dialog.getByRole("status");
   await dialog.getByLabel("LinkedIn", { exact: true }).fill("1200");
   await dialog.getByLabel("X", { exact: true }).fill("40");
@@ -45,7 +47,7 @@ test("I add numbers from elsewhere, and see how far I've flown", async ({ page }
     buffer: Buffer.from(await file.arrayBuffer()),
   });
   await dialog.getByRole("button", { name: "Save what’s in it" }).click();
-  await expect(saved).toHaveText("Saved 2 days and 0 posts.", SLOW);
+  await expect(saved).toHaveText(/^Saved 2 days \(.+ to .+\) and 0 posts\.$/, SLOW);
   await expectAccessible(page);
   await dialog.getByRole("button", { name: "Close" }).click();
 

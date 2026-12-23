@@ -23,7 +23,7 @@ flowchart LR
   and X charges for each one. LinkedIn's own export fills in a whole period at once.
 - **GitHub forgets** a repository's views and clones after 14 days, so they're saved here.
 - **Coming back is a sample.** Only readers who said I can remember them can be recognized. The page shows
-  how many came back, and never who.
+  how many came back, and never who. My Claude doesn't get groups of fewer than five.
 - **Why not a ready-made tool?** They count visits, but don't have followers, stars or AI agents beside
   them. This also needs no new account and no script from another company.
 

@@ -3,8 +3,6 @@
 import Craft from "../../components/Craft.astro";
 import Studio from "../../layouts/Studio.astro";
 import { pathTo, place, STAGES } from "../../lib/flight";
-
-const today = new Date().toISOString().slice(0, 10);
 ---
 
 <Studio title="Growth">
@@ -136,7 +134,7 @@ const today = new Date().toISOString().slice(0, 10);
           X <input name="x" type="number" min="0" inputmode="numeric" />
         </label>
         <label>
-          Day <input name="day" type="date" max={today} value={today} required />
+          Day <input name="day" type="date" required />
         </label>
       </div>
       <button>Save followers</button>
@@ -166,7 +164,7 @@ const today = new Date().toISOString().slice(0, 10);
           What it was about <input name="about" maxlength="120" />
         </label>
         <label>
-          Day <input name="day" type="date" max={today} value={today} required />
+          Day <input name="day" type="date" required />
         </label>
         <label class="full">
           Page of your site it linked to
@@ -215,13 +213,16 @@ const today = new Date().toISOString().slice(0, 10);
 
   /** How a count compares with the same stretch of time before it. */
   function change({ total, before, points }: Trend) {
-    if (before) {
-      const percent = Math.round(((total - before) / before) * 100);
-      return `${plus(percent)}% on the ${points.length} days before`;
+    if (before?.total) {
+      const percent = Math.round(((total! - before.total) / before.total) * 100);
+      return `${plus(percent)}% on the ${several("day", "days")(before.days)} before`;
     }
-    if (before === 0) return `None in the ${points.length} days before`;
+    if (before) return `None in the ${several("day", "days")(before.days)} before`;
     const first = points.findIndex((count) => count !== null);
-    return first < 0 ? "" : `Counting since ${shortDay(growth.days[first])}`;
+    const last = points.findLastIndex((count) => count !== null);
+    const known = points.filter((count) => count !== null).length;
+    if (known <= last - first) return `${known} of ${points.length} days have a number`;
+    return first > 0 ? `Counting since ${shortDay(growth.days[first])}` : "Too early to compare";
   }
 
   function trendChart(
@@ -230,11 +231,10 @@ const today = new Date().toISOString().slice(0, 10);
     count: (value: number) => string,
     empty: string,
   ) {
-    const isEmpty = trend.points.every((value) => value === null);
     return drawChart({
       title,
-      lead: isEmpty ? "–" : number(trend.total),
-      about: isEmpty ? empty : change(trend),
+      lead: trend.total === null ? "–" : number(trend.total),
+      about: trend.total === null ? empty : change(trend),
       days: growth.days,
       points: trend.points,
       count,
@@ -431,14 +431,7 @@ const today = new Date().toISOString().slice(0, 10);
           attempt(load);
           scrollTo({ top: 0 });
         });
-        return [
-          button,
-          views.total,
-          agents.total,
-          growth.canSee.search ? searchImpressions : null,
-          shares,
-          reposts,
-        ];
+        return [button, views.total, agents.total, searchImpressions, shares, reposts];
       }),
       "Nothing in this time.",
     );
@@ -608,7 +601,9 @@ const today = new Date().toISOString().slice(0, 10);
   onSave("#export", async (data) => {
     const { entries, shares } = await readLinkedInExport(data.get("file") as File);
     await call("POST", "growth", { entries, shares });
-    return `Saved ${several("day", "days")(entries.length)} and ${several("post", "posts")(shares.length)}.`;
+    const days = entries.map(({ day }) => day).sort();
+    const when = days.length ? ` (${shortDay(days[0])} to ${shortDay(days.at(-1)!)})` : "";
+    return `Saved ${several("day", "days")(days.length)}${when} and ${several("post", "posts")(shares.length)}.`;
   });
   onSave("#share", async (data) => {
     const results = Object.fromEntries(
@@ -623,6 +618,13 @@ const today = new Date().toISOString().slice(0, 10);
 
   find("#add").addEventListener("click", () => {
     find("#saved").textContent = "";
+    // My own date, unless it's already tomorrow here. The site counts days in UTC.
+    const now = new Date();
+    const here = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+    const today = (here < now ? here : now).toISOString().slice(0, 10);
+    for (const day of dialog.querySelectorAll<HTMLInputElement>("[type=date]")) {
+      day.max = day.defaultValue = today;
+    }
     dialog.showModal();
   });
   find("#close").addEventListener("click", () => dialog.close());

@@ -1,12 +1,23 @@
 /** Reads the words and numbers in an .xlsx file, which is a zip of XML files. Formatting is ignored. */
 
 const MAX_BYTES = 5_000_000;
+/** A small zip can hold far more than this, which would freeze the page. */
+const MAX_UNPACKED = 50_000_000;
 const LOCAL_HEADER = 30;
+
+class TooBig extends Error {
+  constructor() {
+    super("That file is too big to be a LinkedIn export.");
+  }
+}
 
 /** Each sheet's rows, by the sheet's name. Empty cells are empty strings. */
 export async function readSpreadsheet(file: Blob) {
-  if (file.size > MAX_BYTES) throw new Error("That file is too big to be a LinkedIn export.");
-  const parts = await unzip(new Uint8Array(await file.arrayBuffer()));
+  if (file.size > MAX_BYTES) throw new TooBig();
+  const parts = await unzip(new Uint8Array(await file.arrayBuffer())).catch((error) => {
+    if (error instanceof TooBig) throw error;
+    throw new Error("That file is damaged or cut off. Please export it again.");
+  });
   const workbook = parts.get("xl/workbook.xml");
   if (!workbook) throw new Error("That isn’t an .xlsx file.");
 
@@ -83,6 +94,16 @@ async function unzip(bytes: Uint8Array<ArrayBuffer>) {
   while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
   if (end < 0) return parts;
 
+  let unpacked = 0;
+  const limit = () =>
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        unpacked += chunk.length;
+        if (unpacked > MAX_UNPACKED) throw new TooBig();
+        controller.enqueue(chunk);
+      },
+    });
+
   let at = view.getUint32(end + 16, true);
   for (let left = view.getUint16(end + 10, true); left > 0; left--) {
     const nameLength = view.getUint16(at + 28, true);
@@ -97,7 +118,7 @@ async function unzip(bytes: Uint8Array<ArrayBuffer>) {
       const stream = isPacked
         ? packed.stream().pipeThrough(new DecompressionStream("deflate-raw"))
         : packed.stream();
-      parts.set(name, await new Response(stream).text());
+      parts.set(name, await new Response(stream.pipeThrough(limit())).text());
     }
     at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
   }

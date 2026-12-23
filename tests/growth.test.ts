@@ -7,7 +7,7 @@ import type { Context } from "@netlify/functions";
 import studioGrowth from "../netlify/functions/studio-growth.mts";
 import { collect } from "../netlify/lib/collect.ts";
 import { openGrowth } from "../netlify/lib/growth.ts";
-import { describeGrowth } from "../netlify/lib/growth-report.ts";
+import { describeGrowth, hideSmallGroups } from "../netlify/lib/growth-report.ts";
 import { openStats } from "../netlify/lib/stats.ts";
 import { GITHUB } from "../src/config.ts";
 import { progress, stageOf } from "../src/lib/flight.ts";
@@ -57,7 +57,8 @@ function answerFor(answers: Record<string, (url: URL, options?: RequestInit) => 
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.hostname === "localhost") return realFetch(input, options);
     const answer = answers[url.hostname + decodeURIComponent(url.pathname)];
-    return answer ? Response.json(answer(url, options)) : new Response("{}", { status: 404 });
+    const said = answer ? answer(url, options) : new Response("{}", { status: 404 });
+    return said instanceof Response ? said : Response.json(said);
   });
   mock.method(console, "error", () => {});
 }
@@ -90,6 +91,44 @@ test("a gap between two exports stays a gap", async () => {
   const { points, total } = (await describe(undefined, 7)).linkedin.impressions;
   assert.deepEqual(points, [10, 10, null, null, null, 10, null]);
   assert.equal(total, 30);
+});
+
+test("numbers that are a few days late are compared with as many days before", async () => {
+  const enter = (days: number[]) =>
+    openGrowth(context).enter(
+      days.map((day) => ({ network: "linkedin" as const, day: ago(day), impressions: 100 })),
+    );
+  const impressions = async () => (await describe()).linkedin.impressions;
+  await enter(Array.from({ length: 50 }, (_, index) => index + 10));
+  const { total, before } = await impressions();
+  assert.deepEqual([total, before], [2000, { days: 20, total: 2000 }]);
+
+  await enter([1]);
+  assert.equal((await impressions()).before, null, "a gap in between can't be compared");
+});
+
+test("a total without any numbers is empty, and a real zero is zero", async () => {
+  const none = await describe();
+  assert.deepEqual(
+    [none.linkedin.impressions.total, none.search.impressions.total, none.people.views.total],
+    [null, null, null],
+  );
+  await openGrowth(context).save("search", { impressions: { [ago(3)]: 4 } });
+  const share = { url: "https://x.com/someone/status/1", day: ago(1), page: POST };
+  const resultsOf = async (results: object) => {
+    await studio("POST", { shares: [{ ...share, results }] });
+    const { searchImpressions, shares, shareImpressions, reposts } = (await describe()).pages[0];
+    return [searchImpressions, shares, shareImpressions, reposts];
+  };
+  assert.deepEqual(await resultsOf({}), [0, 1, null, null]);
+  assert.deepEqual(await resultsOf({ reposts: 0 }), [0, 1, null, 0]);
+});
+
+test("an address that only looks like LinkedIn's isn't called LinkedIn", async () => {
+  const urls = ["https://evil-linkedin.com/a", "https://de.linkedin.com/posts/b"];
+  await studio("POST", { shares: urls.map((url) => ({ url, day: ago(1) })) });
+  const networks = (await describe()).shares.map(({ network }) => network);
+  assert.deepEqual(networks.sort(), ["LinkedIn", "evil-linkedin.com"]);
 });
 
 test("days that haven't happened and numbers below zero are refused", async () => {
@@ -159,7 +198,7 @@ test("growth is compared only with a time that was counted from its start", asyn
   assert.equal((await describe(undefined, 7)).people.views.before, null);
   await store.setJSON(`days/${ago(13)}`, day(1));
   const { total, before } = (await describe(undefined, 7)).people.views;
-  assert.deepEqual([total, before], [6, 5]);
+  assert.deepEqual([total, before], [6, { days: 7, total: 5 }]);
 });
 
 test("readers who come back are grouped by their first week, without saying who they are", async () => {
@@ -182,32 +221,92 @@ test("readers who come back are grouped by their first week, without saying who 
   assert.equal(first.back[0], 1, "only Ada came the week after");
   assert.doesNotMatch(JSON.stringify(readers), /ada|grace/);
   assert.equal((await describe(POST)).readers.people, 1);
+
+  // My apps don't get groups so small that they'd show what one person did.
+  const forApps = async () => hideSmallGroups(await describe()).readers;
+  assert.deepEqual(await forApps(), { people: 2, cameBack: null, weeks: [] });
+  for (const id of ["joan", "mary", "edith"]) await visit(id, 15);
+  const { cameBack, weeks } = await forApps();
+  assert.deepEqual([cameBack, weeks.map(({ people }) => people)], [2, [5]]);
 });
 
-test("GitHub's numbers are saved by day, with the stars from before", async () => {
-  process.env.GITHUB_STATS_TOKEN = "a-token";
-  const traffic = [{ timestamp: `${ago(1)}T00:00:00Z`, count: 12, uniques: 3 }];
+/** GitHub with one repository. "refuse" says which requests it turns away, and how. */
+function answerAsGitHub(refuse: (path: string, options?: RequestInit) => number | undefined) {
   const repo = { fork: false, private: false, stargazers_count: 2, forks_count: 1 };
-  answerFor({
-    [`api.github.com/users/${login}`]: () => ({ followers: 9 }),
-    [`api.github.com/users/${login}/repos`]: () => [
+  const answers = {
+    [`users/${login}`]: { followers: 9 },
+    [`users/${login}/repos`]: [
       { ...repo, name: "app" },
       { ...repo, name: "someone-elses", fork: true },
     ],
-    [`api.github.com/repos/${login}/app/stargazers`]: () => [
+    [`repos/${login}/app/stargazers`]: [
       { starred_at: `${ago(9)}T10:00:00Z` },
       { starred_at: `${ago(4)}T10:00:00Z` },
     ],
-    [`api.github.com/repos/${login}/app/traffic/views`]: () => ({ views: traffic }),
-    [`api.github.com/repos/${login}/app/traffic/clones`]: () => ({ clones: [] }),
-  });
-  await collect(context);
-  const { repos, audience } = await describe();
-  assert.deepEqual(
-    repos.map(({ name, stars, forks, views }) => [name, stars.now, stars.gained, forks, views]),
-    [["app", 2, 2, 1, 12]],
+    [`repos/${login}/app/traffic/views`]: {
+      views: [{ timestamp: `${ago(1)}T00:00:00Z`, count: 12, uniques: 3 }],
+    },
+    [`repos/${login}/app/traffic/clones`]: { clones: [] },
+  };
+  answerFor(
+    Object.fromEntries(
+      Object.entries(answers).map(([path, answer]) => [
+        `api.github.com/${path}`,
+        (_url: URL, options?: RequestInit) => {
+          const status = refuse(path, options);
+          return status ? new Response("{}", { status }) : answer;
+        },
+      ]),
+    ),
   );
-  assert.equal(audience.find(({ id }) => id === "github")!.now, 9);
+}
+
+async function gitHub() {
+  await collect(context);
+  const { repos, audience, sources } = await describe();
+  return {
+    repos: repos.map(({ name, stars, forks, views }) => [
+      name,
+      stars.now,
+      stars.gained,
+      forks,
+      views,
+    ]),
+    followers: audience.find(({ id }) => id === "github")!.now,
+    problem: sources.find(({ name }) => name === "github")!.problem,
+  };
+}
+
+test("GitHub's numbers are saved by day, with the stars from before", async () => {
+  process.env.GITHUB_STATS_TOKEN = "a-token";
+  answerAsGitHub(() => undefined);
+  assert.deepEqual(await gitHub(), { repos: [["app", 2, 2, 1, 12]], followers: 9, problem: null });
+});
+
+test("views that GitHub won't give don't hold back the rest", async () => {
+  process.env.GITHUB_STATS_TOKEN = "a-token";
+  answerAsGitHub((path) => (path.includes("/traffic/") ? 403 : undefined));
+  const { problem, ...found } = await gitHub();
+  assert.deepEqual(found, { repos: [["app", 2, 2, 1, null]], followers: 9 });
+  assert.match(problem!, /views and clones/);
+});
+
+test("with a token that has expired, GitHub is asked without it", async () => {
+  process.env.GITHUB_STATS_TOKEN = "expired";
+  answerAsGitHub((_path, options) =>
+    new Headers(options?.headers).has("authorization") ? 401 : undefined,
+  );
+  const { problem, ...found } = await gitHub();
+  assert.deepEqual(found, { repos: [["app", 2, 2, 1, null]], followers: 9 });
+  assert.match(problem!, /didn’t accept GITHUB_STATS_TOKEN/);
+});
+
+test("stars from before are filled in later if the first try fails", async () => {
+  answerAsGitHub((path) => (path.endsWith("/stargazers") ? 403 : undefined));
+  assert.deepEqual((await gitHub()).repos, [["app", 2, null, 1, null]]);
+  mock.restoreAll();
+  answerAsGitHub(() => undefined);
+  assert.deepEqual((await gitHub()).repos, [["app", 2, 2, 1, null]]);
 });
 
 test("a source that fails says why, and keeps the numbers it had", async () => {
@@ -230,23 +329,36 @@ test("Google Search is read by page, and only for this site", async () => {
   process.env.URL = "https://www.site.test";
   const sites = [{ siteUrl: "https://other.test/" }, { siteUrl: "sc-domain:site.test" }];
   const day = ago(3);
+  const asked: string[] = [];
   answerFor({
     "oauth2.googleapis.com/token": () => ({ access_token: "read-only" }),
     "www.googleapis.com/webmasters/v3/sites": () => ({ siteEntry: sites }),
     "www.googleapis.com/webmasters/v3/sites/sc-domain:site.test/searchAnalytics/query": (
       _url,
       options,
-    ) => ({
-      rows: JSON.parse(String(options?.body)).dimensions.includes("page")
-        ? [{ keys: [day, `https://www.site.test${POST}`], clicks: 1, impressions: 7 }]
-        : [{ keys: [day], clicks: 2, impressions: 20 }],
-    }),
+    ) => {
+      const { dimensions, startDate } = JSON.parse(String(options?.body));
+      asked.push(startDate);
+      return {
+        rows: dimensions.includes("page")
+          ? [{ keys: [day, `https://www.site.test${POST}`], clicks: 1, impressions: 7 }]
+          : [{ keys: [day], clicks: 2, impressions: 20 }],
+      };
+    },
   });
   await collect(context);
   const { search } = await describe();
   assert.deepEqual([search.impressions.total, search.clicks.total], [20, 2]);
   assert.equal(search.impressions.points.at(-1), null, "Google hasn't counted today yet");
   assert.equal((await describe(POST)).search.impressions.total, 7);
+  assert.equal(asked.at(-1), ago(480), "the first time, as far back as Google goes");
+
+  // Even after weeks without a check, no day is left out.
+  await getStore("growth-preview").setJSON("sources/search", {
+    numbers: { impressions: { [ago(26)]: 5, [ago(25)]: 5 } },
+  });
+  await collect(context);
+  assert.equal(asked.at(-1), ago(35));
 
   process.env.URL = "https://elsewhere.test";
   await collect(context);
@@ -304,6 +416,21 @@ test("LinkedIn's export is read by its headings, in either format", async () => 
     /couldn’t find/,
   );
   await assert.rejects(readLinkedInExport(new Blob(["not a zip"])), /isn’t an .xlsx/);
+  await assert.rejects(readLinkedInExport(file.slice(200)), /damaged or cut off/);
+  const huge = makeSpreadsheet({ ENGAGEMENT: [["x".repeat(60_000_000)]] });
+  await assert.rejects(readLinkedInExport(huge), /too big/);
+});
+
+test("dates with the day first are told apart, even early in a month", async () => {
+  const daysOf = async (dates: string[]) => {
+    const rows = dates.map((date) => [date, "10"]);
+    const file = makeSpreadsheet({ ENGAGEMENT: [["Date", "Impressions"], ...rows] });
+    return (await readLinkedInExport(file)).entries.map(({ day }) => day);
+  };
+  assert.deepEqual(await daysOf(["05/12/2026", "06/12/2026"]), ["2026-12-05", "2026-12-06"]);
+  assert.deepEqual(await daysOf(["12/5/2026", "12/6/2026"]), ["2026-12-05", "2026-12-06"]);
+  assert.deepEqual(await daysOf(["12/12/2026", "12/13/2026"]), ["2026-12-12", "2026-12-13"]);
+  assert.deepEqual(await daysOf(["13/12/2026", "12/12/2026"]), ["2026-12-13", "2026-12-12"]);
 });
 
 test("each aircraft is ten times as far as the last", () => {
