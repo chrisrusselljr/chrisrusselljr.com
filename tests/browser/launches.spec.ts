@@ -14,7 +14,7 @@ async function expectAccessible(page: Page) {
 test("I plan a launch, copy a link, and see who came and tried it", async ({ page, browser }) => {
   test.slow(); // the local server prepares each page the first time it's opened
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await signIn(page, "/studio/mission-control/");
+  await signIn(page, "/studio/launches/");
   await page.getByRole("button", { name: "Plan a launch" }).click(SLOW);
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Hacker News")).toBeChecked();

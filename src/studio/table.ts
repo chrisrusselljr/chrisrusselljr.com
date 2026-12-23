@@ -1,4 +1,4 @@
-/** Fills the tables of the growth and mission control pages. */
+/** Fills the tables of the growth and launches pages. */
 import { find, make } from "./api";
 import { number } from "./growth/format";
 

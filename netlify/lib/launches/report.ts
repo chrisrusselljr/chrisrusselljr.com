@@ -1,5 +1,5 @@
 /**
- * How each launch did, for the mission control page and for Claude.
+ * How each launch did, for the launches page and for Claude.
  *
  * The number to compare is how many of every 100 views went on to try the thing. Launches are only
  * compared over the same number of days, so an older one doesn't win by being older.

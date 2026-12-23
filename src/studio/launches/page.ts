@@ -1,4 +1,4 @@
-/** Runs the mission control page: plans launches, hands out their links, and shows how each did. */
+/** Runs the launches page: plans launches, hands out their links, and shows how each did. */
 import type { LaunchReport, Launches } from "../../../netlify/lib/launches/report";
 import { PLACES } from "../../lib/places";
 import { showToast } from "../../scripts/toast";

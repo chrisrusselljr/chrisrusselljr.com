@@ -23,11 +23,11 @@ interface Props {
 const { title, fills = false, under } = Astro.props;
 const links: { href: string; label: string; isMine?: true }[] = [
   { href: "/studio/", label: "Posts" },
+  { href: "/studio/launches/", label: "Launches", isMine: true },
   { href: "/studio/replies/", label: "Replies" },
   { href: "/studio/contacts/", label: "Contacts", isMine: true },
   { href: "/studio/stats/", label: "Readers" },
   { href: "/studio/growth/", label: "Growth", isMine: true },
-  { href: "/studio/mission-control/", label: "Mission control", isMine: true },
   { href: "/studio/people/", label: "People", isMine: true }, // only I can open it
 ];
 const current = (href: string) =>

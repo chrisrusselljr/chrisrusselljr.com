@@ -1,6 +1,6 @@
 # Launches
 
-`/studio/mission-control/` is where I plan a launch and see how it did. I pick a project, a day and the
+`/studio/launches/` is where I plan a launch and see how it did. I pick a project, a day and the
 places I'll post it, and get a link for each one. Only I can open it.
 
 ```mermaid
@@ -9,7 +9,7 @@ flowchart LR
   launches -- a link for each place --> places[Hacker News, Reddit and others]
   places -- visitors --> page[The project's page]
   page -- views and tries, by place --> totals[(Daily totals)]
-  totals --> control[Mission control]
+  totals --> control[Launches page]
   launches --> control
   github[GitHub stars] --> control
   control --> claude([My Claude])
