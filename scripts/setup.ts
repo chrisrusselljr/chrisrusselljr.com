@@ -112,7 +112,7 @@ function setConstant(source: string, name: string, value: unknown) {
 function writeConfig(answers: Record<string, string>) {
   const { name, job, company } = answers;
   const work = `${job} at ${company}.`;
-  const shortName = name.replace(/,?\s+(jr|sr)\.?$/i, "");
+  const shortName = name.replace(/,?\s+(jr|sr|ii|iii|iv)\.?$/i, "");
   const [first, ...others] = shortName.split(/\s+/);
   const values = {
     SITE: answers.site,
