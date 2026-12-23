@@ -1,8 +1,7 @@
 /** What search engines and link previews get. New pages in src/pages are covered by themselves. */
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-
-const SITE = "https://www.chrisrusselljr.com";
+import { NAME, SITE } from "../../src/config.ts";
 
 const PAGES = globSync("src/pages/**/*.{astro,md}")
   .map((file) => file.replaceAll("\\", "/").replace(/^src\/pages|(index)?\.(astro|md)$/g, ""))
@@ -25,7 +24,7 @@ test("every page has its own title, summary, heading and preview picture", async
     await page.goto(path);
     const title = await page.title();
     const summary = (await content(page, "meta[name=description]"))!;
-    expect(title, path).toContain("Chris Russell Jr.");
+    expect(title, path).toContain(NAME);
     // Search results cut off longer ones, and shorter ones say too little.
     expect(title.length, `${path} title`).toBeLessThanOrEqual(70);
     expect(summary.length, `${path} summary`).toBeGreaterThanOrEqual(50);
@@ -84,7 +83,7 @@ test("the home page and posts say who wrote them, in the form search engines rea
   await page.goto("/");
   const [profile, website] = await data();
   expect(profile).toMatchObject({ "@type": "ProfilePage", mainEntity: { "@type": "Person" } });
-  expect(profile.mainEntity.name).toBe("Chris Russell Jr.");
+  expect(profile.mainEntity.name).toBe(NAME);
   expect(profile.mainEntity.description).toBe(await content(page, "meta[name=description]"));
   expect(website).toMatchObject({ "@type": "WebSite", url: `${SITE}/` });
 
@@ -92,7 +91,7 @@ test("the home page and posts say who wrote them, in the form search engines rea
     await page.goto(path);
     const post = await data();
     expect(post).toMatchObject({ "@type": "BlogPosting", mainEntityOfPage: SITE + path });
-    expect(post.author).toMatchObject({ name: "Chris Russell Jr.", url: `${SITE}/` });
+    expect(post.author).toMatchObject({ name: NAME, url: `${SITE}/` });
     expect(post.author["@id"]).toBe(profile.mainEntity["@id"]);
     expect(Date.parse(post.datePublished)).toBeLessThanOrEqual(Date.parse(post.dateModified));
     expect(post.headline).toBeTruthy();

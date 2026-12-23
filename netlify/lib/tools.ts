@@ -7,6 +7,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
+import { DOMAIN, OWNER } from "../../src/config.ts";
 import { record } from "./activity.ts";
 import { Fields, Note, findBlockers, findSuggestions } from "./check.ts";
 import { type Caller, openConnections } from "./connections.ts";
@@ -20,6 +21,9 @@ import { imageMarkdown, saveImage } from "./save-image.ts";
 import { openStore } from "./store.ts";
 import { Rejected } from "./submissions.ts";
 import { slugify } from "../../src/lib/text.ts";
+
+/** Such as "reply_as_sam". It has a name in it, so that Claude knows whose words it posts. */
+export const REPLY_AS_OWNER = `reply_as_${slugify(OWNER).replaceAll("-", "_") || "author"}`;
 
 const id = z.string().describe("The post's id, from list_posts.");
 const version = z
@@ -47,17 +51,17 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
   const connections = openConnections(context);
   const did = (what: string) => record(context, { who: name, via: app, did: what });
   const server = new McpServer(
-    { name: "chrisrusselljr.com", version: "1.0.0" },
+    { name: DOMAIN, version: "1.0.0" },
     {
       instructions:
-        "Writes posts, looks after the guestbook and reads visitor numbers on Chris's site. " +
+        `Writes posts, looks after the guestbook and reads visitor numbers on ${OWNER}'s site. ` +
         `You're working for ${name}. Drafts are private, so save an early one without asking: ` +
         `${name} would rather react to a draft than to a plan. Then give ${name} its editUrl, ` +
         "which opens the draft beside a live preview. If it's open there, your saves appear as " +
         `they happen. Use note to say what to check. Read a post again before each edit, because ` +
         `${name} may have changed it, and keep ${name}'s wording where ${name} has edited. Posts ` +
-        "go out under Chris's name, so write in Chris's voice and never invent facts about " +
-        "Chris. You can build the whole post: add pictures with add_image, or get_upload_link for " +
+        `go out under ${OWNER}'s name, so write in ${OWNER}'s voice and never invent facts about ` +
+        `${OWNER}. You can build the whole post: add pictures with add_image, or get_upload_link for ` +
         "a file, and format it with everything that body describes. Then look at it with see_draft, " +
         "on a desktop and a phone, and fix what looks wrong. Anything deleted can be brought back " +
         "for 30 days with restore_deleted. You may not have every tool, because each app is given " +
@@ -81,8 +85,8 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
     "list_posts",
     {
       description:
-        "List every draft and published post, newest edit first, without their text. Posts from " +
-        "2021 are kept as files, so they aren't here. They're at /blog/posts.json on the site.",
+        "List every draft and published post, newest edit first, without their text. Older posts " +
+        "are kept as files, so they aren't here. They're at /blog/posts.json on the site.",
       annotations: { readOnlyHint: true },
     },
     () =>
@@ -280,11 +284,11 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
       "add_image",
       {
         description:
-          "Copy an image to Chris's site, so that it lasts, and get the Markdown that shows it. Give " +
+          `Copy an image to ${OWNER}'s site, so that it lasts, and get the Markdown that shows it. Give ` +
           "its web address, or the file itself in base64 if it's small. For a larger file, use " +
           "get_upload_link. Then put the Markdown in the post with edit_draft, on a line of its own " +
           "with an empty line on each side, and check it with see_draft. JPEG, PNG, WebP and GIF " +
-          "work. Only use pictures that Chris may publish, and never put anything from a draft in " +
+          `work. Only use pictures that ${OWNER} may publish, and never put anything from a draft in ` +
           "the address.",
         inputSchema: {
           url: z
@@ -457,8 +461,8 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
     "list_replies",
     {
       description:
-        "Read the latest replies to Chris's posts, see who may reply, and see every AI agent that has " +
-        `a token. ${UNTRUSTED} Only the kind "author" is from Chris.`,
+        `Read the latest replies to ${OWNER}'s posts, see who may reply, and see every AI agent that has ` +
+        `a token. ${UNTRUSTED} Only the kind "author" is from ${OWNER}.`,
       annotations: { readOnlyHint: true },
     },
     () =>
@@ -477,7 +481,7 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
       "publish_post",
       {
         description:
-          "Put a post on the public site under Chris's name, right away. Only do this when " +
+          `Put a post on the public site under ${OWNER}'s name, right away. Only do this when ` +
           `${name} has seen this version and told you to publish it.`,
         inputSchema: { id, version },
         annotations: { destructiveHint: true, openWorldHint: true },
@@ -590,10 +594,10 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
   // Nobody else can speak as me.
   if (isMine && can.includes("moderate")) {
     server.registerTool(
-      "reply_as_chris",
+      REPLY_AS_OWNER,
       {
         description:
-          "Add a public reply to a post under Chris's name, right away. Only do this when Chris has " +
+          `Add a public reply to a post under ${OWNER}'s name, right away. Only do this when ${OWNER} has ` +
           "approved these exact words.",
         inputSchema: {
           post: PostAddress,

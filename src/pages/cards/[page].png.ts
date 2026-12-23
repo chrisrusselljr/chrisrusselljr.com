@@ -1,9 +1,10 @@
 /** Link preview pictures for the main pages, drawn once when the site is built. */
 import type { APIContext, GetStaticPaths } from "astro";
+import { BLOG_TITLE } from "../../config";
 import { drawCard } from "../../lib/card";
 
 const TITLES = {
-  writing: "Notes on work, teams and building software",
+  writing: BLOG_TITLE,
   guestbook: "Stop by and sign the guestbook",
   message: "Send me a message",
   resume: "Resume",

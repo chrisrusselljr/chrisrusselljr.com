@@ -1,7 +1,10 @@
 /** The public pages on every size of screen, from a small phone to a large monitor. */
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { X } from "../../src/config.ts";
+import { FIRST_POST } from "../posts.ts";
 
-const PAGES = ["/", "/blog/", "/blog/empowerment/", "/guestbook/", "/message/", "/resume/"];
+const POST = `/blog/${FIRST_POST}/`;
+const PAGES = ["/", "/blog/", POST, "/guestbook/", "/message/", "/resume/"];
 const SIZES = [
   { width: 320, height: 568 },
   { width: 375, height: 812 },
@@ -42,7 +45,7 @@ for (const isSignedIn of [false, true]) {
         expect(await lines(row), width).toBe(1);
       }
       // Each of these is in the menu or the footer, and never in both.
-      for (const name of ["LinkedIn", "X", "GitHub", "Email"]) {
+      for (const name of ["LinkedIn", ...(X ? ["X"] : []), "GitHub", "Email"]) {
         const links = menu.or(footer).getByRole("link", { name, exact: true });
         await expect(links, `${name} ${width}`).toHaveCount(1);
       }
@@ -72,7 +75,7 @@ test("a phone's own share menu takes the place of X and email", async ({ page },
   test.skip(project.name !== "phone");
   await page.addInitScript(() => (navigator.share = async () => {}));
   await page.setViewportSize(SIZES[0]!);
-  await page.goto("/blog/empowerment/");
+  await page.goto(POST);
   const share = page.getByRole("group", { name: "Share this post" });
   await expect(share.getByRole("button", { name: "More ways to share" })).toBeVisible();
   await expect(share.getByRole("link", { name: "Share on LinkedIn" })).toBeVisible();

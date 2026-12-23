@@ -1,7 +1,7 @@
 ---
 // Every post in one list, newest first. Each post carries its own date, so a gap needs no explaining.
 import Base from "../../layouts/Base.astro";
-import { NAME } from "../../config";
+import { BLOG_DESCRIPTION, BLOG_TITLE } from "../../config";
 import { cachePage, listPosts } from "../../lib/posts";
 import { curlQuotes } from "../../lib/text";
 
@@ -14,15 +14,11 @@ const monthAndYear = (date: Date) =>
   date.toLocaleDateString("en-US", { year: "numeric", month: "short", timeZone: "UTC" });
 ---
 
-<Base
-  title="Writing"
-  image="/cards/writing.png"
-  description={`Notes on work, teams and building software, by ${NAME}, a senior software engineer at SpaceX.`}
->
+<Base title="Writing" image="/cards/writing.png" description={BLOG_DESCRIPTION}>
   <header>
     <h1>Writing</h1>
     <p>
-      Notes on work, teams and building software. Follow along by <a href="/rss.xml">RSS</a>.
+      {BLOG_TITLE}. Follow along by <a href="/rss.xml">RSS</a>.
     </p>
   </header>
   <ul>

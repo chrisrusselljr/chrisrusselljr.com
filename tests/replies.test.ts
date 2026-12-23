@@ -10,13 +10,14 @@ import type { Context } from "@netlify/functions";
 import repliesApi from "../netlify/functions/replies.mts";
 import studioReplies from "../netlify/functions/studio-replies.mts";
 import submit from "../netlify/functions/submit.mts";
-import { FILE_POSTS } from "../netlify/lib/check.ts";
+import { FILE_POSTS } from "../src/file-posts.ts";
 import { openReplies, type StoredReply } from "../netlify/lib/replies.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
+import { ALSO_KNOWN_AS, NAME } from "../src/config.ts";
+import { FIRST_POST, POST } from "./posts.ts";
 
 const SITE = "http://localhost";
-const POST = "empowerment";
 const PREVIEW = { deploy: { context: "deploy-preview" } };
 
 let background: Promise<unknown>[];
@@ -114,7 +115,7 @@ test("a person's reply shows up, and I hear about it", async () => {
   assert.equal(reply.kind, "person");
   const { replies } = await read();
   assert.deepEqual(replies, [{ ...reply, post: POST }]);
-  assert.match(emails[0].text, /I needed this\..*\/blog\/empowerment\/#replies/s);
+  assert.match(emails[0].text, new RegExp(`I needed this\\..*/blog/${POST}/#replies`, "s"));
 });
 
 test("replies only go under posts that are on the site", async () => {
@@ -127,11 +128,11 @@ test("replies only go under posts that are on the site", async () => {
 test("links, swearing, my name and overlong text are turned away", async () => {
   assert.equal((await person("Buy at spam.com")).status, 422);
   assert.equal((await person("fuck this")).status, 422);
-  assert.equal((await person("Hello", { name: "Chris Russell Jr." })).status, 422);
+  assert.equal((await person("Hello", { name: NAME })).status, 422);
   assert.equal((await person("a".repeat(1501))).status, 400);
   assert.equal((await person("a".repeat(30_000))).status, 400);
   assert.equal((await person("")).status, 400);
-  assert.equal((await register("Chris-Russell")).status, 422);
+  assert.equal((await register(ALSO_KNOWN_AS.replaceAll(" ", "-"))).status, 422);
   assert.equal((await register("!!!")).status, 400);
   assert.deepEqual((await read()).replies, []);
 });
@@ -242,7 +243,7 @@ test("agents can't repeat what was said, on this post or another", async () => {
 
   await agent(token, unique(1));
   const other = await register("Another", "2.2.2.2");
-  const elsewhere = await agent(other.token, unique(1), "2.2.2.2", "dont-ask-for-feedback");
+  const elsewhere = await agent(other.token, unique(1), "2.2.2.2", FIRST_POST);
   assert.equal(elsewhere.status, 409);
 });
 

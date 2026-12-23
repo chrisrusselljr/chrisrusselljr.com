@@ -82,9 +82,11 @@ const isHome = Astro.url.pathname === "/";
           <a href={LINKEDIN} rel="me" target="_blank">
             LinkedIn
           </a>
-          <a href={X} rel="me" target="_blank">
-            X
-          </a>
+          {X && (
+            <a href={X} rel="me" target="_blank">
+              X
+            </a>
+          )}
           <a href={GITHUB} rel="me" target="_blank">
             GitHub
           </a>
@@ -104,9 +106,11 @@ const isHome = Astro.url.pathname === "/";
         <a href={LINKEDIN} rel="me" target="_blank">
           LinkedIn
         </a>
-        <a href={X} rel="me" target="_blank">
-          X
-        </a>
+        {X && (
+          <a href={X} rel="me" target="_blank">
+            X
+          </a>
+        )}
         <a href={GITHUB} rel="me" target="_blank">
           GitHub
         </a>

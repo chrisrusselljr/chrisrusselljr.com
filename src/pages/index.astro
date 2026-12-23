@@ -1,11 +1,12 @@
 ---
-import Craft, { type Name } from "../components/Craft.astro";
+import Craft from "../components/Craft.astro";
 import Base from "../layouts/Base.astro";
 import { cachePage, listPosts } from "../lib/posts";
 import { curlQuotes } from "../lib/text";
-import { person, SUMMARY } from "../lib/person";
-import { NAME } from "../config";
-import resume from "../../public/resume.json";
+import { person } from "../lib/person";
+import { JOB, NAME, SUMMARY } from "../config";
+import { PATH, PHOTO, STORY, TOP_LINE } from "../home";
+import resume from "../resume";
 
 export const prerender = false;
 
@@ -18,45 +19,6 @@ Astro.response.headers.set(
   "Link",
   '</llms.txt>; rel="alternate"; type="text/markdown"; title="For AI agents"',
 );
-
-// The first thing people read about me.
-const topLine =
-  "I put AI agents to work in the messy parts of a business, starting with how companies buy things.";
-
-// One step per role, each with something that flies a little higher. The resume page has the details.
-const path: { years: string; role: string; craft: Name; about: string }[] = [
-  {
-    years: "2023 to now",
-    role: "Software engineer",
-    craft: "Saucer",
-    about:
-      "SpaceX. Procurement and finance systems, then the AI Platform team, and now AI agents for purchasing.",
-  },
-  {
-    years: "2021 to 2023",
-    role: "Supply chain systems analyst",
-    craft: "Rocket",
-    about: "SpaceX. Python and SQL that kept production milestones and part data in sync.",
-  },
-  {
-    years: "2019 to 2021",
-    role: "Buyer",
-    craft: "Airliner",
-    about: "Volvo Cars, then SpaceX. Steel, paint and stampings, then machined parts for Dragon.",
-  },
-  {
-    years: "2017 to 2019",
-    role: "Supply chain analyst",
-    craft: "Balloon",
-    about: "TRU Simulation + Training. Connected engineering and operations on procurement.",
-  },
-  {
-    years: "2015 to 2017",
-    role: "Mechanical engineer",
-    craft: "PaperPlane",
-    about: "TRU Simulation + Training. Upgrades and repairs for C-17 training systems.",
-  },
-];
 
 const profile = {
   "@context": "https://schema.org",
@@ -85,22 +47,16 @@ const website = {
     <div>
       <h1>{NAME}</h1>
       <p>
-        Senior software engineer at{" "}
-        <a href="https://www.spacex.com/" target="_blank">
-          SpaceX
+        {JOB.title} at{" "}
+        <a href={JOB.url} target="_blank">
+          {JOB.company}
         </a>
       </p>
     </div>
-    <img
-      src="/images/chris-small.webp"
-      width="168"
-      height="168"
-      alt="Chris Russell Jr. smiling at the camera in a white shirt, with a marsh behind"
-      fetchpriority="high"
-    />
+    <img src={PHOTO.src} width="168" height="168" alt={PHOTO.alt} fetchpriority="high" />
   </header>
 
-  <p class="top-line">{topLine}</p>
+  <p class="top-line">{TOP_LINE}</p>
   <div class="actions">
     <a class="button" href="/message/">
       Send me a message
@@ -110,23 +66,13 @@ const website = {
     </a>
   </div>
 
-  <p>
-    I trained as a mechanical engineer, became a buyer, then a supply chain analyst, and kept
-    automating my own reports until writing software was the job.
-  </p>
-  <p>
-    So I start with the person using it and what they’re trying to get done. Often the best thing I
-    can build is one less form to fill in, or one less approval to wait for.
-  </p>
-  <p>
-    These days that also means AI agents. I’ve built the integrations that let them work inside
-    engineering software, and the tests that show whether they do it well. I think business software
-    should be agent-first: agents do the legwork, and people make the decisions that matter.
-  </p>
+  {STORY.map((paragraph) => (
+    <p>{paragraph}</p>
+  ))}
 
   <h2>How I got here</h2>
   <dl>
-    {path.map(({ years, role, craft, about }) => (
+    {PATH.map(({ years, role, craft, about }) => (
       <div>
         <dt>{years}</dt>
         <dd>

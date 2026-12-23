@@ -214,6 +214,9 @@ label {
   color: var(--quiet);
   font-size: 15px;
 }
+label[hidden] {
+  display: none;
+}
 input,
 textarea {
   width: 100%;
