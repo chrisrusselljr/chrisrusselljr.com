@@ -130,49 +130,73 @@ test("a failed sign-in says so", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("Google didn’t sign you in");
 });
 
-const box = (page: Page) => page.getByRole("checkbox", { name: "Remember me too" });
+const notice = (page: Page) => page.getByRole("complementary", { name: "Can I remember you?" });
+const cookieNames = async (page: Page) =>
+  (await page.context().cookies()).map(({ name }) => name).sort();
+const SIGNED_IN = ["__Host-signed-in", "__Host-visitor"];
 
-test("someone who said no to being remembered isn't asked at Google either", async ({ page }) => {
+test("after a no, signing in lasts, and turns on no visit tracking", async ({ page }) => {
   await page.goto("/guestbook/");
-  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
-  await expect(box(page)).toBeHidden();
+  await expect(page.getByText("you’ll stay signed in on this browser")).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await signIn(page);
+  expect(await cookieNames(page)).toEqual(SIGNED_IN);
+  const [{ expires }] = await page.context().cookies();
+  expect(expires * 1000 - Date.now()).toBeGreaterThan(360 * 86_400_000);
+
+  // Safari deletes what scripts save after a week, and they're still signed in.
+  await page.evaluate(() => {
+    const answer = localStorage.getItem("remember-me")!;
+    localStorage.clear();
+    localStorage.setItem("remember-me", answer);
+  });
+  await page.goto("/blog/");
+  await expect(face(page)).toBeVisible();
+  await page.waitForTimeout(2000);
+  await expect(notice(page)).toBeHidden();
+  await page.goto("/privacy/");
+  await expect(page.getByText("You’re counted, but not remembered.")).toBeVisible(SLOW);
+  expect(await cookieNames(page)).toEqual(SIGNED_IN);
 });
 
 test.describe("someone new", () => {
   test.use(NEW_HERE);
 
-  test("signs in without a tick, and isn't remembered", async ({ page, context }) => {
+  test("signs in without answering, isn't remembered, and is still asked", async ({ page }) => {
     await page.goto("/guestbook/");
-    await expect(box(page)).not.toBeChecked();
-    await page.waitForTimeout(2000);
-    await expect(page.getByRole("complementary", { name: "Can I remember you?" })).toBeHidden();
-    await checkLook(page);
     await signIn(page);
-    const cookies = (await context.cookies()).map(({ name }) => name);
-    expect(cookies).not.toContain("__Host-reader");
+    await expect(notice(page)).toBeVisible(SLOW);
+    await notice(page).evaluate((element) =>
+      // once it's done fading in
+      Promise.all(element.getAnimations().map(({ finished }) => finished)),
+    );
+    await checkLook(page);
+    expect(await cookieNames(page)).toEqual(SIGNED_IN);
+    await notice(page).getByRole("button", { name: "Yes, remember me" }).click();
+    await expect(notice(page)).toBeHidden(SLOW);
+    const { kept } = await (await page.request.get("/api/reader")).json();
+    expect(kept.account.name).toBe(ada.name);
   });
 
-  test("ticks the box and then cancels, and isn't remembered", async ({ page, context }) => {
+  test("isn't bound by the yes of whoever used this browser before", async ({ page }) => {
     await page.goto("/guestbook/");
-    await box(page).check();
-    await page.getByRole("link", { name: "Continue with Google" }).click();
-    await page.getByRole("link", { name: "Cancel" }).click();
-    await expect(page).toHaveURL("/guestbook/");
-    await expect(box(page)).not.toBeChecked();
-    await expect(page.getByText("remember you.", { exact: false })).toHaveCount(0);
-    const cookies = (await context.cookies()).map(({ name }) => name);
-    expect(cookies).not.toContain("__Host-reader");
+    // The yes is still noted here, but the server has let go of that person's history.
+    await page.evaluate(() =>
+      localStorage.setItem("remember-me", `yes ${Date.now() + 86_400_000}`),
+    );
+    await signIn(page);
+    await expect(notice(page)).toBeVisible(SLOW);
   });
 
-  test("ticks the box, and I see who they are until they're forgotten", async ({
+  test("says yes and signs in, and I see who they are until they're forgotten", async ({
     page,
     browser,
     baseURL,
   }) => {
     await page.goto("/guestbook/");
-    await box(page).check();
+    await notice(page).getByRole("button", { name: "Yes, remember me" }).click();
+    await expect(notice(page)).toBeHidden(SLOW);
     await signIn(page);
-    await expect(page.getByText("I’ll remember you.")).toBeVisible(SLOW);
     await page.goto("/privacy/");
     await expect(page.getByText("I remember you in this browser.")).toBeVisible(SLOW);
 
