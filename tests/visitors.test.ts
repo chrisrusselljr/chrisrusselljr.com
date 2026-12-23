@@ -189,6 +189,11 @@ test("a reply does too", async () => {
   assert.doesNotMatch(JSON.stringify(body), /example\.com/);
 });
 
+test("a bad address in a field they never saw doesn't make a posted note look failed", async () => {
+  const { cookie } = await signIn();
+  assert.equal((await sign({ asVisitor: "yes", email: "not an address" }, cookie)).status, 201);
+});
+
 test("a visitor can delete what they wrote, and nobody else's, even with the same name", async () => {
   const { cookie: hers } = await signIn();
   claims = { aud: "our-id", ...ada, sub: "2" };

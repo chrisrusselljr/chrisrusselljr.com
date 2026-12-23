@@ -227,6 +227,15 @@ test("my Claude adds a comment from Reddit and suggests a reply, which I can cha
   );
 });
 
+test("pressing Done doesn't get in the way of a reply that's still being saved", async () => {
+  const { ids } = await callMine("add_comments", { comments: [onReddit] });
+  const [id] = ids;
+  const { savedAt } = await callMine("suggest_reply", { id, reply: "Yes." });
+  await callMine("set_comment_done", { id, isDone: true });
+  assert.equal((await studio("PUT", { id, reply: "Yes!", replaces: savedAt })).status, 200);
+  assert.deepEqual([(await list())[0].isDone, (await list())[0].answer?.reply], [true, "Yes!"]);
+});
+
 test("where AI-written replies aren't allowed, my Claude can only leave a note", async () => {
   const comments = [
     "producthunt.com/products/mine#comment-1",

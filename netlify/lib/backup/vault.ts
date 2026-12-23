@@ -30,6 +30,9 @@ export function openVault(settings: Settings): Vault {
       accessKeyId: settings.BACKUP_ACCESS_KEY_ID,
       secretAccessKey: settings.BACKUP_SECRET_ACCESS_KEY,
     },
+    // Netlify stops a job after 30 seconds, and one that's stopped can't email me that it failed.
+    maxAttempts: 2,
+    requestHandler: { connectionTimeout: 3000, requestTimeout: 8000, throwOnRequestTimeout: true },
     // Not every S3 service knows the newer checksums. Every backup is checked when it's unlocked.
     requestChecksumCalculation: "WHEN_REQUIRED",
     responseChecksumValidation: "WHEN_REQUIRED",

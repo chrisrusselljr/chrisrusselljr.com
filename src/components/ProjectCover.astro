@@ -73,15 +73,15 @@ const windows = small ? [pictures.cover] : [pictures.chat, pictures.cover];
     border-radius: 7px;
   }
 
-  /* Pointing at the project, or tabbing to it, moves the windows apart. */
+  /* Pointing at the project, or tabbing to it, moves the windows apart. The page has the <li>. */
   @media (prefers-reduced-motion: no-preference) {
     img {
       transition: translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
     }
-    :is(li:hover, li:focus-within) img:first-child {
+    :global(:is(li:hover, li:focus-within)) img:first-child {
       translate: -1.5% -2.5%;
     }
-    :is(li:hover, li:focus-within) img:last-child {
+    :global(:is(li:hover, li:focus-within)) img:last-child {
       translate: -1.5% -3%;
     }
   }

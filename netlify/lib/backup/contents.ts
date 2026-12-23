@@ -13,11 +13,11 @@ const SKIPPED_STORES = ["jobs", "releases"];
 const SKIPPED: Record<string, string[]> = {
   // Anything that lets someone in. Restoring these could bring back access I had taken away, so
   // after a full restore everyone signs in again and apps are connected again.
-  accounts: ["sessions/", "invites/", "used/", "connections/", "signing-secret"],
+  accounts: ["sessions/", "invites/", "used/", "signing-secret"],
   // Lets the site read my Search Console. A button connects it again.
   growth: ["search"],
-  // Parts of videos that are still arriving.
-  blog: ["uploads/"],
+  // Parts of videos that are still arriving, and the apps and access tokens that can get in.
+  blog: ["uploads/", "connections/"],
 };
 
 /** Daily limits. Their salts must be gone the next day, or visitors' addresses could be worked out. */

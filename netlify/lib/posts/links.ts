@@ -66,7 +66,11 @@ export async function checkLinks(
 
   async function work() {
     for (let link = waiting.shift(); link !== undefined; link = waiting.shift()) {
-      const result = await check(link).catch(() => broken("That isn't a web address."));
+      const result = await check(link).catch((error) => {
+        if (error instanceof URIError) return broken("That isn't a web address.");
+        console.error("Couldn't check a link:", error);
+        return unsure("This couldn't be checked.");
+      });
       results.push({ link, ...result });
     }
   }

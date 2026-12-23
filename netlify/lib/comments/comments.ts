@@ -74,7 +74,8 @@ interface SavedAnswer {
   reply: string;
   note: string;
   isDone?: boolean;
-  savedAt: string;
+  /** When its words last changed. Missing if there have never been any. */
+  savedAt?: string;
 }
 interface Check {
   readAt?: string;
@@ -176,12 +177,15 @@ export function openComments(site: Site) {
 
     /** Only for a comment that's there. The caller checks that. */
     async saveAnswer({ id, replaces, ...changes }: Answer, known: Set<string>) {
-      const savedAt = new Date().toISOString();
+      const hasWords = (changes.reply ?? changes.note) !== undefined;
+      let savedAt: string | undefined;
       await change<Record<string, SavedAnswer>>("answers", {}, (answers) => {
         const before = answers[id];
-        if ((changes.reply ?? changes.note) !== undefined && before?.savedAt !== replaces) {
+        if (hasWords && before?.savedAt !== replaces) {
           throw new CommentError("This reply changed since you read it. Read it again first.");
         }
+        // Only for its words, so that pressing Done can't get in the way of a reply that's being saved.
+        savedAt = hasWords ? new Date().toISOString() : before?.savedAt;
         const kept = Object.entries(answers).filter(([other]) => known.has(other));
         const next = { ...(before ?? { reply: "", note: "" }), ...changes, savedAt };
         return { ...Object.fromEntries(kept), [id]: next };

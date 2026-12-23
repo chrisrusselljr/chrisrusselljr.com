@@ -10,6 +10,7 @@ import markdown from "../netlify/edge-functions/markdown.ts";
 import agentsMcp from "../netlify/functions/agents-mcp.mts";
 import agentsSend from "../netlify/functions/agents-send.mts";
 import { openStats } from "../netlify/lib/stats/stats.ts";
+import { sendAgentMessage } from "../netlify/lib/visitors/submissions.ts";
 import resume from "../public/resume.json" with { type: "json" };
 import { PROJECTS } from "../src/projects.ts";
 import { startBlobs } from "./blobs.ts";
@@ -141,6 +142,15 @@ test("agents can send 10 messages a day, and 5 from one address", async () => {
   for (let i = 0; i < 5; i++) assert.equal((await call("send_message", MESSAGE)).ok, true);
   assert.match((await call("send_message", MESSAGE)).text, /a lot of messages today/);
   assert.equal(emails.length, 10);
+});
+
+test("bots that fill in the hidden field don't use up the agents' messages", async () => {
+  for (let i = 0; i < 10; i++) {
+    const context_ = { ...context, ip: `3.3.3.${i}` } as Context;
+    assert.deepEqual(await sendAgentMessage({ ...MESSAGE, website: "x" }, context_), { ok: true });
+  }
+  assert.equal(emails.length, 0);
+  assert.equal((await call("send_message", MESSAGE)).ok, true);
 });
 
 test("messages by plain HTTP are labeled, counted and limited like the tool's", async () => {

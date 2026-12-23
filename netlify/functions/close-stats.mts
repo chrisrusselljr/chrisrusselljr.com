@@ -17,7 +17,8 @@ export const config: Config = { schedule: "20 3 * * *" }; // 3:20 AM UTC
 
 export default async function closeStats(_request: Request, context: Context) {
   await runJob("close-stats", context, async () => {
-    await Promise.all([
+    // Each one gets to finish, because a failure in one is no reason to keep what another deletes.
+    const results = await Promise.allSettled([
       openStats(context).closeDays(),
       openReplies(context).clearOldDays(),
       openStore(context).clearOldDays(),
@@ -29,5 +30,9 @@ export default async function closeStats(_request: Request, context: Context) {
       openReplies(context).emptyTrash(),
       openStore(context).emptyTrash(),
     ]);
+    const problems = results.flatMap((result) =>
+      result.status === "rejected" ? [String(result.reason?.message ?? result.reason)] : [],
+    );
+    if (problems.length) throw new Error(problems.join(" "));
   });
 }

@@ -6,6 +6,8 @@ import type { Context } from "@netlify/functions";
 import { generateIdentity, identityToRecipient } from "age-encryption";
 import backUpSite from "../netlify/functions/back-up.mts";
 import jobs from "../netlify/functions/jobs.mts";
+import type { Me } from "../netlify/lib/accounts/auth.ts";
+import { openConnections } from "../netlify/lib/accounts/connections.ts";
 import { backUp } from "../netlify/lib/backup/backup.ts";
 import {
   findDifferences,
@@ -103,16 +105,28 @@ test("a store that's added later is included, and a preview's isn't", async () =
 
 test("sign-ins, connections and scrambled addresses are never copied", async () => {
   await fillSite();
-  for (const key of ["sessions/me/1", "invites/1", "used/1", "connections/1", "signing-secret"]) {
+  for (const key of ["sessions/me/1", "invites/1", "used/1", "signing-secret"]) {
     await openStore("accounts").set(key, "secret");
   }
   await openStore("growth").set("search", "secret");
   await openStore("guestbook").set("daily/2026-12-24/salt", "secret");
   await openStore("blog").set("uploads/1/0", "unfinished");
+  const me = {
+    person: { id: "owner", name: "Me", role: "owner", passkeys: [] },
+    askedAt: Date.now(),
+  };
+  process.env.GUESTBOOK_KEY = "only-used-in-these-tests";
+  await openConnections(live).makeToken({ name: "Script", can: [], days: 30 }, me as unknown as Me);
+  delete process.env.GUESTBOOK_KEY;
   await backUp({ vault, publicKey, now: NIGHT });
   const keys = await keysIn();
   assert.equal(keys.length, 6);
   assert.ok(keys.includes("accounts/people/owner"));
+});
+
+test("storage that never answers fails in time to email me", { timeout: 25_000 }, async () => {
+  storage.state.isStuck = true;
+  await assert.rejects(vault.list("snapshots/"), { name: "TimeoutError" });
 });
 
 test("what's stored can't be read without the private key, or after it's damaged", async () => {
