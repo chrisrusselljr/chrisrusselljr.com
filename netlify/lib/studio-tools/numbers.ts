@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { OWNER } from "../../../src/config.ts";
 import { agentHistory, AgentRequest } from "../agents/history.ts";
+import { collect } from "../growth/collect.ts";
 import { Entry, openGrowth, Share } from "../growth/growth.ts";
 import { describeGrowth, GrowthRequest, hideSmallGroups } from "../growth/report.ts";
 import { StatsRequest, summarize, summarizePost } from "../stats/report.ts";
@@ -54,6 +55,25 @@ export function addGrowthTools(server: McpServer, { context, can, did }: Desk) {
   );
 
   if (!can.includes("draft")) return;
+  server.registerTool(
+    "check_growth",
+    {
+      description:
+        "Ask GitHub, Google Search, LinkedIn and X for new numbers now, instead of waiting for the " +
+        "next of the four checks a day. Says when each last got numbers and what went " +
+        "wrong, if anything did. False in canSee means it isn't set up. X costs money, so it's read once a day at most. Then use get_growth to see " +
+        "the numbers.",
+      annotations: { destructiveHint: false },
+    },
+    () =>
+      answer(async () => {
+        await collect(context);
+        await did("checked for new growth numbers");
+        const { sources, canSee } = await describeGrowth(context, GrowthRequest.parse({}));
+        return { sources, canSee };
+      }),
+  );
+
   server.registerTool(
     "log_growth",
     {

@@ -26,6 +26,7 @@ flowchart LR
 - **Google Search is only ever read.** I allow that with my own Google account, and what Google gives the site for
   it is kept locked with a key that isn't in the store. Visitors who sign in are never asked for it. To take it
   back, remove the site from [my Google Account](https://myaccount.google.com/connections).
+- **My Claude can check them all right away,** without waiting for the next of the four checks.
 - **X is read once a day,** because it [charges for each number](https://docs.x.com/x-api/getting-started/pricing):
   a cent for my followers and half a cent for each of my last ten posts.
 - **A number that's read replaces one that was typed in** for the same day.
