@@ -5,10 +5,10 @@
  *   DELETE /api/replies                     { id }, once signed in
  */
 import type { Config, Context } from "@netlify/functions";
-import { cacheAs } from "../lib/cache.ts";
-import { isPublished, openReplies, REPLIES_TAG } from "../lib/replies.ts";
-import { removeWritten } from "../lib/removals.ts";
-import { fail, reply } from "../lib/reply.ts";
+import { cacheAs } from "../lib/http/cache.ts";
+import { isPublished, openReplies, REPLIES_TAG } from "../lib/visitors/replies.ts";
+import { removeWritten } from "../lib/visitors/removals.ts";
+import { fail, reply } from "../lib/http/reply.ts";
 
 export const config: Config = { path: "/api/replies" };
 

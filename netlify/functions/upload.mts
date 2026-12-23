@@ -4,11 +4,11 @@
  *   POST /mcp/images?pass=    the image, as raw bytes. Returns the Markdown that shows it
  */
 import type { Config, Context } from "@netlify/functions";
-import { openConnections } from "../lib/connections.ts";
-import { MAX_BYTES } from "../lib/images.ts";
-import { fail, reply } from "../lib/reply.ts";
-import { imageMarkdown, saveImage } from "../lib/save-image.ts";
-import { refusals } from "../lib/studio.ts";
+import { openConnections } from "../lib/accounts/connections.ts";
+import { MAX_BYTES } from "../lib/posts/images.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { imageMarkdown, saveImage } from "../lib/posts/save-image.ts";
+import { refusals } from "../lib/accounts/studio.ts";
 
 export const config: Config = { path: "/mcp/images" };
 

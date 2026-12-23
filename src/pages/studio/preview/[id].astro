@@ -2,7 +2,7 @@
 // A draft exactly as it will look on the site. People who can sign in and their apps can open it, and
 // so can a browser that an app gave a link to, which ends in ?pass= and works for half an hour.
 import Article from "../../../layouts/Article.astro";
-import { renderMarkdown } from "../../../../netlify/lib/markdown.ts";
+import { renderMarkdown } from "../../../../netlify/lib/posts/markdown.ts";
 import { openPreview } from "../../../lib/preview.ts";
 
 export const prerender = false;

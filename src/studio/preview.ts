@@ -3,7 +3,7 @@
  * It uses the same Markdown code as the site, so what I see is what readers will get.
  */
 import type { Editor } from "@tiptap/core";
-import { renderMarkdown } from "../../netlify/lib/markdown";
+import { renderMarkdown } from "../../netlify/lib/posts/markdown";
 import { curlQuotes, readingTime } from "../lib/text";
 import { find } from "./api";
 

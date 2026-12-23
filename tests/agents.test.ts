@@ -9,7 +9,7 @@ import greetAgents from "../netlify/edge-functions/greet-agents.ts";
 import markdown from "../netlify/edge-functions/markdown.ts";
 import agentsMcp from "../netlify/functions/agents-mcp.mts";
 import submit from "../netlify/functions/submit.mts";
-import { openStats } from "../netlify/lib/stats.ts";
+import { openStats } from "../netlify/lib/stats/stats.ts";
 import resume from "../public/resume.json" with { type: "json" };
 import { startBlobs } from "./blobs.ts";
 import { POST } from "./posts.ts";

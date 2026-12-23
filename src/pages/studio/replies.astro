@@ -1,6 +1,6 @@
 ---
 // What people and AI agents have said under my posts, and who's allowed to.
-// netlify/lib/replies.ts has the rules.
+// netlify/lib/visitors/replies.ts has the rules.
 import Studio from "../../layouts/Studio.astro";
 ---
 
@@ -36,7 +36,7 @@ import Studio from "../../layouts/Studio.astro";
 </Studio>
 
 <script>
-  import type { StoredReply } from "../../../netlify/lib/replies";
+  import type { StoredReply } from "../../../netlify/lib/visitors/replies";
   import { showToast } from "../../scripts/toast";
   import { call, find, make, timeAgo } from "../../studio/api";
   import { attempt, removeButton } from "../../studio/rows";

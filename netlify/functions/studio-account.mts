@@ -9,18 +9,18 @@
  *   DELETE /api/studio/account/password       turn my password off, now that I have a passkey
  *   DELETE /api/studio/account/sessions       sign out everywhere else
  *
- * The rest of signing in is in lib/session.ts, under a stricter limit.
+ * The rest of signing in is in lib/accounts/session.ts, under a stricter limit.
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
-import { openAccounts, type Person } from "../lib/accounts.ts";
-import { record } from "../lib/activity.ts";
-import { endOtherSessions, type Me, ownerKey } from "../lib/auth.ts";
-import { readJson } from "../lib/body.ts";
-import { askForPasskey, askToAdd, savePasskey } from "../lib/passkeys.ts";
-import { turnOff, turnOn, worksHere } from "../lib/password.ts";
-import { fail, reply, withCookies } from "../lib/reply.ts";
-import { mustBeFresh, refusals, Refused, signedInOnly } from "../lib/studio.ts";
+import { openAccounts, type Person } from "../lib/accounts/accounts.ts";
+import { record } from "../lib/accounts/activity.ts";
+import { endOtherSessions, type Me, ownerKey } from "../lib/accounts/auth.ts";
+import { readJson } from "../lib/http/body.ts";
+import { askForPasskey, askToAdd, savePasskey } from "../lib/accounts/passkeys.ts";
+import { turnOff, turnOn, worksHere } from "../lib/accounts/password.ts";
+import { fail, reply, withCookies } from "../lib/http/reply.ts";
+import { mustBeFresh, refusals, Refused, signedInOnly } from "../lib/accounts/studio.ts";
 
 export const config: Config = {
   path: ["/api/studio/challenge", "/api/studio/account", "/api/studio/account/:part"],

@@ -11,13 +11,13 @@
 import { randomUUID } from "node:crypto";
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
-import { type Invite, openAccounts, OWNER_ID } from "../lib/accounts.ts";
-import { listActivity, record } from "../lib/activity.ts";
-import { hashOf, type Me, newSecret } from "../lib/auth.ts";
-import { openConnections } from "../lib/connections.ts";
-import { fail, reply } from "../lib/reply.ts";
-import { mustBeFresh, mustBeOwner, Refused, signedInOnly } from "../lib/studio.ts";
-import { tidyLine } from "../lib/moderation.ts";
+import { type Invite, openAccounts, OWNER_ID } from "../lib/accounts/accounts.ts";
+import { listActivity, record } from "../lib/accounts/activity.ts";
+import { hashOf, type Me, newSecret } from "../lib/accounts/auth.ts";
+import { openConnections } from "../lib/accounts/connections.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { mustBeFresh, mustBeOwner, Refused, signedInOnly } from "../lib/accounts/studio.ts";
+import { tidyLine } from "../lib/visitors/moderation.ts";
 
 export const config: Config = { path: ["/api/studio/people", "/api/studio/people/:id"] };
 

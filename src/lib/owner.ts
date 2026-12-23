@@ -2,7 +2,7 @@
  * Remembers in this browser that someone here can sign in, and as what, so the public pages can
  * show a way back to the studio. It unlocks nothing: the server checks the real sign-in every time.
  */
-import type { Role } from "../../netlify/lib/accounts";
+import type { Role } from "../../netlify/lib/accounts/accounts";
 
 function read() {
   try {

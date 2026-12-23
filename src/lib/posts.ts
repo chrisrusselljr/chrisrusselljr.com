@@ -1,8 +1,8 @@
 /** Every public post: the older ones kept as files, and the ones published from the studio. */
 import type { Context } from "@netlify/functions";
 import type { MarkdownInstance } from "astro";
-import { cacheAs } from "../../netlify/lib/cache.ts";
-import { CACHE_TAG, openBlog } from "../../netlify/lib/posts.ts";
+import { cacheAs } from "../../netlify/lib/http/cache.ts";
+import { CACHE_TAG, openBlog } from "../../netlify/lib/posts/posts.ts";
 
 export interface PostSummary {
   title: string;

@@ -1,5 +1,5 @@
 ---
-// Who's reading, and how far they get. netlify/lib/stats.ts explains what's counted.
+// Who's reading, and how far they get. netlify/lib/stats/stats.ts explains what's counted.
 import Studio from "../../layouts/Studio.astro";
 ---
 
@@ -88,8 +88,8 @@ import Studio from "../../layouts/Studio.astro";
 </Studio>
 
 <script>
-  import type { PostSummary, Summary } from "../../../netlify/lib/report";
-  import type { openRemembered } from "../../../netlify/lib/remembered";
+  import type { PostSummary, Summary } from "../../../netlify/lib/stats/report";
+  import type { openRemembered } from "../../../netlify/lib/stats/remembered";
   import { isOwner } from "../../lib/owner";
   import { call, face, find, make, timeAgo } from "../../studio/api";
   import { attempt } from "../../studio/rows";

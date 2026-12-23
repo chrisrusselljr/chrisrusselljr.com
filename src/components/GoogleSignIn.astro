@@ -1,7 +1,7 @@
 ---
 // Lets someone sign in with Google instead of typing their name and email. It goes at the top of a
-// form that has both. Without the settings in netlify/lib/visitors.ts it isn't there at all.
-import { isGoogleOn } from "../../netlify/lib/visitors.ts";
+// form that has both. Without the settings in netlify/lib/visitors/google.ts it isn't there at all.
+import { isGoogleOn } from "../../netlify/lib/visitors/google.ts";
 import RememberAccount from "./RememberAccount.astro";
 
 interface Props {

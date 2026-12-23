@@ -51,8 +51,8 @@ import Studio from "../../layouts/Studio.astro";
 </Studio>
 
 <script>
-  import type { Activity } from "../../../netlify/lib/activity";
-  import type { Role } from "../../../netlify/lib/accounts";
+  import type { Activity } from "../../../netlify/lib/accounts/activity";
+  import type { Role } from "../../../netlify/lib/accounts/accounts";
   import { DOMAIN } from "../../config";
   import { showToast } from "../../scripts/toast";
   import { call, find, make, timeAgo } from "../../studio/api";

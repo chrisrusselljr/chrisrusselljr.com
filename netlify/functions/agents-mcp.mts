@@ -2,14 +2,14 @@
  * The public MCP server, for visiting AI agents. Anyone can connect, with no sign-in.
  *
  * It's separate from my private server at /mcp, and it can only do what's in
- * lib/agent-tools.ts. The tokens it gives out only allow replying to posts, so there's nothing
+ * lib/agents/tools.ts. The tokens it gives out only allow replying to posts, so there's nothing
  * of mine here to break into.
  */
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import type { Config, Context } from "@netlify/functions";
-import { buildAgentServer } from "../lib/agent-tools.ts";
-import { readJson } from "../lib/body.ts";
-import { recordAgentAction } from "../lib/record-agent.ts";
+import { buildAgentServer } from "../lib/agents/tools.ts";
+import { readJson } from "../lib/http/body.ts";
+import { recordAgentAction } from "../lib/agents/record.ts";
 
 const MAX_BODY = 20_000;
 

@@ -1,11 +1,11 @@
-/** Uses and makes passkeys in the browser. netlify/lib/passkeys.ts checks them. */
+/** Uses and makes passkeys in the browser. netlify/lib/accounts/passkeys.ts checks them. */
 import {
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
   startAuthentication,
   startRegistration,
 } from "@simplewebauthn/browser";
-import type { Role, Way } from "../../netlify/lib/accounts";
+import type { Role, Way } from "../../netlify/lib/accounts/accounts";
 import { setRole } from "../lib/owner";
 import { call } from "./api";
 

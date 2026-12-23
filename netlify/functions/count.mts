@@ -7,11 +7,11 @@
  * It answers 204 whatever happens, because nobody is waiting for the answer.
  */
 import type { Config, Context } from "@netlify/functions";
-import { isSameOrigin, whoIs } from "../lib/auth.ts";
-import { readJson } from "../lib/body.ts";
-import { findReader, openRemembered, saysNo } from "../lib/remembered.ts";
-import { openStats, TEST, View } from "../lib/stats.ts";
-import { describeVisitor } from "../lib/visitor.ts";
+import { isSameOrigin, whoIs } from "../lib/accounts/auth.ts";
+import { readJson } from "../lib/http/body.ts";
+import { findReader, openRemembered, saysNo } from "../lib/stats/remembered.ts";
+import { openStats, TEST, View } from "../lib/stats/stats.ts";
+import { describeVisitor } from "../lib/stats/device.ts";
 
 const MAX_LENGTH = 4000;
 

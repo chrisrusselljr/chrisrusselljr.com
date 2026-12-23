@@ -4,8 +4,8 @@
  */
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import type { Context } from "@netlify/functions";
-import { openAccounts, OWNER_ID, type Role } from "../netlify/lib/accounts.ts";
-import { startSession } from "../netlify/lib/auth.ts";
+import { openAccounts, OWNER_ID, type Role } from "../netlify/lib/accounts/accounts.ts";
+import { startSession } from "../netlify/lib/accounts/auth.ts";
 import { OWNER } from "../src/config.ts";
 
 /** Skips the passkey, and returns the cookie of someone who's just signed in. */

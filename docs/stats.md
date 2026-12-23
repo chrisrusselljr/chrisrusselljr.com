@@ -21,7 +21,7 @@ flowchart LR
 - **Each page view stands alone.** It has a random id that lasts until the page closes, so nothing links
   one visit to another. That means visits can be counted, but not unique people. The country, region,
   device and browser come from the request itself and are only kept as totals.
-- **A yes changes that.** It sets a cookie with a random id, and `netlify/lib/remembered.ts` keeps what
+- **A yes changes that.** It sets a cookie with a random id, and `netlify/lib/stats/remembered.ts` keeps what
   that reader opens, for a year. If they give me an email address, it's linked. They can undo it at
   `/privacy/`, and I can delete anyone. Claude never sees these histories or any address.
 - **A Google account can be linked too,** if someone ticks that box as they sign in. Then `/studio/stats/`

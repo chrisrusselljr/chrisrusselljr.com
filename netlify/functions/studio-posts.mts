@@ -14,12 +14,12 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
-import { record } from "../lib/activity.ts";
-import type { Me } from "../lib/auth.ts";
-import { Fields, Note, findBlockers, findSuggestions } from "../lib/check.ts";
-import { hasUnpublishedEdits, openStudio, type Versioned } from "../lib/posts.ts";
-import { fail, reply } from "../lib/reply.ts";
-import { mustHave, signedInOnly } from "../lib/studio.ts";
+import { record } from "../lib/accounts/activity.ts";
+import type { Me } from "../lib/accounts/auth.ts";
+import { Fields, Note, findBlockers, findSuggestions } from "../lib/posts/check.ts";
+import { hasUnpublishedEdits, openStudio, type Versioned } from "../lib/posts/posts.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { mustHave, signedInOnly } from "../lib/accounts/studio.ts";
 
 export const config: Config = {
   path: ["/api/studio/posts", "/api/studio/posts/:id", "/api/studio/posts/:id/:action"],

@@ -5,10 +5,10 @@
  * Netlify only runs this when it recognizes an agent or crawler, so people never wait for it.
  */
 import type { Config, Context } from "@netlify/edge-functions";
-import { nameAgent } from "../lib/agents.ts";
-import { findSigner } from "../lib/signature.ts";
-import { openStats, TEST } from "../lib/stats.ts";
-import { countryOf } from "../lib/visitor.ts";
+import { nameAgent } from "../lib/agents/known.ts";
+import { findSigner } from "../lib/agents/signature.ts";
+import { openStats, TEST } from "../lib/stats/stats.ts";
+import { countryOf } from "../lib/stats/device.ts";
 
 export const config: Config = {
   path: "/*",

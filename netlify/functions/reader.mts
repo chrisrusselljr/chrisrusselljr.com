@@ -2,16 +2,16 @@
  * A reader's choice to be remembered. src/lib/remember.ts asks, and never without a click.
  *
  *   POST   /api/reader    yes: sets the cookie. With { account: true }, it's also a yes to linking the
- *                         Google account they're signed in with (lib/visitors.ts)
+ *                         Google account they're signed in with (lib/visitors/google.ts)
  *   DELETE /api/reader    no: clears the cookie and deletes everything kept under it
  *   GET    /api/reader    a copy of everything kept under the cookie
  */
 import type { Config, Context } from "@netlify/functions";
-import { isSameOrigin, whoIs } from "../lib/auth.ts";
-import { findReader, noCookie, openRemembered, remember, saysNo } from "../lib/remembered.ts";
-import { fail, reply, withCookies } from "../lib/reply.ts";
-import { Rejected } from "../lib/submissions.ts";
-import { whoIsPosting } from "../lib/visitors.ts";
+import { isSameOrigin, whoIs } from "../lib/accounts/auth.ts";
+import { findReader, noCookie, openRemembered, remember, saysNo } from "../lib/stats/remembered.ts";
+import { fail, reply, withCookies } from "../lib/http/reply.ts";
+import { Rejected } from "../lib/visitors/submissions.ts";
+import { whoIsPosting } from "../lib/visitors/google.ts";
 
 export const config: Config = { path: "/api/reader" };
 

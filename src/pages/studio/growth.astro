@@ -1,5 +1,5 @@
 ---
-// How my audience grows, on the site and elsewhere. netlify/lib/growth.ts explains where it comes from.
+// How my audience grows, on the site and elsewhere. netlify/lib/growth/growth.ts explains where it comes from.
 import Craft from "../../components/Craft.astro";
 import Studio from "../../layouts/Studio.astro";
 import { pathTo, place, STAGES } from "../../lib/flight";
@@ -191,7 +191,7 @@ import { pathTo, place, STAGES } from "../../lib/flight";
 </Studio>
 
 <script>
-  import type { Growth } from "../../../netlify/lib/growth-report";
+  import type { Growth } from "../../../netlify/lib/growth/report";
   import { X } from "../../config";
   import { pathTo, place, progress, stageOf } from "../../lib/flight";
   import { call, find, make, timeAgo } from "../../studio/api";

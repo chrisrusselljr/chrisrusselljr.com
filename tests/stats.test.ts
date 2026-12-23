@@ -7,12 +7,12 @@ import countAgents from "../netlify/edge-functions/count-agents.ts";
 import count from "../netlify/functions/count.mts";
 import studioAgents from "../netlify/functions/studio-agents.mts";
 import studioStats from "../netlify/functions/studio-stats.mts";
-import { agentHistory } from "../netlify/lib/agent-history.ts";
-import { nameAgent } from "../netlify/lib/agents.ts";
-import { openReplies } from "../netlify/lib/replies.ts";
-import { summarize, summarizePost } from "../netlify/lib/report.ts";
-import { recordAgentAction } from "../netlify/lib/record-agent.ts";
-import { openStats } from "../netlify/lib/stats.ts";
+import { agentHistory } from "../netlify/lib/agents/history.ts";
+import { nameAgent } from "../netlify/lib/agents/known.ts";
+import { openReplies } from "../netlify/lib/visitors/replies.ts";
+import { summarize, summarizePost } from "../netlify/lib/stats/report.ts";
+import { recordAgentAction } from "../netlify/lib/agents/record.ts";
+import { openStats } from "../netlify/lib/stats/stats.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
 

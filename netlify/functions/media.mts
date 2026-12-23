@@ -8,7 +8,7 @@
  */
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
-import { mayRead, openConnections } from "../lib/connections.ts";
+import { mayRead, openConnections } from "../lib/accounts/connections.ts";
 import {
   detectExtension,
   imagesIn,
@@ -16,10 +16,10 @@ import {
   isImageName,
   MAX_BYTES,
   newImageName,
-} from "../lib/images.ts";
-import { CACHE_TAG, openBlobs, openStudio, storeImage } from "../lib/posts.ts";
-import { fail, reply } from "../lib/reply.ts";
-import { signedInOnly } from "../lib/studio.ts";
+} from "../lib/posts/images.ts";
+import { CACHE_TAG, openBlobs, openStudio, storeImage } from "../lib/posts/posts.ts";
+import { fail, reply } from "../lib/http/reply.ts";
+import { signedInOnly } from "../lib/accounts/studio.ts";
 
 export const config: Config = { path: ["/media/:name", "/api/studio/images"] };
 
