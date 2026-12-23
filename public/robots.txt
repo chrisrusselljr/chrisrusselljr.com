@@ -1,7 +1,0 @@
-# be nice robot!!
-
-User-agent: *
-Disallow:
-
-Sitemap: https://www.chrisrusselljr.com/sitemap-index.xml
-Sitemap: https://www.chrisrusselljr.com/blog/sitemap.xml

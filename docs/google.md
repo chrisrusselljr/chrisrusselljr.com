@@ -1,0 +1,32 @@
+# Signing in with Google
+
+A guest or a reader can use their Google name instead of typing one. It's off until you set it up.
+
+```mermaid
+flowchart LR
+  visitor([Visitor]) -- Continue with Google --> google[Google]
+  google -- a code that works once --> site[Site]
+  site -- swaps it for a name and email --> google
+  site -- signed cookie --> visitor
+  visitor -- note or reply --> page[Shown with their Google name]
+```
+
+- **It's apart from the studio.** A visitor's sign-in has its own cookie and its own kind of token, so it
+  can't open the studio, even with my own email address.
+- **Nothing is stored** until someone posts or asks to be remembered. The name, email and picture stay in
+  a cookie in their browser, which scripts can't read, for 30 days or until they sign out.
+- **Visitors' pages load nothing from Google.** The button is a link, and the server does the rest. Only
+  the studio shows the pictures of people who linked their account.
+- **Signing in isn't a yes to being remembered.** That's a box of its own, never ticked for them, and not
+  shown to someone who said no. [Who's reading](stats.md) has the rest.
+- **It doesn't prove who someone is,** because a Google account can have any name. An account with my name
+  is turned away unless it has my address too.
+
+## Turn it on
+
+1. Make a client of the type **Web application** in the
+   [Google Auth Platform](https://console.cloud.google.com/auth/clients). Its authorized redirect URI is
+   the site's address followed by `/api/visitor/google/done`. A preview needs its own address there too.
+2. Set the audience to **In production**, or only people on the test list can sign in.
+3. In Netlify, add the client's ID as `GOOGLE_SIGN_IN_ID` and its secret as `GOOGLE_SIGN_IN_SECRET`, then
+   deploy again. Without both, there's no button.
