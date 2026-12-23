@@ -109,7 +109,7 @@ test("a visitor signs in and is asked for nothing but their name, email and pict
   assert.doesNotMatch(google.href, /our-secret/);
 
   const who = await (await get("/api/visitor", cookie)).json();
-  assert.deepEqual(who, { visitor: { name: "Ada Lovelace", email: "ada@example.com" } });
+  assert.deepEqual(who.visitor, { name: "Ada Lovelace", email: "ada@example.com" });
 });
 
 test("a note goes by the account's name, and the email stays private", async () => {
@@ -154,6 +154,41 @@ test("a reply does too", async () => {
   assert.doesNotMatch(JSON.stringify(body), /example\.com/);
 });
 
+test("a visitor can delete what they wrote, and nobody else's, even with the same name", async () => {
+  const { cookie: hers } = await signIn();
+  claims = { aud: "our-id", ...ada, sub: "2" };
+  const { cookie: namesake } = await signIn();
+  await sign({ asVisitor: "yes" }, hers);
+  await post("/api/reply", { post: POST, message: "Hi", asVisitor: "yes" }, hers);
+  await sign({ name: "Ada Lovelace" });
+
+  const stores = { guestbook: openStore(context), replies: openReplies(context) };
+  const remove = (path: string, id: string, cookie = "", origin = SITE) => {
+    const headers = { Cookie: cookie, Origin: origin };
+    const body = JSON.stringify({ id });
+    const request = new Request(`${SITE}/api/${path}`, { method: "DELETE", headers, body });
+    return (path === "guestbook" ? guestbook : replies)(request, context);
+  };
+  const { wrote } = await (await get("/api/visitor", hers)).json();
+  assert.equal(wrote.length, 2);
+  assert.deepEqual((await (await get("/api/visitor", namesake)).json()).wrote, []);
+  const typed = (await readNotes()).find((note: { signedIn?: boolean }) => !note.signedIn);
+  assert.equal((await remove("guestbook", typed.id, hers)).status, 403);
+
+  for (const [path, store] of Object.entries(stores)) {
+    const [id] = await store.listOwned("1");
+    assert.equal((await remove(path, id)).status, 401);
+    assert.equal((await remove(path, id, namesake)).status, 403);
+    assert.equal((await remove(path, id, hers, "https://evil.example")).status, 403);
+    assert.ok(await store.find(id));
+
+    assert.equal((await remove(path, id, hers)).status, 200);
+    assert.equal(await store.find(id), null);
+    assert.deepEqual(await store.listAddresses(), []);
+    assert.deepEqual(await store.listDeleted(), [], "no copy is kept");
+  }
+});
+
 test("nobody has to sign in, and nobody can say they did", async () => {
   assert.equal((await sign({ name: "Grace", signedIn: true })).status, 201);
   assert.equal((await readNotes())[0].signedIn, undefined);
@@ -184,7 +219,7 @@ test("and a studio sign-in isn't a visitor", async () => {
   const cookie = await signInAs("owner", context);
   const value = cookie.split("=")[1];
   const who = await get("/api/visitor", `${cookie}; __Host-visitor=${value}`);
-  assert.deepEqual(await who.json(), { visitor: null });
+  assert.deepEqual(await who.json(), { visitor: null, wrote: [] });
 });
 
 test("an account with my name needs my address too", async () => {
@@ -292,14 +327,14 @@ test("a sign-in ends after 30 days, or with the visitor", async () => {
   assert.match((await visitor(request, context)).headers.get("set-cookie")!, /=; .*Max-Age=0/);
 
   mock.timers.enable({ apis: ["Date"], now: Date.now() + 31 * 24 * 60 * 60 * 1000 });
-  assert.deepEqual(await (await get("/api/visitor", cookie)).json(), { visitor: null });
+  assert.deepEqual(await (await get("/api/visitor", cookie)).json(), { visitor: null, wrote: [] });
 });
 
 test("without the settings it's off", async () => {
   const { cookie } = await signIn();
   delete process.env.GOOGLE_SIGN_IN_SECRET;
   assert.equal((await get("/api/visitor/google")).status, 404);
-  assert.deepEqual(await (await get("/api/visitor", cookie)).json(), { visitor: null });
+  assert.deepEqual(await (await get("/api/visitor", cookie)).json(), { visitor: null, wrote: [] });
   assert.equal((await sign({ asVisitor: "yes" }, cookie)).status, 401);
   assert.equal((await sign({ name: "Grace" })).status, 201);
 });

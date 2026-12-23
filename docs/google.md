@@ -16,6 +16,8 @@ flowchart LR
 - **Nothing is stored** until someone posts. The name and email stay in a cookie in their browser, which
   scripts can't read, for 30 days or until they sign out.
 - **No page loads anything from Google.** The button is a link, and the server does the rest.
+- **People can delete what they wrote** while they're signed in. Google's number for their account says
+  what's theirs. It's kept apart from the note or reply, and nobody is shown it.
 - **It doesn't prove who someone is,** because a Google account can have any name. An account with my name
   is turned away unless it has my address too.
 

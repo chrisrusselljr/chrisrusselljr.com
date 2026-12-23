@@ -46,6 +46,7 @@ import { NAME } from "../../config";
 
 <script>
   import { canModerate, setRole } from "../../lib/owner";
+  import { addMine, deleteButton, followSignIn } from "../../scripts/delete";
   import { onSubmit, sendForm, toName } from "../../scripts/send";
   import { showToast } from "../../scripts/toast";
 
@@ -73,31 +74,17 @@ import { NAME } from "../../config";
     const agent = note.verifiedAs ? `, AI agent, verified as ${note.verifiedAs}` : "";
     const google = note.signedIn ? ", via Google" : "";
     item.append(el("p", note.message), el("small", `${note.name}, ${date}${google}${agent}`));
-    if (canModerate()) item.append(deleteButton(note, item));
+    const remove = () => {
+      item.remove();
+      empty.hidden = list.childElementCount > 0;
+    };
+    item.append(deleteButton(note, { what: "note", path: "/api/guestbook", remove, signInAgain }));
     return item;
   }
 
-  function deleteButton(note: Note, item: HTMLElement) {
-    const button = el("button", "Delete");
-    button.className = "plain";
-    button.ariaLabel = `Delete the note from ${note.name}`;
-    button.addEventListener("click", async () => {
-      const res = await fetch("/api/guestbook", {
-        method: "DELETE",
-        body: JSON.stringify({ id: note.id }),
-      }).catch(() => null);
-      if (res?.ok) {
-        item.remove();
-        empty.hidden = list.childElementCount > 0;
-        showToast("Note deleted");
-      } else if (res?.status === 401) {
-        setRole(null); // The sign-in ran out.
-        location.href = "/studio/?next=/guestbook/";
-      } else {
-        button.textContent = "Didn’t delete. Try again";
-      }
-    });
-    return button;
+  function signInAgain() {
+    setRole(null);
+    location.href = "/studio/?next=/guestbook/";
   }
 
   async function showNotes() {
@@ -119,6 +106,7 @@ import { NAME } from "../../config";
     form.reset();
     showToast(`Your note is up. Thanks for stopping by${toName(note.name)}`);
     // Shown from the reply, because the list can come from a cache that's a moment behind.
+    if (note.signedIn) addMine(note.id);
     const item = render(note);
     item.className = "just-posted";
     list.prepend(item);
@@ -131,6 +119,7 @@ import { NAME } from "../../config";
     await showNotes();
   });
 
+  followSignIn(form, list);
   showNotes();
 </script>
 
