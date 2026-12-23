@@ -1,7 +1,7 @@
 /**
  * My password, GUESTBOOK_KEY. It signs me in until I've used a passkey here and turned it off.
- * After that it does nothing, so there's nothing left to steal or guess. If I lose every passkey, a
- * new one set in Netlify works again.
+ * After that it does nothing, so there's nothing left to steal or guess, though I can turn it back
+ * on with a passkey. If I lose every passkey, a new one set in Netlify works again.
  */
 import { scryptSync } from "node:crypto";
 import type { Context } from "@netlify/functions";
@@ -63,6 +63,18 @@ export async function turnOff(request: Request, me: Me, context: Context) {
   if (!(await accounts.findPassword(host, slowHash(host)))) {
     throw new Refused(409, "Please sign in with the new password once before turning it off.");
   }
-  await accounts.turnOffPassword(host, slowHash(host));
+  await accounts.switchPassword(host, slowHash(host), true);
   await record(context, { who: OWNER, did: "turned off the password" });
+}
+
+/** Takes a passkey, like turning it off, so a session that used the password can't keep it on. */
+export async function turnOn(request: Request, me: Me, context: Context) {
+  mustBeOwner(me);
+  if (me.by !== "passkey") throw new Refused(403, "Please use a passkey to turn it on.", true);
+  // Leaves a new password alone. Its first use has to end what the old one signed.
+  if (await worksHere(request, context)) return;
+  const host = hostOf(request, context);
+  await openAccounts(context).switchPassword(host, slowHash(host), false);
+  await record(context, { who: OWNER, did: "turned the password back on" });
+  await warnMe("The password was turned back on, so it can be used to sign in again.", context);
 }

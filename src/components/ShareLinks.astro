@@ -2,6 +2,7 @@
 // Ways to pass a post on. These are plain links, so no other company's script runs here.
 import Check from "@lucide/astro/icons/check";
 import Link from "@lucide/astro/icons/link";
+import { X_NAME } from "../config";
 
 interface Props {
   title: string;
@@ -20,7 +21,12 @@ const address = (base: string, values: Record<string, string>) =>
 const linkedIn = address("https://www.linkedin.com/sharing/share-offsite/", {
   url: from("linkedin"),
 });
-const x = address("https://x.com/intent/post", { text: title, url: from("x") });
+// "via" names my account in the post, so that people who see it can find me.
+const x = address("https://x.com/intent/post", {
+  text: title,
+  url: from("x"),
+  ...(X_NAME && { via: X_NAME }),
+});
 // Mail apps show a "+" as it is, so spaces have to be %20 here.
 const email = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(from("email"))}`;
 ---

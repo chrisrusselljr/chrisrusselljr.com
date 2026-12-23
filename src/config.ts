@@ -48,5 +48,6 @@ export const RESUME_DESCRIPTION =
 export const LINKEDIN = "https://www.linkedin.com/in/chrisrusselljr/";
 /** Can be empty, and then nothing links to it. */
 export const X: string = "https://x.com/chrisrusselljr";
+export const X_NAME = X && new URL(X).pathname.replaceAll("/", "");
 export const GITHUB = "https://github.com/chrisrusselljr";
 export const EMAIL = "chris.russell02@gmail.com";

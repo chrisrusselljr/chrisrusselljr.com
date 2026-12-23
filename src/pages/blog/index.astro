@@ -1,6 +1,7 @@
 ---
 // Every post in one list, newest first. Each post carries its own date, so a gap needs no explaining.
 import Base from "../../layouts/Base.astro";
+import FollowLinks from "../../components/FollowLinks.astro";
 import Subscribe from "../../components/Subscribe.astro";
 import { BLOG_DESCRIPTION, BLOG_TITLE } from "../../config";
 import { cachePage, listPosts } from "../../lib/posts";
@@ -38,9 +39,16 @@ const monthAndYear = (date: Date) =>
     ))}
   </ul>
   <Subscribe />
+  <p class="follow">
+    <FollowLinks />
+  </p>
 </Base>
 
 <style>
+  .follow {
+    margin-top: 20px;
+    color: var(--quiet);
+  }
   header p {
     margin-top: 10px;
     color: var(--quiet);

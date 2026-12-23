@@ -4,7 +4,7 @@
  * not to someone else with my name.
  */
 import resume from "../resume";
-import { ALSO_KNOWN_AS, GITHUB, JOB, LINKEDIN, NAME, OWNER, SUMMARY, TOPICS } from "../config";
+import { ALSO_KNOWN_AS, GITHUB, JOB, LINKEDIN, NAME, OWNER, SUMMARY, TOPICS, X } from "../config";
 import { slugify } from "./text";
 
 /** Just enough to say who wrote something. */
@@ -28,5 +28,5 @@ export const person = (site: URL) => ({
     url,
   })),
   knowsAbout: TOPICS,
-  sameAs: [LINKEDIN, GITHUB],
+  sameAs: [LINKEDIN, X, GITHUB].filter(Boolean),
 });

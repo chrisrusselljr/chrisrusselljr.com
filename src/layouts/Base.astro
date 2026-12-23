@@ -10,7 +10,7 @@ import Theme from "../components/Theme.astro";
 import ThemeSwitch from "../components/ThemeSwitch.astro";
 import Toast from "../components/Toast.astro";
 import VisitorMenu from "../components/VisitorMenu.astro";
-import { NAME, TAGLINE, DESCRIPTION, LINKEDIN, X, GITHUB } from "../config";
+import { NAME, TAGLINE, DESCRIPTION, LINKEDIN, X, X_NAME, GITHUB } from "../config";
 
 interface Props {
   title?: string;
@@ -59,6 +59,7 @@ const isHome = Astro.url.pathname === "/";
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={title ?? pageTitle} />
     <meta name="twitter:card" content="summary_large_image" />
+    {X && <meta name="twitter:creator" content={`@${X_NAME}`} />}
     <slot name="head" />
   </head>
   <body>

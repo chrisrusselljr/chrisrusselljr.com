@@ -48,7 +48,7 @@ import { NAME } from "../../config";
   import { canModerate, setRole } from "../../lib/owner";
   import { addMine, deleteButton, followSignIn } from "../../scripts/delete";
   import { onSubmit, sendForm, toName } from "../../scripts/send";
-  import { showToast } from "../../scripts/toast";
+  import { FOLLOW, showToast } from "../../scripts/toast";
 
   type Note = {
     id: string;
@@ -104,7 +104,7 @@ import { NAME } from "../../config";
   onSubmit(form, async () => {
     const { note } = await sendForm(form, "/api/guestbook/sign");
     form.reset();
-    showToast(`Your note is up. Thanks for stopping by${toName(note.name)}`);
+    showToast(`Your note is up. Thanks for stopping by${toName(note.name)}`, { link: FOLLOW });
     // Shown from the reply, because the list can come from a cache that's a moment behind.
     if (note.signedIn) addMine(note.id);
     const item = render(note);

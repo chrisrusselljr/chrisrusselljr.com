@@ -33,13 +33,13 @@ import { MESSAGE_DESCRIPTION } from "../config";
 
 <script>
   import { onSubmit, sendForm, toName } from "../scripts/send";
-  import { showToast } from "../scripts/toast";
+  import { FOLLOW, showToast } from "../scripts/toast";
 
   const form = document.querySelector<HTMLFormElement>("#message-form")!;
   onSubmit(form, async () => {
     await sendForm(form, "/api/message");
     const { value: name } = form.querySelector<HTMLInputElement>("[name=name]")!;
-    showToast(`Message sent. Thanks for writing${toName(name)}`);
+    showToast(`Message sent. Thanks for writing${toName(name)}`, { link: FOLLOW });
     form.reset();
   });
 </script>
