@@ -699,6 +699,12 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
       display: none;
     }
   }
+  @media (width < 700px) {
+    /* Letters are a little wider on some computers, so this goes well before the row is full. */
+    #headline :global(.roomy) {
+      display: none;
+    }
+  }
   @media (width < 560px) {
     /* The other pages have the light and dark switch too, and the status needs its room. */
     :global(.bar #theme),
@@ -731,7 +737,6 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
       grid-row: 1 / span 2;
       grid-column: 2;
     }
-    #headline :global(.roomy),
     #compared {
       display: none; /* the button that was just pressed says so */
     }
