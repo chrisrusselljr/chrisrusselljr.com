@@ -4,7 +4,7 @@ Start with [the commands in the README](../README.md#make-it-yours). This page h
 
 ## What setup does
 
-It asks for your name, your site's address, email, job, employer, LinkedIn and GitHub. Then it:
+It asks for your name, your site's address, email, job, employer, LinkedIn, X and GitHub. Then it:
 
 - fills those in everywhere the site uses them
 - replaces my words, resume and posts with short starters
@@ -21,7 +21,8 @@ To skip the questions, give the answers up front:
 ```sh
 npm run setup -- --name "Ada Lovelace" --first-name Ada --site www.example.com \
   --email ada@example.com --job "Software engineer" --company "Analytical Engines" \
-  --company-site example.org --linkedin linkedin.com/in/example --github github.com/example
+  --company-site example.org --linkedin linkedin.com/in/example --x x.com/example \
+  --github github.com/example
 ```
 
 ## What to change next

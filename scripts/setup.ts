@@ -52,6 +52,11 @@ const QUESTIONS: Record<string, Question> = {
     tidy: withHttps,
     isRight: (text) => isAddress(withHttps(text)),
   },
+  x: {
+    ask: "The address of your X profile, or nothing if you don't have one",
+    tidy: (text) => text && withHttps(text),
+    isRight: (text) => !text || isAddress(withHttps(text)),
+  },
   github: {
     ask: "The address of your GitHub profile",
     tidy: withHttps,
@@ -104,7 +109,7 @@ async function askAll() {
 
 /** Replaces the value of a constant, and fails loudly if it's been renamed or removed. */
 function setConstant(source: string, name: string, value: unknown) {
-  const pattern = new RegExp(`(export const ${name} =)[^]*?;\\n`);
+  const pattern = new RegExp(`(export const ${name}(?:: string)? =)[^]*?;\\n`);
   if (!pattern.test(source)) throw new Error(`There's no ${name} in src/config.ts.`);
   return source.replace(pattern, (_, start) => `${start} ${JSON.stringify(value)};\n`);
 }
@@ -124,6 +129,7 @@ function writeConfig(answers: Record<string, string>) {
     JOB: { title: job, company, url: answers["company-site"] },
     EMAIL: answers.email,
     LINKEDIN: answers.linkedin,
+    X: answers.x,
     GITHUB: answers.github,
     TAGLINE: job,
     DESCRIPTION: `${work} This is my site, with my resume and writing.`,

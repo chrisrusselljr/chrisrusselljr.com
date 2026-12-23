@@ -13,5 +13,5 @@ it. Copyright © Chris Russell Jr., all rights reserved:
 Please don't publish these as your own. `npm run setup` replaces all of them with starters, so a copy
 that has been set up has nothing left to take out.
 
-The fonts, Inter and Newsreader, belong to their authors. They're free to use under the
+The fonts, Inter, Newsreader and Roboto Mono, belong to their authors. They're free to use under the
 [SIL Open Font License](public/fonts/OFL.txt).

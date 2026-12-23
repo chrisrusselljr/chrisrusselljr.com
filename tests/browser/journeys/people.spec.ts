@@ -57,8 +57,10 @@ test("I invite a writer, who joins and drafts, and then I remove them", async ({
   await expect(dialog.getByRole("button", { name: "Publish" })).toBeDisabled();
 
   await page.goto("/studio/");
+  // Looks at the whole page, so that a failure says what was there instead.
+  await expect(page.getByRole("main")).toContainText(`Written by ${name}`, SLOW);
   const draft = page.getByRole("listitem").filter({ hasText: `Written by ${name}` });
-  await expect(draft).toContainText(`${name} edited`, SLOW);
+  await expect(draft).toContainText(`${name} edited`);
 
   await page.goto("/studio/people/");
   await expect(page.getByText(`${name} joined as a writer`)).toBeVisible();

@@ -194,7 +194,7 @@ test("a visitor can delete what they wrote, and nobody else's, even with the sam
   claims = { aud: "our-id", ...ada, sub: "2" };
   const { cookie: namesake } = await signIn();
   await sign({ asVisitor: "yes" }, hers);
-  await post("/api/reply", { post: "empowerment", message: "Hi", asVisitor: "yes" }, hers);
+  await post("/api/reply", { post: POST, message: "Hi", asVisitor: "yes" }, hers);
   await sign({ name: "Ada Lovelace" });
 
   const stores = { guestbook: openStore(context), replies: openReplies(context) };
