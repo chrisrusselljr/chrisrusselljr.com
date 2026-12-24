@@ -36,6 +36,7 @@ changed. Every test uses throwaway data on this computer.
 - Saves name the version they replace, so that nobody overwrites anybody.
 - Stored data outlives the code that wrote it. Keep reading its older shapes.
 - Never put a secret or a real person's data in code, tests or a pull request.
+- Name a GitHub Action by its commit, with the version after it, because a tag can be moved to other code.
 - A bug fix starts with a test that fails because of the bug. Never skip or loosen a test to get a pass.
 
 ## Words
