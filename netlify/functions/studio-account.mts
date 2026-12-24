@@ -4,6 +4,7 @@
  *   GET    /api/studio/challenge              what a device needs to sign in. The only open one
  *   GET    /api/studio/account                who I am here, how I signed in, and my passkeys
  *   POST   /api/studio/account/passkeys       start adding a passkey, or { newPasskey } to finish
+ *   PUT    /api/studio/account/passkeys       { id, name }, names one
  *   DELETE /api/studio/account/passkeys       { id }, removes one
  *   PUT    /api/studio/account/password       turn my password back on
  *   DELETE /api/studio/account/password       turn my password off, now that I have a passkey
@@ -17,7 +18,7 @@ import { openAccounts, type Person } from "../lib/accounts/accounts.ts";
 import { record } from "../lib/accounts/activity.ts";
 import { endOtherSessions, type Me, ownerKey } from "../lib/accounts/auth.ts";
 import { readJson } from "../lib/http/body.ts";
-import { askForPasskey, askToAdd, savePasskey } from "../lib/accounts/passkeys.ts";
+import { askForPasskey, askToAdd, namePasskey, savePasskey } from "../lib/accounts/passkeys.ts";
 import { turnOff, turnOn, worksHere } from "../lib/accounts/password.ts";
 import { fail, reply, withCookies } from "../lib/http/reply.ts";
 import { mustBeFresh, refusals, Refused, signedInOnly } from "../lib/accounts/studio.ts";
@@ -27,6 +28,8 @@ export const config: Config = {
 };
 
 const MAX_LENGTH = 20_000;
+
+const Naming = z.object({ id: z.string(), name: z.string().trim().max(40) });
 
 export default refusals(async (request: Request, context: Context) => {
   if (new URL(request.url).pathname !== "/api/studio/challenge") return account(request, context);
@@ -55,6 +58,12 @@ const account = signedInOnly(async (request, context, me: Me) => {
       }
       const { options, cookie } = await askToAdd(request, person, context);
       return withCookies(reply({ options }), cookie);
+    }
+
+    // It lets nobody in, so it doesn't need a fresh passkey.
+    case "PUT passkeys": {
+      const { id, name } = Naming.parse(await readJson(request, MAX_LENGTH));
+      return reply(describe(await namePasskey(person, id, name, context)));
     }
 
     case "DELETE passkeys": {
@@ -99,7 +108,7 @@ const passwordState = async (request: Request, context: Context) =>
 
 const describe = ({ name, role, passkeys }: Person) => ({
   me: { name, role },
-  passkeys: passkeys.map(({ id, label, host, createdAt, usedAt }) => {
-    return { id, label, host, createdAt, usedAt };
+  passkeys: passkeys.map(({ id, label, name, host, createdAt, usedAt }) => {
+    return { id, label, name, host, createdAt, usedAt };
   }),
 });

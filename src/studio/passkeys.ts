@@ -14,7 +14,10 @@ export interface SignedIn {
 }
 export interface Passkey {
   id: string;
+  /** What kind it is. */
   label: string;
+  /** What I call it, once I've named it. */
+  name?: string;
   host: string;
   createdAt: string;
   usedAt?: string;
@@ -46,11 +49,15 @@ export async function finishJoining({ options }: NewPasskey) {
   return remember(await call<SignedIn>("POST", "session", { newPasskey }));
 }
 
+/** Returns the new one's id. */
 export async function addPasskey() {
   const { options } = await call<NewPasskey>("POST", "account/passkeys");
   const newPasskey = await explain(() => startRegistration({ optionsJSON: options }));
   await call("POST", "account/passkeys", { newPasskey });
+  return newPasskey.id;
 }
+
+export const nameOf = ({ name, label }: Passkey) => name ?? label;
 
 /** One made on a preview only works there, so it isn't a way in here. */
 export const passkeysHere = ({ passkeys }: Account) =>

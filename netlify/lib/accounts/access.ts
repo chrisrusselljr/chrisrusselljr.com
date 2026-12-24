@@ -43,7 +43,12 @@ export async function describeAccess(origin: string, context: Context) {
       since: person.createdAt,
       passkeys: person.passkeys
         .filter((passkey) => passkey.host === host)
-        .map(({ label, createdAt, usedAt }) => ({ label, addedAt: createdAt, lastUsedAt: usedAt })),
+        .map(({ name, label, createdAt, usedAt }) => ({
+          name,
+          label,
+          addedAt: createdAt,
+          lastUsedAt: usedAt,
+        })),
       apps: appsOf(person),
     })),
     openInvites: invites.map(({ name, role, isReset, expires }) => ({

@@ -446,6 +446,31 @@ test("I can add a spare passkey, and remove any but the last", async () => {
   assert.equal(await signIn(browser(), key), 401);
 });
 
+test("I can name my own passkeys, and nobody else's", async () => {
+  const { me, key } = await owner();
+  const name = (who: Browser, id: string, to: unknown) =>
+    who.call(account, "PUT", `${ACCOUNT}/passkeys`, { id, name: to }, { part: "passkeys" });
+  const names = async () =>
+    (await me.call(account, "GET", ACCOUNT)).data.passkeys.map(
+      ({ name, label }: { name?: string; label: string }) => [name, label],
+    );
+
+  assert.equal((await name(me, key.id, "  YubiKey ")).status, 200);
+  assert.deepEqual(await names(), [["YubiKey", "Security key"]]);
+  assert.equal(await signIn(browser(), key), 200);
+  assert.deepEqual(await names(), [["YubiKey", "Security key"]]); // using it keeps its name
+
+  assert.equal((await name(me, key.id, "x".repeat(41))).status, 400);
+  assert.equal((await name(me, "missing", "YubiKey")).status, 404);
+  const sam = browser();
+  await accept(sam, makeKey(ORIGIN), await invite(me, "Sam", "admin"));
+  assert.equal((await name(sam, key.id, "Sam's")).status, 404);
+  assert.equal((await name(browser(), key.id, "Mine")).status, 401);
+
+  assert.equal((await name(me, key.id, " ")).status, 200);
+  assert.deepEqual(await names(), [[undefined, "Security key"]]);
+});
+
 test("people only see and disconnect their own apps, except me", async () => {
   const { me } = await owner();
   const sam = browser();

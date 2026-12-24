@@ -211,6 +211,28 @@ export async function savePasskey(
   }
 }
 
+/** Names one of someone's own passkeys, so they can tell them apart. No name goes back to its kind. */
+export async function namePasskey(
+  { id: person }: Person,
+  id: string,
+  name: string,
+  context: Context,
+) {
+  const now = await openAccounts(context).change(person, (current) => {
+    if (!current.passkeys.some((key) => key.id === id)) {
+      throw new Refused(404, "That passkey has been removed.");
+    }
+    return {
+      ...current,
+      passkeys: current.passkeys.map((key) =>
+        key.id === id ? { ...key, name: name || undefined } : key,
+      ),
+    };
+  });
+  if (!now) throw new Refused(401, "Please sign in.");
+  return now;
+}
+
 async function join(passkey: Passkey, hash: string, context: Context) {
   const accounts = openAccounts(context);
   const invite: Invite | null = await accounts.findInvite(hash);
