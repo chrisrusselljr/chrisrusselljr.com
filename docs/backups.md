@@ -113,5 +113,6 @@ If this code is ever gone too, [age](https://age-encryption.org) 1.3 or later op
 - **Messages aren't either.** They go to my inbox and were never kept on the site.
 - **A backup isn't one exact moment.** Entries are read over a few seconds, so two changed in between
   might not match.
+- **GitHub sometimes skips a scheduled check** when it's busy, so it's set to run twice every morning.
 - **GitHub can pause the morning check** in a public repository after 60 days without activity. The site's
   own emails still work then.
