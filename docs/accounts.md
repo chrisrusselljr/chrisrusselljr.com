@@ -28,6 +28,8 @@ flowchart LR
 - **Old deploys** keep the code and key they were built with, at an address of their own. Using a new
   key ends what the old one signed there too. Deploys from before passkeys don't check that, so they
   have to be deleted in Netlify.
+- **Each passkey can have a name,** such as "YubiKey", so I know which to remove if I lose one. Browsers
+  don't always say what made a passkey, so I type it. Without a name, the account page shows its kind.
 - **Apps** ask through [OAuth](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
   An app never gets more than the person who allowed it has, even if I change their role later.
 - **Scripts and other agents** that can't use OAuth get an access token from `/studio/account/`. Each has

@@ -41,6 +41,7 @@ If you add something to the site, add its journey here.
 |                                   | Looks up what one reader or AI agent did, and deletes a reader                             | [readers](../readers.spec.ts)                                    |
 |                                   | Finds who left an email address with a note or a reply                                     | [contacts](../contacts.spec.ts)                                  |
 |                                   | Signs in with the password, adds a passkey, and turns the password off, and back on        | [people](people.spec.ts)                                         |
+|                                   | Names a passkey, and clears its name                                                       | [people](people.spec.ts)                                         |
 |                                   | Gets around the studio on a phone, from its menu                                           | [people](people.spec.ts)                                         |
 |                                   | Makes an access token for a script, uses it, and deletes it                                | [people](people.spec.ts)                                         |
 |                                   | Invites someone, changes what they can do, sees what they did, and removes them            | [people](people.spec.ts)                                         |

@@ -153,6 +153,34 @@ test("once I've used a passkey I can turn my password off, and back on", async (
   await expect(page.getByText("The password is turned off")).toBeVisible(SLOW);
 });
 
+test("I name a passkey, and can clear its name", async ({ page, context }) => {
+  test.slow();
+  await signIn(page); // so that my passkey exists
+  await context.clearCookies();
+  await signIn(page, "/studio/account/");
+  const ways = page.locator("#ways");
+  const rename = ways.getByRole("button", { name: "Rename" });
+  const box = page.getByLabel("Name for this passkey");
+  await rename.click(SLOW);
+  await expect(box).toBeFocused();
+  await check(page);
+  await box.fill("YubiKey");
+  await box.press("Enter");
+  await expect(ways.getByText("YubiKey", { exact: true })).toBeVisible(SLOW);
+  await expect(page.getByText("YubiKey, on this browser")).toBeVisible();
+  await expect(rename).toBeFocused();
+  await check(page);
+
+  await rename.click();
+  await box.fill("Something else");
+  await box.press("Escape");
+  await expect(ways.getByText("YubiKey", { exact: true })).toBeVisible();
+  await rename.click();
+  await box.fill("");
+  await ways.getByRole("button", { name: "Save" }).click();
+  await expect(ways.getByText("YubiKey", { exact: true })).toBeHidden(SLOW);
+});
+
 test("on a phone the studio's pages open from a menu", async ({ page }) => {
   await signIn(page, "/studio/account/");
   await page.setViewportSize({ width: 320, height: 640 });

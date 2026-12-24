@@ -112,7 +112,13 @@ import Studio from "../../layouts/Studio.astro";
   import { showToast } from "../../scripts/toast";
   import { call, find, make, timeAgo } from "../../studio/api";
   import { type Connection, connectionRow, ticked } from "../../studio/connections";
-  import { type Account, addPasskey, type Passkey, passkeysHere } from "../../studio/passkeys";
+  import {
+    type Account,
+    addPasskey,
+    nameOf,
+    type Passkey,
+    passkeysHere,
+  } from "../../studio/passkeys";
   import { attempt, removeButton } from "../../studio/rows";
 
   const ROLES = { owner: "owner of this site", admin: "admin", writer: "writer" };
@@ -140,29 +146,65 @@ import Studio from "../../layouts/Studio.astro";
     return here.length === 1 ? here[0] : undefined;
   }
 
-  function passkeyRow(
-    { id, label, createdAt, usedAt }: Passkey,
-    isInUse: boolean,
-    isOnly: boolean,
-  ) {
+  function passkeyRow(passkey: Passkey, isInUse: boolean, isOnly: boolean) {
+    const { id, label, name, createdAt, usedAt } = passkey;
     const used = usedAt ? `, last used ${timeAgo(usedAt)}` : "";
-    const about = make("div", {}, make("span", { className: "name" }, label));
+    const about = make("div", {}, make("span", { className: "name" }, nameOf(passkey)));
     if (isInUse) about.append(make("span", { className: "now" }, "Signed in with this"));
-    if (KINDS[label]) about.append(make("small", {}, KINDS[label]));
+    const kind = [name && label, KINDS[label]].filter(Boolean).join(". ");
+    if (kind) about.append(make("small", {}, kind));
     about.append(make("small", {}, `Added ${timeAgo(createdAt)}${used}`));
-    const row = make("li", {}, about);
+
+    const rename = make("button", { type: "button", className: "quiet" }, "Rename");
+    const row = make("li", {}, about, make("div", { className: "actions" }, rename));
+    rename.addEventListener("click", () => startNaming(row, passkey));
     if (!isOnly) {
-      row.append(
+      rename.after(
         removeButton("Remove", {
-          question:
-            "Remove this passkey? It stops working, and other browsers are signed out. Apps and access tokens keep working.",
+          question: `Remove “${nameOf(passkey)}”? It stops working, and other browsers are signed out. Apps and access tokens keep working.`,
           path: "account/passkeys",
           body: { id },
           then: load,
         }),
       );
     }
+    row.dataset.passkey = id;
     return row;
+  }
+
+  const renameButton = (id: string) => find(`[data-passkey="${id}"] .actions button`);
+
+  /** Swaps a passkey's row for a box to name it in, until it's saved or cancelled. */
+  function startNaming(row: HTMLElement, { id, label, name = "" }: Passkey) {
+    const box = make("input", {
+      value: name,
+      placeholder: label, // what it's called without a name
+      maxLength: 40,
+      autocomplete: "off",
+      ariaLabel: "Name for this passkey",
+    });
+    const cancel = make("button", { type: "button", className: "quiet" }, "Cancel");
+    const form = make("form", { className: "naming" }, box, cancel, make("button", {}, "Save"));
+    const before = [...row.childNodes];
+    const stop = () => {
+      row.replaceChildren(...before);
+      renameButton(id).focus();
+    };
+    cancel.addEventListener("click", stop);
+    form.addEventListener("keydown", ({ key }) => {
+      if (key === "Escape") stop();
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      attempt(async () => {
+        await call("PUT", "account/passkeys", { id, name: box.value });
+        await load();
+        renameButton(id).focus();
+        showToast("Name saved");
+      });
+    });
+    row.replaceChildren(form);
+    box.select();
   }
 
   function passwordRow(state: "on" | "off", hasPasskey: boolean) {
@@ -210,7 +252,7 @@ import Studio from "../../layouts/Studio.astro";
     find("#role").textContent = ROLES[me.role];
     const way = signedInWith.by === "password" ? "the password" : "a passkey";
     find("#signed-in").textContent = `Signed in with ${way}`;
-    find("#how").textContent = inUse ? `${inUse.label}, on this browser` : "On this browser";
+    find("#how").textContent = inUse ? `${nameOf(inUse)}, on this browser` : "On this browser";
 
     const ways = here.map((key) => passkeyRow(key, key === inUse, here.length === 1));
     if (account.password) ways.push(passwordRow(account.password, here.length > 0));
@@ -234,9 +276,10 @@ import Studio from "../../layouts/Studio.astro";
 
   find("#add-passkey").addEventListener("click", () =>
     attempt(async () => {
-      await addPasskey();
+      const id = await addPasskey();
       await load();
       showToast("Passkey added");
+      renameButton(id).click(); // while it's clear which one it is
     }),
   );
 
@@ -307,6 +350,25 @@ import Studio from "../../layouts/Studio.astro";
   /* Room for the words above to stay on one line, with the button below them if need be. */
   .box li:first-child > div {
     flex-basis: 210px;
+  }
+  #ways :global(.actions) {
+    display: flex;
+    flex: none;
+    margin: 0 -10px; /* so that the buttons' words line up with the edges */
+  }
+  #ways :global(.naming) {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+  }
+  #ways :global(.naming input) {
+    flex: 1 1 220px;
+    width: auto;
+    min-width: 0;
   }
   #ways :global(.name) {
     margin-right: 12px;

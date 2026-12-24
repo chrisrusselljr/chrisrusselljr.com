@@ -53,7 +53,10 @@ export interface Passkey {
   transports?: string[];
   /** The site it was made for. One made on a preview can't work anywhere else. */
   host: string;
+  /** What kind it is. passkeys.ts works it out when it's made. */
   label: string;
+  /** What its person calls it, such as "YubiKey". Not set until they name it. */
+  name?: string;
   createdAt: string;
   usedAt?: string;
 }
