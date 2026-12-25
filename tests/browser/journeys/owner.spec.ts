@@ -35,13 +35,13 @@ test("signing in says what went wrong", async ({ page, context }) => {
 
 test("a page that needs a sign-in brings me back to it", async ({ page, context }) => {
   await signIn(page, "/studio/stats/");
-  await expect(page.getByText("Page views by day")).toBeVisible(SLOW);
+  await expect(page.getByRole("heading", { name: "Where people come from" })).toBeVisible(SLOW);
 
   await context.clearCookies(); // two weeks later
   await page.reload();
   await expect(page).toHaveURL("/studio/?next=%2Fstudio%2Fstats%2F");
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await expect(page.getByText("Page views by day")).toBeVisible(SLOW);
+  await expect(page.getByRole("heading", { name: "Where people come from" })).toBeVisible(SLOW);
 });
 
 test("what I type while offline is saved once I'm back", async ({ page, context }) => {
