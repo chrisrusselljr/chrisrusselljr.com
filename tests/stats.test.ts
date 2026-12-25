@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, mock, test } from "node:test";
+import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import countAgents from "../netlify/edge-functions/count-agents.ts";
 import count from "../netlify/functions/count.mts";
@@ -263,4 +264,37 @@ test("only I can read the numbers", async () => {
   assert.equal((await get("", cookie)).status, 200);
   assert.equal((await get("?days=9999", cookie)).status, 400);
   assert.equal((await get("?path=//evil.test/", cookie)).status, 400);
+});
+
+test("opening the numbers again reads only what changed, and gets the same answer", async (t) => {
+  await Promise.all(Array.from({ length: 60 }, () => send(view())));
+  recordAgentAction(new Request(ORIGIN), context, "read_post", { client: "goose 1.2" });
+  await Promise.all(waiting);
+
+  const trips = t.mock.method(globalThis, "fetch").mock;
+  const open = async () => {
+    trips.resetCalls();
+    const summary = await summarize(context, 30);
+    return { summary, trips: trips.callCount() };
+  };
+  const first = await open();
+  assert.equal(first.summary.views, 60);
+  assert.ok(first.trips > 60);
+  const again = await open();
+  assert.equal(again.trips, 2, "what was saved, and what's there now");
+  assert.deepEqual(again.summary, first.summary);
+
+  const changing = view({ path: "/blog/" });
+  await send(changing);
+  assert.equal((await open()).summary.views, 61);
+  await send({ ...changing, clicks: ["email"] });
+  const { summary } = await open();
+  assert.equal(summary.views, 61);
+  assert.deepEqual(summary.clicks, [{ name: "email", count: 1 }]);
+  assert.ok((await open()).trips < 25, "one sixteenth of the day, and not all of it");
+
+  await openStats(context).forgetAgents(() => true);
+  const { blobs } = await getStore("summaries-preview").list();
+  assert.deepEqual(blobs, [], "what's saved doesn't outlive what it was worked out from");
+  assert.deepEqual((await open()).summary.agents, []);
 });

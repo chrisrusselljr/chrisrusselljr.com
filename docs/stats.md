@@ -33,6 +33,9 @@ flowchart LR
   read if there was time to read them, at up to 450 words a minute.
 - **Old views are deleted.** Finished days are added up and only the totals are kept.
 - **Anyone can say no** at `/privacy/`, or with their browser's Global Privacy Control or Do Not Track.
+- **Opening the page is quick.** What was added up is saved in the `summaries` store, so the next time only what
+  changed is read (`netlify/lib/storage/saved-work.ts`). The browser also shows the numbers from last time
+  until the newest arrive. It never keeps the list of readers, and signing out deletes the rest.
 - **Why not a ready-made tool?** The free ones either can't show where people slow down or don't let
   Claude read the numbers.
 

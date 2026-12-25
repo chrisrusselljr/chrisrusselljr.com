@@ -1,6 +1,6 @@
 /** Tells one AI agent from another, by what each says about itself, and gathers what it did. */
 import { z } from "zod";
-import { type AgentRequest as Entry, openStats } from "../stats/stats.ts";
+import { type AgentRequest as Entry, openStats, sum, type Tally } from "../stats/stats.ts";
 import type { Site } from "../storage/store.ts";
 import { purposeOf } from "./known.ts";
 
@@ -18,19 +18,22 @@ type Identity =
   /** Only what it calls itself, which anyone could copy. */
   | "claimed";
 
-const idOf = ({ agent, name, verifiedAs }: Entry) =>
+const idOf = ({ agent, name, verifiedAs }: Entry | Tally) =>
   [name ?? agent, verifiedAs && "verified", name && agent].filter(Boolean).join(" / ");
 const isPage = ({ used }: Entry) => used.startsWith("/");
 
-/** Every agent in some requests, busiest first. */
-export function listAgents(requests: Entry[]) {
+/** Every agent in some requests, or in how often each kind was made, busiest first. */
+export function listAgents(requests: (Entry | Tally)[]) {
   const groups = Map.groupBy(requests, idOf);
   return [...groups]
     .map(([id, group]) => describe(id, group))
     .sort((a, b) => b.requests - a.requests);
 }
 
-function describe(id: string, requests: Entry[]) {
+const timesOf = (requests: (Entry | Tally)[]) =>
+  sum(requests.map((request) => ("times" in request ? request.times : 1)));
+
+function describe(id: string, requests: (Entry | Tally)[]) {
   const { agent, name, verifiedAs } = requests[0];
   const identity: Identity = verifiedAs ? "verified" : name ? "named itself" : "claimed";
   const uses = Map.groupBy(requests, ({ used }) => used);
@@ -42,13 +45,13 @@ function describe(id: string, requests: Entry[]) {
     identity,
     verifiedAs,
     purpose: purposeOf(agent),
-    requests: requests.length,
+    requests: timesOf(requests),
     lastAt: requests
       .map(({ at }) => at ?? "")
       .sort()
       .at(-1),
     used: [...uses]
-      .map(([name, { length }]) => ({ name, count: length }))
+      .map(([name, group]) => ({ name, count: timesOf(group) }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 20),
   };
