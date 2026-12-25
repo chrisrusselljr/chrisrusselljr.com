@@ -19,6 +19,7 @@ import type { Config, Context } from "@netlify/functions";
 import { isSameOrigin, whoIs } from "../lib/accounts/auth.ts";
 import { session } from "../lib/accounts/session.ts";
 import { findSigner } from "../lib/agents/signature.ts";
+import { withAddress } from "../lib/http/address.ts";
 import { linkAddress, subscribe } from "../lib/stats/remembered.ts";
 import { whoIsPosting } from "../lib/visitors/google.ts";
 import { type Body, receive } from "../lib/visitors/receive.ts";
@@ -57,7 +58,7 @@ export default async function submit(request: Request, context: Context): Promis
   const { pathname } = new URL(request.url);
   if (pathname === "/api/studio/session") return session(request, context);
   return receive(request, async (body) => {
-    const accepted = await accept(pathname, body, request, context);
+    const accepted = await accept(pathname, body, request, withAddress(request, context));
     const from = FORMS[pathname];
     if (from && !isBot(body)) {
       await keepQuietly(() => linkAddress(request, context, checkOptionalEmail(body.email), from));
