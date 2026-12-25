@@ -62,7 +62,13 @@ test("a deploy opens its own pages, and the job counts as done", async () => {
   const stopBlobs = await startBlobs();
   try {
     const opened = pretendSite();
-    const deploy = { id: "1", context: "deploy-preview", sslUrl: SITE, publishedAt: null };
+    const deploy = {
+      id: "1",
+      context: "deploy-preview",
+      publishedAt: null,
+      permalinkUrl: SITE,
+      sslUrl: "https://the-live-site.example.com", // what Netlify gives a preview too
+    };
     await afterDeploy.deploySucceeded({ deploy } as DeploySucceededEvent);
     assert.ok(opened.includes("/blog/hi/"));
     const { jobs } = await checkJobs({ deploy } as unknown as Context);
