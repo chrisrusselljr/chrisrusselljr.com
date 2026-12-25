@@ -6,7 +6,7 @@
     "image": "https://www.chrisrusselljr.com/images/chris.webp",
     "email": "chris.russell02@gmail.com",
     "url": "https://www.chrisrusselljr.com",
-    "summary": "Senior software engineer at SpaceX, working on procurement systems and AI agents. Started as a mechanical engineer, then became a buyer, a supply chain analyst and a software engineer.",
+    "summary": "Senior software engineer at SpaceX, working on procurement systems and AI agents. Started as a mechanical engineer, then became a buyer, a supply chain analyst and a software engineer. Has mentored people and interviewed candidates.",
     "profiles": [
       {
         "network": "LinkedIn",
@@ -41,8 +41,8 @@
       "endDate": "2026-11",
       "summary": "Founding member of the AI Platform team. Built the integrations that let AI agents work in engineering applications.",
       "highlights": [
-        "Designed and built Model Context Protocol (MCP) servers for four engineering applications (NX, Simcenter Femap, ANSA and META), each in use within two weeks.",
-        "Led the move from MCP servers to skill-based plugins, which matched their task success at lower cost with about 98% less code.",
+        "Designed and built Model Context Protocol (MCP) servers in Python and .NET for four engineering applications (NX, Simcenter Femap, ANSA and META), each in use within two weeks.",
+        "Led the move from MCP servers to skill-based plugins, made of Markdown files and short Python scripts. They matched the task success of the servers at lower cost, with about 98% less code.",
         "Co-led the internal plugin marketplaces that other teams publish to.",
         "Created evaluation tasks and benchmarks that measure AI agents on CAD and analysis work.",
         "Built AI-assisted wire harness routing that checks its results against design standards."
