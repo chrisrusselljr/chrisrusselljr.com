@@ -2,15 +2,15 @@
 
 Start with the row that fits. Nothing here deletes any data.
 
-| What you see                                                | Do this                                      |
-| ----------------------------------------------------------- | -------------------------------------------- |
-| The site broke after something was merged                   | [Undo a release](#undo-a-release)            |
-| The site doesn't open at all                                | [The site is down](#the-site-is-down)        |
-| An email that a scheduled job failed, or an issue about one | [A job failed](#a-job-failed-or-is-late)     |
-| Posts, notes or replies are gone                            | [Restore a backup](backups.md#restore)       |
-| An email about a passkey or token that wasn't me            | [Someone else got in](#someone-else-got-in)  |
-| A key or password was in a chat, a commit or a screenshot   | [A key leaked](#a-key-leaked)                |
-| Every passkey is lost                                       | [Who can sign in](accounts.md), second point |
+| What you see                                                 | Do this                                      |
+| ------------------------------------------------------------ | -------------------------------------------- |
+| The site broke after something was merged                    | [Undo a release](#undo-a-release)            |
+| The site doesn't open at all                                 | [The site is down](#the-site-is-down)        |
+| An email that a scheduled job failed or stopped, or an issue | [A job failed](#a-job-failed-or-is-late)     |
+| Posts, notes or replies are gone                             | [Restore a backup](backups.md#restore)       |
+| An email about a passkey or token that wasn't me             | [Someone else got in](#someone-else-got-in)  |
+| A key or password was in a chat, a commit or a screenshot    | [A key leaked](#a-key-leaked)                |
+| Every passkey is lost                                        | [Who can sign in](accounts.md), second point |
 
 ## Undo a release
 
@@ -42,12 +42,13 @@ Posts, notes and settings are kept apart from releases, so they stay as they are
 | `collect-growth`   | Checks followers, stars and searches               | 5:50 and 11:50 AM and PM        |
 | `collect-comments` | Looks for new comments                             | Every hour                      |
 | `keep-ready`       | Opens the public pages, as each deploy does        | 1:35 and 7:35 AM and PM         |
+| `watch-jobs`       | Emails me when one of the others stops             | Every hour                      |
 
 1. Open **Logs > Functions** in Netlify and choose the job, to see what stopped it.
 2. Choose **Run now** there. A job can always run again.
 3. If it's another company's key that ended, make a new one and put it in [the settings](settings.md).
 
-Every job tries again by itself. The issue on GitHub closes on the morning after they've all worked.
+Every job tries again by itself. The issue on GitHub closes on the day after they've all worked.
 
 ## Someone else got in
 

@@ -6,6 +6,7 @@ import type { Context } from "@netlify/functions";
 import { generateIdentity, identityToRecipient } from "age-encryption";
 import backUpSite from "../netlify/functions/back-up.mts";
 import jobs from "../netlify/functions/jobs.mts";
+import watchJobs from "../netlify/functions/watch-jobs.mts";
 import type { Me } from "../netlify/lib/accounts/auth.ts";
 import { openConnections } from "../netlify/lib/accounts/connections.ts";
 import { backUp } from "../netlify/lib/backup/backup.ts";
@@ -264,4 +265,39 @@ test("a job that hasn't worked for more than a day is late, and the public isn't
 
   await store.delete("close-stats");
   assert.equal((await askJobs()).status, 503); // one that never ran is late too
+});
+
+test("a job that stopped running emails me once a day, without waiting for GitHub", async () => {
+  const watch = () => watchJobs(new Request("https://site.test"), live);
+  const store = openStore("jobs");
+  await watch();
+  assert.equal(emails.length, 0); // a new site's jobs haven't been due yet
+
+  const now = new Date().toISOString();
+  for (const job of JOBS) await store.setJSON(job, { workedAt: now });
+  await watch();
+  assert.equal(emails.length, 0);
+
+  const old = new Date(Date.now() - 27 * 60 * 60 * 1000).toISOString();
+  await store.setJSON("back-up", { workedAt: old });
+  await watch();
+  await watch();
+  assert.equal(emails.length, 1);
+  assert.match(emails[0].subject, /back-up/);
+  assert.equal((await askJobs()).status, 503); // telling me doesn't make it any less late
+
+  await store.setJSON("back-up", { workedAt: old, emailedOn: old.slice(0, 10) });
+  await watch();
+  assert.equal(emails.length, 2); // and again the next day, until it works
+});
+
+test("an email that couldn't be sent about a stopped job is tried again", async () => {
+  const old = new Date(Date.now() - 27 * 60 * 60 * 1000).toISOString();
+  await openStore("jobs").setJSON("back-up", { workedAt: old });
+  const watch = () => watchJobs(new Request("https://site.test"), live);
+  delete process.env.RESEND_API_KEY;
+  await assert.rejects(watch());
+  process.env.RESEND_API_KEY = "test";
+  await watch();
+  assert.equal(emails.length, 1);
 });

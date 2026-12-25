@@ -1,12 +1,12 @@
-# Notices when a scheduled job on the site didn't run. The site emails me when one fails, but it can't
-# tell me that nothing ran. This opens an issue assigned to me, which GitHub emails me about, and
+# Notices when a scheduled job on the site didn't run. The site emails me about that itself, but it
+# can't when nothing on it runs. This opens an issue assigned to me, which GitHub emails me about, and
 # closes it once all is well.
 name: Watch
 
 on:
   schedule:
-    # After the night's jobs, which are done by 6 AM UTC. GitHub sometimes skips a run when it's busy,
-    # mostly on the hour, so there are two, at odd minutes.
+    # After the night's jobs, which are done by 6 AM UTC. GitHub can start a run hours
+    # late, or skip it, when it's busy. That's mostly on the hour, so there are two, at odd minutes.
     - cron: "17 7 * * *"
     - cron: "43 11 * * *"
   workflow_dispatch:

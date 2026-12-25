@@ -1,6 +1,6 @@
 /**
  * Asks the live site whether everything that runs by itself has, and fails if not. GitHub runs this
- * every morning (.github/workflows/watch.yml), so it still notices when Netlify's own schedule stops.
+ * every day (.github/workflows/watch.yml), so it still notices when Netlify's own schedule stops.
  */
 import { z } from "zod";
 import { SITE } from "../src/config.ts";
