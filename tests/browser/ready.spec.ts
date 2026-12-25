@@ -92,7 +92,7 @@ test("a page is fetched as someone is about to open it, and an address that acts
     if (request.headers()["sec-purpose"]?.startsWith("prefetch")) early.push(request.url());
   });
   await page.goto("/guestbook/");
-  await page.locator('a[href^="/api/visitor/google"]').first().hover();
+  await page.getByRole("link", { name: "Continue with Google" }).hover();
   await page.waitForTimeout(1000); // longer than the browser waits before it fetches
   await page.getByRole("link", { name: "Projects" }).first().hover();
   await expect.poll(() => early.map((url) => new URL(url).pathname), SLOW).toEqual(["/projects/"]);
