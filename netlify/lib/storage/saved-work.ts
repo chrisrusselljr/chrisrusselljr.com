@@ -27,7 +27,7 @@ const versionOf = (entries: Listed[]) =>
 
 /**
  * Works something out for each wanted group of entries, unless it's saved and none of them changed.
- * What's saved for a group goes once the group does. The name of what's saved should change with what
+ * What's saved for a group goes once the group does, the next time this runs. The name of what's saved should change with what
  * `workOut` returns.
  */
 export async function workOutOnce<T>(
@@ -60,6 +60,7 @@ export async function workOutOnce<T>(
       results.set(group, next[group].result);
     }),
   );
-  if (read > FEW) await store.setJSON(name, next);
+  const isGone = (group: string) => !groups.has(group);
+  if (read > FEW || Object.keys(saved ?? {}).some(isGone)) await store.setJSON(name, next);
   return results;
 }

@@ -137,11 +137,11 @@ test("a huge file is dropped partway, and an error page isn't an image", async (
   await assert.rejects(fetchImage("https://photos.test/"), /404/);
 });
 
-test("links are found however they're written, once each", () => {
+test("links are found however they're written, once each", async () => {
   const body =
     "[a](/a) [b][b] <https://b.test/x> ![c](/media/c.webp) [a](/a) [mail](mailto:me@a.test)\n\n" +
     "`[no](/code)` https://bare.test/\n\n[b]: https://b.test/ref";
-  assert.deepEqual(linksIn(body).sort(), [
+  assert.deepEqual((await linksIn(body)).sort(), [
     "/a",
     "/media/c.webp",
     "https://b.test/ref",

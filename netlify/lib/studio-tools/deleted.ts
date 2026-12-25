@@ -22,7 +22,7 @@ export function addDeletedTools(server: McpServer, { can, studio, notes, replies
   server.registerTool(
     "list_deleted",
     {
-      description: `See the drafts, guestbook notes or replies deleted in the last 30 days, newest first. ${UNTRUSTED}`,
+      description: `See the drafts, guestbook notes or replies deleted in the last 30 days, newest first. Drafts come without their text, so bring one back to read it. ${UNTRUSTED}`,
       inputSchema: { kind },
       annotations: { readOnlyHint: true },
     },
@@ -30,6 +30,7 @@ export function addDeletedTools(server: McpServer, { can, studio, notes, replies
       answer(async () =>
         (await stores[kind].listDeleted()).map(({ id, deletedAt, entry }) => ({
           ...entry,
+          body: undefined, // a hundred whole drafts would be more than an agent can read
           id, // last, because a draft has an id of its own
           deletedAt,
         })),

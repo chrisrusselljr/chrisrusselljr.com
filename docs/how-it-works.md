@@ -65,7 +65,17 @@ site that's most visits, so much of this is about not waiting for it:
 - **Links get a head start.** Resting on one fetches its page, in browsers that know how. It isn't counted
   as a visit unless the page is opened.
 
-`npm run test:speed` checks the public pages on a slow phone.
+- **Claude's tools give short answers.** Growth gives an agent each page's totals, and its days only when it
+  asks about that page. Netlify's log for the `mcp` function says how long each tool took.
+
+More posts, visits and replies shouldn't slow it down much either:
+
+- **What was added up is saved,** so the next time only what changed is read (`netlify/lib/storage/saved-work.ts`).
+- **At most 100 requests go to the store at once,** because thousands in the same moment fail
+  (`netlify/lib/storage/store.ts`).
+- **Everything has a limit,** such as 4,800 page views counted a day, so a flood can't fill the store.
+
+`npm run test:speed` checks the public pages on a slow phone, and `tests/scale.test.ts` checks the rest.
 
 ## How it looks
 

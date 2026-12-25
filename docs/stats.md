@@ -36,6 +36,8 @@ flowchart LR
 - **Opening the page is quick.** What was added up is saved in the `summaries` store, so the next time only what
   changed is read (`netlify/lib/storage/saved-work.ts`). The browser also shows the numbers from last time
   until the newest arrive. It never keeps the list of readers, and signing out deletes the rest.
+  `summaries` also has the pages that each remembered reader opened, by their random id. Forgetting anyone
+  deletes that, and so does each night's tidying.
 - **Why not a ready-made tool?** The free ones either can't show where people slow down or don't let
   Claude read the numbers.
 

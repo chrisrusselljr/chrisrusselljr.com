@@ -1,11 +1,17 @@
 /** The address Claude and other apps connect to: /mcp. The tools themselves are in lib/studio-tools/. */
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { Config, Context } from "@netlify/functions";
+import { z } from "zod";
 import { OWNER } from "../../src/config.ts";
 import { MCP_PATH } from "../../src/public-mcp.ts";
 import { openConnections } from "../lib/accounts/connections.ts";
 import { fail } from "../lib/http/reply.ts";
 import { buildServer } from "../lib/studio-tools/index.ts";
+
+const ToolCall = z.object({
+  method: z.literal("tools/call"),
+  params: z.object({ name: z.string().regex(/^\w{1,60}$/) }),
+});
 
 export const config: Config = { path: "/mcp" };
 
@@ -31,5 +37,21 @@ export default async function mcp(request: Request, context: Context): Promise<R
     enableJsonResponse: true,
   });
   await server.connect(transport);
-  return transport.handleRequest(request);
+  const tool = await toolIn(request);
+  const start = performance.now();
+  const response = await transport.handleRequest(request);
+  // Netlify's own log has the time of each request, but not which tool it was for.
+  if (tool) console.log(`${tool} took ${Math.round(performance.now() - start)} ms`);
+  return response;
+}
+
+/** The tool that a request is for, if it's for one. */
+async function toolIn(request: Request) {
+  const { data } = ToolCall.safeParse(
+    await request
+      .clone()
+      .json()
+      .catch(() => null),
+  );
+  return data?.params.name;
 }
