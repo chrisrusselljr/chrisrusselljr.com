@@ -1,4 +1,4 @@
-/** GET /api/jobs says whether everything that runs by itself has. GitHub asks every morning. */
+/** GET /api/jobs says whether everything that runs by itself has. GitHub asks every day. */
 import type { Config, Context } from "@netlify/functions";
 import { reply } from "../lib/http/reply.ts";
 import { checkJobs } from "../lib/jobs.ts";

@@ -10,7 +10,7 @@ flowchart LR
   pack --> vault[(Cloudflare R2)]
   vault -- npm run backup --> mac[My computer, with the private key]
   mac -- puts back what's missing --> store
-  github[GitHub, every morning] -- did every job run? --> site[The site] -.-> store
+  github[GitHub, every day] -- did every job run? --> site[The site] -.-> store
 ```
 
 ## What it promises
@@ -25,7 +25,7 @@ flowchart LR
 | 6   | Backups are gone after about 35 days, and pictures and videos after about 70. The privacy page says so.  | The bucket's rules                              |
 | 7   | A restore never replaces anything unless it's told to, and never deletes anything.                       | `tests/backup.test.ts`                          |
 | 8   | A scheduled job that fails emails me, at most once a day for each job.                                   | `tests/backup.test.ts`                          |
-| 9   | A job that never runs is noticed from outside Netlify by the next morning.                               | `tests/backup.test.ts`, `scripts/check-jobs.ts` |
+| 9   | A job that stops running emails me within a few hours, and GitHub notices too.                           | `tests/backup.test.ts`, `scripts/check-jobs.ts` |
 | 10  | Sign-ins, app connections, invites and visitors' scrambled addresses are never copied.                   | `tests/backup.test.ts`                          |
 | 11  | A night's work that doesn't fit in Netlify's 30 seconds carries on in the next run.                      | `tests/backup.test.ts`                          |
 | 12  | Every pull request backs up a site, restores it into an empty one, and compares every entry.             | `tests/backup.test.ts`                          |
@@ -41,8 +41,10 @@ flowchart LR
 - **It locks but can't unlock.** The site only has a public key. Someone who got into the site or the
   bucket couldn't open a single backup.
 - **Everything is included unless `netlify/lib/backup/contents.ts` leaves it out,** and that file says why.
-- **Failures don't stay quiet.** The site emails me about a job that failed. For one that never ran, or a
-  site that's down, `.github/workflows/watch.yml` asks every morning, and opens an issue assigned to me.
+- **Failures don't stay quiet.** The site emails me about a job that failed. Every
+  hour it also looks for one that has stopped running. In case Netlify's whole schedule stops or the site
+  is down, `.github/workflows/watch.yml` asks every day, and opens an issue assigned to me.
+- **There's nothing to check by hand.** No email means that it's working.
 
 ## Turn it on
 
@@ -113,6 +115,6 @@ If this code is ever gone too, [age](https://age-encryption.org) 1.3 or later op
 - **Messages aren't either.** They go to my inbox and were never kept on the site.
 - **A backup isn't one exact moment.** Entries are read over a few seconds, so two changed in between
   might not match.
-- **GitHub sometimes skips a scheduled check** when it's busy, so it's set to run twice every morning.
-- **GitHub can pause the morning check** in a public repository after 60 days without activity. The site's
+- **GitHub's check can be hours late** when it's busy, or skipped, so it's set to run twice a day.
+- **GitHub can pause its check** in a public repository after 60 days without activity. The site's
   own emails still work then.

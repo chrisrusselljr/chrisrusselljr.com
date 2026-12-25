@@ -1,7 +1,7 @@
 /**
  * Keeps an eye on what runs by itself. A job that fails emails me, and each one notes when it last
- * worked, so that GitHub can ask every morning (.github/workflows/watch.yml) and notice one that
- * never ran at all. A job can't report that itself.
+ * worked. A job can't report that it never ran, so watch-jobs.mts looks every hour, and GitHub asks
+ * every day (.github/workflows/watch.yml) in case nothing on Netlify runs.
  *
  *   <job>    how its last runs went, in the "jobs" store
  */
@@ -9,7 +9,7 @@ import { isBackupOn } from "./backup/settings.ts";
 import { emailMe } from "./email.ts";
 import { openStore, type Site } from "./storage/store.ts";
 
-/** Every scheduled function, by its file's name. Each runs at least once a day. */
+/** Every scheduled function but watch-jobs, by its file's name. Each runs at least once a day. */
 export const JOBS = [
   "close-stats",
   "collect-growth",
@@ -92,6 +92,34 @@ export async function checkJobs(site: Site) {
     }),
   );
   return { ok: !jobs.some(({ isLate }) => isLate), jobs };
+}
+
+/** Emails me about the jobs that stopped running, at most once a day for each. */
+export async function reportLateJobs(site: Site): Promise<void> {
+  const today = new Date().toISOString().slice(0, 10);
+  const { jobs } = await checkJobs(site);
+  const late: { job: Job; before: Runs }[] = [];
+  for (const { job, isLate } of jobs) {
+    const before = await read(site, job);
+    // One that never worked may be new, and not due yet. GitHub's check still reports it.
+    if (isLate && before.workedAt && before.emailedOn !== today) late.push({ job, before });
+  }
+  if (!late.length) return;
+
+  await emailMe(
+    {
+      subject: `A scheduled job stopped: ${late.map(({ job }) => job).join(", ")}`,
+      text: [
+        "These haven't worked for more than a day:",
+        late.map(({ job, before }) => `- ${job}, last worked: ${before.workedAt}`).join("\n"),
+        "docs/runbook.md says what to do.",
+      ].join("\n\n"),
+    },
+    site,
+  );
+  // Only once it's sent, so that a failed email is tried again.
+  for (const { job, before } of late)
+    await openJobs(site).setJSON(job, { ...before, emailedOn: today });
 }
 
 export const hasWorked = async (site: Site, job: Job) => Boolean((await read(site, job)).workedAt);
