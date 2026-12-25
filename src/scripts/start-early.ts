@@ -13,5 +13,5 @@ export const STUDIO = "/api/studio/account";
 export function startEarly(path: typeof FORMS | typeof STUDIO) {
   if (STARTED.has(path)) return;
   STARTED.add(path);
-  fetch(path, { method: "HEAD" }).catch(() => {});
+  fetch(path, { cache: "no-store" }).catch(() => {});
 }

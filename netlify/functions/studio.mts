@@ -5,8 +5,6 @@
  * With one each, every page of the studio began with that wait. Signing in and uploads are apart, in
  * submit.mts and media.mts: signing in needs a stricter limit.
  *
- * HEAD only starts it, for someone who may be about to open the studio.
- *
  * It has to stay light, because all of it loads at the start. A big package that few requests need is
  * imported where it's used, as in lib/posts/markdown.ts. Importing one of our own files that way does
  * nothing: Netlify joins them into one and moves their packages to the top.
@@ -69,7 +67,6 @@ const PARTS: Record<string, (request: Request, context: Context) => Promise<Resp
 };
 
 export default async function studio(request: Request, context: Context) {
-  if (request.method === "HEAD") return new Response(null, { status: 204 });
   const [, , , name] = new URL(request.url).pathname.split("/");
   return PARTS[name](request, context);
 }

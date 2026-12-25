@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import type { Context, DeploySucceededEvent } from "@netlify/functions";
 import afterDeploy from "../netlify/functions/after-deploy.mts";
-import studio from "../netlify/functions/studio.mts";
 import submit from "../netlify/functions/submit.mts";
 import { keepReady } from "../netlify/lib/http/keep-ready.ts";
 import { checkJobs } from "../netlify/lib/jobs.ts";
@@ -78,13 +77,7 @@ test("a deploy opens its own pages, and the job counts as done", async () => {
   }
 });
 
-test("HEAD starts the functions behind forms and the studio, and does nothing else", async () => {
-  const context = {} as Context;
-  for (const [answer, path] of [
-    [submit, "/api/message"],
-    [studio, "/api/studio/account"],
-  ] as const) {
-    const response = await answer(new Request(SITE + path, { method: "HEAD" }), context);
-    assert.equal(response.status, 204, path);
-  }
+test("GET starts the function behind the forms, and does nothing else", async () => {
+  const response = await submit(new Request(`${SITE}/api/message`), {} as Context);
+  assert.equal(response.status, 204);
 });

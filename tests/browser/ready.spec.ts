@@ -99,10 +99,13 @@ test("a page is fetched as someone is about to open it, and an address that acts
   await expect.poll(() => early.map((url) => new URL(url).pathname), SLOW).toEqual(["/projects/"]);
 });
 
+const STARTS = ["/api/message", "/api/studio/account"];
+
 test("clicking into a form starts the code behind it, once", async ({ page }) => {
   const started: string[] = [];
   page.on("request", (request) => {
-    if (request.method() === "HEAD") started.push(new URL(request.url()).pathname);
+    const { pathname } = new URL(request.url());
+    if (request.method() === "GET" && STARTS.includes(pathname)) started.push(pathname);
   });
   await page.goto("/message/");
   await expect(page.getByRole("button", { name: "Send" })).toBeEnabled(SLOW);
@@ -117,7 +120,8 @@ test("public pages start the studio, only for someone who has signed in here", a
   test.slow();
   const started: string[] = [];
   page.on("request", (request) => {
-    if (request.method() === "HEAD") started.push(new URL(request.url()).pathname);
+    const { pathname } = new URL(request.url());
+    if (request.method() === "GET" && STARTS.includes(pathname)) started.push(pathname);
   });
   await page.goto("/privacy/");
   await page.waitForLoadState("networkidle");
