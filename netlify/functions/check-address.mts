@@ -37,5 +37,23 @@ export default async (request: Request, context: Context) => {
     }
   }
   const header = request.headers.get("x-nf-client-connection-ip");
-  return Response.json({ copy, call, first, header, afterWaiting, sent, sentText: text.length });
+  // Every header with something that looks like an address, and the names of the rest.
+  const all = [...request.headers];
+  const withAddress = Object.fromEntries(
+    all.filter(([, value]) => /\d+\.\d+\.\d+\.\d+/.test(value)),
+  );
+  const names = all.map(([name]) => name);
+  const geo = context.geo;
+  return Response.json({
+    withAddress,
+    names,
+    geo,
+    copy,
+    call,
+    first,
+    header,
+    afterWaiting,
+    sent,
+    sentText: text.length,
+  });
 };
