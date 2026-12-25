@@ -128,7 +128,7 @@ src/                      the site
   craft/                    the paper plane and the others that fly, which aren't free to reuse
 netlify/
   functions/                the API: one short file for each group of addresses
-  edge-functions/           counts visits by AI agents, and gives them Markdown
+  edge-functions/           counts AI agents, gives them Markdown, and passes on addresses
   lib/                      the rules behind the API
     accounts/                 passkeys, sessions, roles, and the apps people connect
     agents/                   what visiting AI agents can do, and how they're recognized

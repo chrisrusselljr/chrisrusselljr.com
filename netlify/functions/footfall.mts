@@ -7,6 +7,7 @@
  * Posting answers 204 whatever happens, because nobody is waiting for the answer.
  */
 import type { Config, Context } from "@netlify/functions";
+import { withAddress } from "../lib/http/address.ts";
 import { fail } from "../lib/http/reply.ts";
 import { readJson } from "../lib/http/body.ts";
 import { isCounted } from "../lib/stats/counted.ts";
@@ -21,7 +22,7 @@ export default async function footfall(request: Request, context: Context): Prom
     if (request.method === "GET") return await script();
     if (await isCounted(request, context)) {
       const hit = Hit.safeParse(await readJson(request, MAX_LENGTH));
-      if (hit.success) await sendVisit(request, context, hit.data);
+      if (hit.success) await sendVisit(request, withAddress(request, context), hit.data);
     }
   } catch (error) {
     console.warn("Couldn't reach Footfall:", (error as Error).message);

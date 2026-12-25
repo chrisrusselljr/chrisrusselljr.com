@@ -15,6 +15,7 @@ import { bearer } from "../lib/accounts/auth.ts";
 import { NEXT_STEPS } from "../lib/agents/next-steps.ts";
 import { recordAgentAction } from "../lib/agents/record.ts";
 import { findSigner } from "../lib/agents/signature.ts";
+import { withAddress } from "../lib/http/address.ts";
 import { tidyLine } from "../lib/visitors/moderation.ts";
 import { type Body, receive } from "../lib/visitors/receive.ts";
 import { giveToken, replyAsAgent } from "../lib/visitors/send-reply.ts";
@@ -25,7 +26,11 @@ export const config: Config = {
 };
 
 export default function agentsSend(request: Request, context: Context): Promise<Response> {
-  return receive(request, (body) => accept(body, request, context), explainToAgent);
+  return receive(
+    request,
+    (body) => accept(body, request, withAddress(request, context)),
+    explainToAgent,
+  );
 }
 
 async function accept(body: Body, request: Request, context: Context) {

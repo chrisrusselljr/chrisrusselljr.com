@@ -8,6 +8,7 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import type { Config, Context } from "@netlify/functions";
 import { buildAgentServer } from "../lib/agents/tools.ts";
+import { withAddress } from "../lib/http/address.ts";
 import { readJson } from "../lib/http/body.ts";
 import { recordAgentAction } from "../lib/agents/record.ts";
 
@@ -25,7 +26,7 @@ export default async function agentsMcp(request: Request, context: Context): Pro
   const isAsking = request.method === "OPTIONS";
   const response = isAsking
     ? new Response(null, { status: 204, headers: whatMayBeSent(request) })
-    : await answer(request, context);
+    : await answer(request, withAddress(request, context));
   for (const [name, value] of Object.entries(OPEN)) response.headers.set(name, value);
   return response;
 }
