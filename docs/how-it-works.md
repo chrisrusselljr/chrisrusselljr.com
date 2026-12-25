@@ -48,6 +48,21 @@ Netlify gives a function the wrong network address when something is sent: one o
 people share. `edge-functions/pass-address.ts` passes on the visitor's own, so a new function that needs it
 goes on the list there and uses `withAddress`.
 
+## How it stays quick
+
+Netlify stops code that nobody has used for a while, and takes about a second to start it again. On a small
+site that's most visits, so much of this is about not waiting for it:
+
+- **Public pages come from Netlify's cache.** After five minutes it still answers from there, for up to a
+  day, and gets the newest behind it. Publishing, replying or signing the guestbook clears it right away.
+- **The studio's API is one function.** Once one of its pages has started it, the others don't wait for that.
+- **Studio pages ask early.** The browser asks for the data while the page's code is still on its way.
+- **Readers and Growth show the numbers from last time** until the newest arrive. Signing out deletes them.
+- **Links get a head start.** Resting on one fetches its page, in browsers that know how. It isn't counted
+  as a visit unless the page is opened.
+
+`npm run test:speed` checks the public pages on a slow phone.
+
 ## How it looks
 
 - **Type:** [Newsreader](https://github.com/productiontype/Newsreader) for posts and page titles, and

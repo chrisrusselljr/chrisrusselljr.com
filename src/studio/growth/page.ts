@@ -1,5 +1,6 @@
 /** Runs the growth page: loads its numbers, and draws them again when a filter changes. */
 import type { Growth } from "../../../netlify/lib/growth/report";
+import { keepNumbers, lastNumbers } from "../../scripts/owner";
 import { call, find, make, SignedOut } from "../api";
 import { attempt } from "../rows";
 import { showFlight, showTrends } from "./charts";
@@ -10,11 +11,14 @@ const range = find<HTMLSelectElement>("#days");
 const pagePicker = find<HTMLSelectElement>("#page");
 
 let growth: Growth;
+/** What's on the page now, to not draw the same again. */
+let shown = "";
 
-async function load() {
-  const query = new URLSearchParams({ days: range.value });
-  if (pagePicker.value) query.set("page", pagePicker.value);
-  growth = await call<Growth>("GET", `growth?${query}`);
+function show(asked: string, newest: Growth) {
+  const numbers = JSON.stringify({ asked, growth: newest });
+  if (numbers === shown) return;
+  shown = numbers;
+  growth = newest;
   listPages();
   showFlight(growth);
   showTrends(growth);
@@ -23,8 +27,37 @@ async function load() {
   showRepos(growth);
   showPages(growth, pick);
   showSources(growth);
-  find("#status").textContent = "";
   find("#growth").hidden = false;
+}
+
+/** Shows the numbers from last time at once, if they were for the same choices. Says whether it could. */
+function showLast(asked: string) {
+  try {
+    const last = JSON.parse(lastNumbers("growth") ?? "null");
+    if (last?.asked !== asked) return false;
+    show(asked, last.growth);
+    return true;
+  } catch {
+    return false; // an older version of this page kept them
+  }
+}
+
+function choices() {
+  const query = new URLSearchParams({ days: range.value });
+  if (pagePicker.value) query.set("page", pagePicker.value);
+  return query.toString();
+}
+
+async function load() {
+  const asked = choices();
+  const isKnown = showLast(asked);
+  find("#status").textContent = isKnown ? "Getting the newest numbers…" : "Loading…";
+  const newest = await call<Growth>("GET", `growth?${asked}`);
+  if (asked !== choices()) return; // someone has picked something else since
+  show(asked, newest);
+  // The page always opens on the whole site.
+  if (!newest.page) keepNumbers("growth", shown);
+  find("#status").textContent = "";
 }
 
 function pick(path: string) {

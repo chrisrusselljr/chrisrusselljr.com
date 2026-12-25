@@ -9,7 +9,7 @@ import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import agentsSend from "../netlify/functions/agents-send.mts";
 import repliesApi from "../netlify/functions/replies.mts";
-import studioReplies from "../netlify/functions/studio-replies.mts";
+import studioReplies from "../netlify/lib/studio-api/replies.ts";
 import submit from "../netlify/functions/submit.mts";
 import { FILE_POSTS } from "../src/file-posts.ts";
 import { openReplies, type StoredReply } from "../netlify/lib/visitors/replies.ts";
@@ -314,7 +314,10 @@ test("only I can look after replies", async () => {
 
 test("replies are cached, and extra words in the address can't get past that", async () => {
   const { headers } = await read();
-  assert.match(headers.get("Netlify-CDN-Cache-Control") ?? "", /max-age=300/);
+  assert.match(
+    headers.get("Netlify-CDN-Cache-Control") ?? "",
+    /max-age=300, stale-while-revalidate=/,
+  );
   assert.equal(headers.get("Netlify-Vary"), "query=post");
 });
 

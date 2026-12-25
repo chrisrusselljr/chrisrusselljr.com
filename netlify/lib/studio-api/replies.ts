@@ -5,18 +5,14 @@
  *   PUT    /api/studio/replies                  { from: "everyone" | "people" | "nobody" }
  *   DELETE /api/studio/replies/agents/:agent    block an agent and take down what it wrote
  */
-import type { Config, Context } from "@netlify/functions";
+import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import { record } from "../lib/accounts/activity.ts";
-import type { Me } from "../lib/accounts/auth.ts";
-import { mustHave, signedInOnly } from "../lib/accounts/studio.ts";
-import { fail, reply } from "../lib/http/reply.ts";
-import { openBlog, titlesOf } from "../lib/posts/posts.ts";
-import { openReplies, WhoMayReply } from "../lib/visitors/replies.ts";
-
-export const config: Config = {
-  path: ["/api/studio/replies", "/api/studio/replies/agents/:agent"],
-};
+import { record } from "../accounts/activity.ts";
+import type { Me } from "../accounts/auth.ts";
+import { mustHave, signedInOnly } from "../accounts/studio.ts";
+import { fail, reply } from "../http/reply.ts";
+import { openBlog, titlesOf } from "../posts/posts.ts";
+import { openReplies, WhoMayReply } from "../visitors/replies.ts";
 
 const Settings = z.object({ from: WhoMayReply });
 

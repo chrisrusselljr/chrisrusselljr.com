@@ -4,7 +4,7 @@ import { isFootfallOn } from "../../../netlify/lib/stats/footfall.ts";
 import Studio from "../../layouts/Studio.astro";
 ---
 
-<Studio title="Readers">
+<Studio title="Readers" asks={["stats?days=30"]}>
   <div class="top">
     <h1>Readers</h1>
     {isFootfallOn() && (

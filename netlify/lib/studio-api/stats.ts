@@ -4,12 +4,10 @@
  *   GET /api/studio/stats?days=30                  the whole site
  *   GET /api/studio/stats?days=30&path=/blog/x/    one post, part by part
  */
-import type { Config, Context } from "@netlify/functions";
-import { fail, reply } from "../lib/http/reply.ts";
-import { StatsRequest, summarize, summarizePost } from "../lib/stats/report.ts";
-import { signedInOnly } from "../lib/accounts/studio.ts";
-
-export const config: Config = { path: "/api/studio/stats" };
+import type { Context } from "@netlify/functions";
+import { fail, reply } from "../http/reply.ts";
+import { StatsRequest, summarize, summarizePost } from "../stats/report.ts";
+import { signedInOnly } from "../accounts/studio.ts";
 
 export default signedInOnly(async (request: Request, context: Context) => {
   if (request.method !== "GET") return fail(405, "Not allowed.");

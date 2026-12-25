@@ -4,7 +4,7 @@
 import Studio from "../../layouts/Studio.astro";
 ---
 
-<Studio title="Replies">
+<Studio title="Replies" asks={["replies"]}>
   <h1>Replies</h1>
   <p id="status" class="status" role="status">
     Loading…
@@ -108,7 +108,7 @@ import Studio from "../../layouts/Studio.astro";
     return row;
   }
 
-  async function load() {
+  async function loadReplies() {
     const { from: allowed, replies, agents } = await call<Replies>("GET", "replies");
     from.value = allowed;
     find("#latest").replaceChildren(...replies.map(replyRow));
@@ -116,7 +116,11 @@ import Studio from "../../layouts/Studio.astro";
     find("#agents").replaceChildren(...agents.map((agent) => agentRow(agent, replies)));
     find("#status").textContent = "";
     find("#replies").hidden = false;
-    await loadComments();
+  }
+
+  /** Both at once, so that neither waits for the other. */
+  async function load() {
+    await Promise.all([loadReplies(), loadComments()]);
   }
 
   from.addEventListener("change", () =>

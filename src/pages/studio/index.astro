@@ -72,7 +72,7 @@ import Studio from "../../layouts/Studio.astro";
 </Studio>
 
 <script>
-  import { setRole } from "../../scripts/owner";
+  import { canSignIn, setRole } from "../../scripts/owner";
   import { curlQuotes } from "../../lib/text";
   import {
     call,
@@ -141,6 +141,14 @@ import Studio from "../../layouts/Studio.astro";
   }
 
   async function load() {
+    const askForLists = () =>
+      Promise.all([
+        call<{ posts: Summary[] }>("GET", "posts"),
+        call<{ connections: Connection[] }>("GET", "connections"),
+      ]);
+    // Someone who signed in here before most likely still is, so everything is asked for at once.
+    const early = canSignIn() && !nextPage() ? askForLists() : null;
+    early?.catch(() => {}); // the account says what's wrong first
     // By itself, so that someone who isn't signed in finds out as soon as possible.
     const account = await call<Account>("GET", "account");
     me = account.me;
@@ -148,10 +156,7 @@ import Studio from "../../layouts/Studio.astro";
     const next = nextPage();
     if (next) return location.replace(next);
 
-    const [{ posts }, { connections }] = await Promise.all([
-      call<{ posts: Summary[] }>("GET", "posts"),
-      call<{ connections: Connection[] }>("GET", "connections"),
-    ]);
+    const [{ posts }, { connections }] = await (early ?? askForLists());
     find("#no-passkey").hidden = passkeysHere(account).length > 0;
     find("#no-apps").hidden = connections.some(({ expires }) => !expires);
     showPosts(posts);

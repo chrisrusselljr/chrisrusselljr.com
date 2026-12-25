@@ -4,16 +4,14 @@
  *   GET    /api/studio/contacts    everyone who gave one, newest first
  *   DELETE /api/studio/contacts    { source, id }    forget the address, and keep what they wrote
  */
-import type { Config, Context } from "@netlify/functions";
+import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import type { Me } from "../lib/accounts/auth.ts";
-import { mustBeOwner, signedInOnly } from "../lib/accounts/studio.ts";
-import { fail, reply } from "../lib/http/reply.ts";
-import { openRemembered } from "../lib/stats/remembered.ts";
-import { openGuestbook } from "../lib/visitors/guestbook.ts";
-import { openReplies } from "../lib/visitors/replies.ts";
-
-export const config: Config = { path: "/api/studio/contacts" };
+import type { Me } from "../accounts/auth.ts";
+import { mustBeOwner, signedInOnly } from "../accounts/studio.ts";
+import { fail, reply } from "../http/reply.ts";
+import { openRemembered } from "../stats/remembered.ts";
+import { openGuestbook } from "../visitors/guestbook.ts";
+import { openReplies } from "../visitors/replies.ts";
 
 const Target = z.object({
   /** "readers" is an address that's only in someone's history, from a message or from Google. */

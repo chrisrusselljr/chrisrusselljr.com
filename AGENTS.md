@@ -21,6 +21,8 @@ changed. Every test uses throwaway data on this computer.
 - **By subject, not by kind.** Rules about comments go in `netlify/lib/comments/`. There's no `utils/`.
 - **Functions stay short.** A file in `netlify/functions/` checks the request and answers it. The rules
   are in `netlify/lib/`, where tests and Claude's tools use them too.
+- **The studio's API is one function,** `netlify/functions/studio.mts`, because each function has a slow
+  start of its own. A new part of it is a file in `netlify/lib/studio-api/` and a line in that function.
 - **`src/lib/` runs anywhere, and `src/scripts/` only in a browser.** The studio's own browser code is in
   `src/studio/`, with a folder for each of its bigger pages.
 - **Look for a shared piece first:** `openStore` for storage, `Fixable` for a mistake that someone can

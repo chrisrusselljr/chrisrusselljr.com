@@ -9,19 +9,17 @@
  *   POST   /api/studio/growth    { allowed }              what Google sent me back with, once I have
  *   DELETE /api/studio/growth    { share }                removes a post from elsewhere
  */
-import type { Config, Context } from "@netlify/functions";
+import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import type { Me } from "../lib/accounts/auth.ts";
-import { mustBeOwner, signedInOnly } from "../lib/accounts/studio.ts";
-import { Fixable } from "../lib/fixable.ts";
-import { collect } from "../lib/growth/collect.ts";
-import { Entry, openGrowth, Share } from "../lib/growth/growth.ts";
-import { describeGrowth, GrowthRequest } from "../lib/growth/report.ts";
-import { finishSearch, leaveForSearch } from "../lib/growth/search.ts";
-import { linkedInConnectUrl } from "../lib/growth/social.ts";
-import { fail, reply, withCookies } from "../lib/http/reply.ts";
-
-export const config: Config = { path: "/api/studio/growth" };
+import type { Me } from "../accounts/auth.ts";
+import { mustBeOwner, signedInOnly } from "../accounts/studio.ts";
+import { Fixable } from "../fixable.ts";
+import { collect } from "../growth/collect.ts";
+import { Entry, openGrowth, Share } from "../growth/growth.ts";
+import { describeGrowth, GrowthRequest } from "../growth/report.ts";
+import { finishSearch, leaveForSearch } from "../growth/search.ts";
+import { linkedInConnectUrl } from "../growth/social.ts";
+import { fail, reply, withCookies } from "../http/reply.ts";
 
 const Added = z.object({
   connect: z.enum(["linkedin", "search"]).optional(),

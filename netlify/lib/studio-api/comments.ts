@@ -6,16 +6,14 @@
  *   POST /api/studio/comments    { check: true }      looks for new ones now
  *   POST /api/studio/comments    { id, message }      answers a reply under one of my posts, right away
  */
-import type { Config, Context } from "@netlify/functions";
+import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import { record } from "../lib/accounts/activity.ts";
-import type { Me } from "../lib/accounts/auth.ts";
-import { mustBeOwner, signedInOnly } from "../lib/accounts/studio.ts";
-import { collectComments } from "../lib/comments/collect.ts";
-import { Answer, describeComments, postOnSite, prepareAnswer } from "../lib/comments/comments.ts";
-import { fail, reply } from "../lib/http/reply.ts";
-
-export const config: Config = { path: "/api/studio/comments" };
+import { record } from "../accounts/activity.ts";
+import type { Me } from "../accounts/auth.ts";
+import { mustBeOwner, signedInOnly } from "../accounts/studio.ts";
+import { collectComments } from "../comments/collect.ts";
+import { Answer, describeComments, postOnSite, prepareAnswer } from "../comments/comments.ts";
+import { fail, reply } from "../http/reply.ts";
 
 const Sent = z.union([
   z.object({ check: z.literal(true) }),

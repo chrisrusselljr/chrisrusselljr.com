@@ -1,7 +1,7 @@
 /** What Claude can do with my private server, and what it leaves to me. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import posts from "../netlify/functions/studio-posts.mts";
+import posts from "../netlify/lib/studio-api/posts.ts";
 import { REPLY_AS_OWNER } from "../netlify/lib/studio-tools/visitors.ts";
 import { openGuestbook } from "../netlify/lib/visitors/guestbook.ts";
 import { openReplies } from "../netlify/lib/visitors/replies.ts";

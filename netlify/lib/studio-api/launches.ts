@@ -6,14 +6,12 @@
  *   PUT    /api/studio/launches    { launch, place, … }            changes what I'll post at one place
  *   DELETE /api/studio/launches    { id }                           forgets one. The site's counts stay
  */
-import type { Config, Context } from "@netlify/functions";
-import type { Me } from "../lib/accounts/auth.ts";
-import { mustBeOwner, signedInOnly } from "../lib/accounts/studio.ts";
-import { fail, reply } from "../lib/http/reply.ts";
-import { openLaunches, Plan, Preparation, Removal } from "../lib/launches/launches.ts";
-import { describeLaunches } from "../lib/launches/report.ts";
-
-export const config: Config = { path: "/api/studio/launches" };
+import type { Context } from "@netlify/functions";
+import type { Me } from "../accounts/auth.ts";
+import { mustBeOwner, signedInOnly } from "../accounts/studio.ts";
+import { fail, reply } from "../http/reply.ts";
+import { openLaunches, Plan, Preparation, Removal } from "../launches/launches.ts";
+import { describeLaunches } from "../launches/report.ts";
 
 export default signedInOnly(async (request: Request, context: Context, me: Me) => {
   mustBeOwner(me);

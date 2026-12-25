@@ -3,7 +3,7 @@
 import Studio from "../../layouts/Studio.astro";
 ---
 
-<Studio title="Contacts">
+<Studio title="Contacts" asks={["contacts"]}>
   <h1>Contacts</h1>
   <p id="status" class="status" role="status">
     Loading…
@@ -22,7 +22,7 @@ import Studio from "../../layouts/Studio.astro";
 </Studio>
 
 <script>
-  import type { Contact } from "../../../netlify/functions/studio-contacts.mts";
+  import type { Contact } from "../../../netlify/lib/studio-api/contacts.ts";
   import { call, face, find, make, timeAgo } from "../../studio/api";
   import { attempt, removeButton } from "../../studio/rows";
 

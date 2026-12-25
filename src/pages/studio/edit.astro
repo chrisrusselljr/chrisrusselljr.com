@@ -57,6 +57,16 @@ const tools = BLOCKS.map(({ label }) => ({ label, Icon: icons[label] }));
 ---
 
 <Studio title="Edit post" fills>
+  <script is:inline>
+    // Asks for the post right away, because the editor's code is big. The page's own script picks it up.
+    const id = new URLSearchParams(location.search).get("id") ?? "";
+    for (const path of [`posts/${encodeURIComponent(id)}`, "account"]) {
+      const link = document.createElement("link");
+      Object.assign(link, { rel: "preload", as: "fetch", crossOrigin: "anonymous" });
+      link.href = `/api/studio/${path}`;
+      document.head.append(link);
+    }
+  </script>
   <Fragment slot="bar">
     <a href="/studio/" aria-label="Posts">
       <ChevronLeft size={17} aria-hidden="true" />
