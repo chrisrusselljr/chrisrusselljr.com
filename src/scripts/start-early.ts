@@ -13,5 +13,7 @@ export const STUDIO = "/api/studio/account";
 export function startEarly(path: typeof FORMS | typeof STUDIO) {
   if (STARTED.has(path)) return;
   STARTED.add(path);
-  fetch(path, { cache: "no-store" }).catch(() => {});
+  fetch(path, { cache: "no-store" })
+    .then((response) => response.text()) // a request stays open until its answer is read
+    .catch(() => {});
 }
