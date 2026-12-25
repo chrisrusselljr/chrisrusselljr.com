@@ -1,12 +1,9 @@
 /** Finds links in a post that lead nowhere, before readers do. */
-import remarkGfm from "remark-gfm";
-import remarkParse from "remark-parse";
-import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { Fixable } from "../fixable.ts";
 import { openPublic } from "../http/public-web.ts";
 import { isImageName, isVideoName } from "./images.ts";
-import { renderMarkdown } from "./markdown.ts";
+import { parseMarkdown, renderMarkdown } from "./markdown.ts";
 import type { openBlobs } from "./posts.ts";
 
 /** Netlify stops a function after a minute, so this ends well before. */
@@ -27,10 +24,9 @@ export interface LinkReport {
 }
 
 /** Every address that a post links to or shows, once each. */
-export function linksIn(markdown: string) {
+export async function linksIn(markdown: string) {
   const links = new Set<string>();
-  const tree = unified().use(remarkParse).use(remarkGfm).parse(markdown);
-  visit(tree, ["link", "image", "definition"], (node) => {
+  visit(await parseMarkdown(markdown), ["link", "image", "definition"], (node) => {
     if ("url" in node && !/^(mailto|tel):/i.test(node.url)) links.add(node.url);
   });
   return [...links];
@@ -42,7 +38,7 @@ export async function checkLinks(
   blobs: ReturnType<typeof openBlobs>,
 ): Promise<LinkReport> {
   const html = await renderMarkdown(body);
-  const links = linksIn(body);
+  const links = await linksIn(body);
   const waiting = links.slice(0, MOST);
   const results: Result[] = [];
 

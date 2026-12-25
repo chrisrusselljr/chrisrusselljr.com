@@ -13,6 +13,9 @@
  *   subscribers/<hash of address>   someone who asked for new posts by email
  *   daily/<day>/...                 what has been used of each daily limit (lib/storage/slots.ts)
  *
+ * What each person opened is also saved in "summaries", until they're forgotten or the next night, so that
+ * the growth of one page doesn't read every visit again.
+ *
  * The privacy page promises all of this, so change them together.
  */
 import { randomUUID } from "node:crypto";
@@ -20,6 +23,7 @@ import type { Context } from "@netlify/functions";
 import { cookie, hashOf, readCookie, whoIs } from "../accounts/auth.ts";
 import { DAY, dayOf } from "../days.ts";
 import { openLimits } from "../storage/slots.ts";
+import { type Listed, workOutOnce } from "../storage/saved-work.ts";
 import { openStore, type Site } from "../storage/store.ts";
 import type { Visitor as GoogleVisitor } from "../visitors/google.ts";
 import { openGuestbook } from "../visitors/guestbook.ts";
@@ -35,6 +39,9 @@ const COOKIE_DAYS = 180;
 const KEPT_DAYS = 365;
 const MAX_VIEWS = 1000;
 const SHOWN = 200;
+
+/** The pages each person opened, saved. Change the number when what's saved for a person changes. */
+const OPENED_SAVED = "opened-1";
 
 const YES_PER_DAY = { each: 10, all: 300 };
 const SUBSCRIBERS_PER_DAY = { each: 5, all: 100 };
@@ -76,12 +83,14 @@ const hashEmail = (email: string) => hashOf(email.toLowerCase());
 /** Previews get their own store, so testing never touches real people. */
 export function openRemembered(site: Site) {
   const store = openStore(site, "remembered");
+  const summaries = openStore(site, "summaries");
   const get = <T>(key: string): Promise<T | null> => store.get(key, { type: "json" });
 
-  async function keysOf(prefix: string) {
+  async function list(prefix: string) {
     const { blobs } = await store.list({ prefix });
-    return blobs.map(({ key }) => key);
+    return blobs;
   }
+  const keysOf = async (prefix: string) => (await list(prefix)).map(({ key }) => key);
   async function readAll<T>(keys: string[]) {
     const entries = await Promise.all(keys.map((key) => get<T>(key)));
     return entries.filter((entry) => entry !== null);
@@ -127,6 +136,38 @@ export function openRemembered(site: Site) {
     await store.delete(`people/${id}`);
     const keys = [...(await keysOf(`visits/${id}/`)), ...(await keysOf(`linked/${id}/`))];
     await Promise.all([`accounts/${id}`, ...keys].map((key) => store.delete(key)));
+    await summaries.delete(OPENED_SAVED);
+  }
+
+  /**
+   * The days someone came, by their id. With a page, only the days they opened that one. What each
+   * person opened is saved, because working it out reads every visit there is.
+   */
+  async function daysById(page?: string) {
+    const byPerson = async () =>
+      Map.groupBy<string, Listed>(await list("visits/"), ({ key }) => key.split("/")[1]);
+    const dayOfVisit = (key: string) => key.split("/")[2].slice(0, 10);
+    if (!page) {
+      return [...(await byPerson())].map(
+        ([id, visits]) => [id, visits.map(({ key }) => dayOfVisit(key))] as const,
+      );
+    }
+    const opened = await workOutOnce(
+      summaries,
+      OPENED_SAVED,
+      byPerson(),
+      () => true,
+      async (keys) => {
+        const visits = await Promise.all(
+          keys.map(async (key) => ({ day: dayOfVisit(key), path: (await get<Visit>(key))?.path })),
+        );
+        return visits.filter(({ path }) => path !== undefined);
+      },
+    );
+    return [...opened].map(
+      ([id, visits]) =>
+        [id, visits.filter(({ path }) => path === page).map(({ day }) => day)] as const,
+    );
   }
 
   async function historyOf(id: string) {
@@ -252,17 +293,13 @@ export function openRemembered(site: Site) {
      * With a page, only the days they opened that one.
      */
     async listDays(page?: string) {
-      const [visits, accounts] = await Promise.all([keysOf("visits/"), listAccounts()]);
+      const [visits, accounts] = await Promise.all([daysById(page), listAccounts()]);
       const days = new Map<string, Set<string>>();
-      await Promise.all(
-        visits.map(async (key) => {
-          if (page && (await get<Visit>(key))?.path !== page) return;
-          const [, id, visit] = key.split("/");
-          const person = accounts.get(id)?.account ?? id;
-          const theirs = days.get(person) ?? new Set();
-          days.set(person, theirs.add(visit.slice(0, 10)));
-        }),
-      );
+      for (const [id, theirs] of visits) {
+        if (!theirs.length) continue;
+        const person = accounts.get(id)?.account ?? id;
+        days.set(person, new Set([...(days.get(person) ?? []), ...theirs]));
+      }
       return [...days.values()].map((theirs) => [...theirs].sort());
     },
 
@@ -346,6 +383,7 @@ export function openRemembered(site: Site) {
       const people = new Set((await keysOf("people/")).map((key) => key.split("/")[1]));
       const orphans = theirs.filter((key) => !people.has(key.split("/")[1]));
       await Promise.all(orphans.map((key) => store.delete(key)));
+      await summaries.delete(OPENED_SAVED); // so that nobody deleted here is still in it
     },
 
     ...openLimits(store),

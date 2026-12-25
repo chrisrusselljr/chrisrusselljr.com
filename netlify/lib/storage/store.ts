@@ -11,8 +11,30 @@ export type Store = ReturnType<typeof getStore>;
 
 export const isLive = (site: Site) => site.deploy?.context === "production";
 
+/** Asking for thousands of entries in the same moment would run out of connections, and fail. */
+const AT_ONCE = 100;
+let running = 0;
+const waiting: (() => void)[] = [];
+
+/** Fetches, once fewer than AT_ONCE others are still going. */
+const fetchInTurn: typeof fetch = async (...request) => {
+  if (running < AT_ONCE) running++;
+  else await new Promise<void>((start) => waiting.push(start));
+  try {
+    return await fetch(...request);
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
+};
+
 export const openStore = (site: Site, name: string): Store =>
-  getStore({ name: isLive(site) ? name : `${name}-preview`, consistency: "strong" });
+  getStore({
+    name: isLive(site) ? name : `${name}-preview`,
+    consistency: "strong",
+    fetch: fetchInTurn,
+  });
 
 /** Changes one entry, and tries again if another change got in first. */
 export async function changeEntry<T>(store: Store, key: string, empty: T, edit: (value: T) => T) {

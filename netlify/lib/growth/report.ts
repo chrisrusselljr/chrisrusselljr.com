@@ -4,7 +4,7 @@ import { z } from "zod";
 import { DAY, dayOf } from "../days.ts";
 import { openBlog } from "../posts/posts.ts";
 import { openRemembered } from "../stats/remembered.ts";
-import { type AgentRequest, openStats, sum, type Totals } from "../stats/stats.ts";
+import { openStats, sum, type Tally, type Totals } from "../stats/stats.ts";
 import { type Days, openGrowth, type SavedShare, type SourceName } from "./growth.ts";
 import { canConnectSearch, isSearchOn } from "./search.ts";
 
@@ -93,15 +93,15 @@ export async function describeSources(
 export async function describeGrowth(context: Context, { days: length, page }: GrowthRequest) {
   const growth = openGrowth(context);
   const stats = openStats(context);
-  const requestDays = Math.min(length * 2, 365);
-  const [daily, requests, sources, shares, visitors, posts] = await Promise.all([
+  const [daily, sources, shares, visitors, posts] = await Promise.all([
     stats.read(length * 2),
-    stats.readAgents(requestDays),
     growth.readSources(),
     growth.listShares(),
     openRemembered(context).listDays(page),
     openBlog(context).list(),
   ]);
+  const requestDays = Math.min(length * 2, 365);
+  const requests: DayOfRequests[] = daily.slice(-requestDays);
   const every = daily.map(({ day }) => day);
   const days = every.slice(length);
   const isInRange = (day: string) => day >= days[0];
@@ -238,8 +238,12 @@ export async function describeGrowth(context: Context, { days: length, page }: G
       .sort((a, b) => a.day.localeCompare(b.day)),
     readers: describeReturns(visitors, days[0]),
     agentsBack: describeAgents(
-      requests.filter((request) => !page || pageOf(request) === page),
-      days[0],
+      requests
+        .filter(({ day }) => isInRange(day))
+        .map(({ day, agents }) => ({
+          day,
+          agents: agents.filter((request) => !page || pageOf(request) === page),
+        })),
     ),
     pages: [...paths]
       .map((path) => ({
@@ -272,20 +276,49 @@ export function hideSmallGroups(growth: Growth) {
   };
 }
 
+/** How many pages an app hears about, busiest first. */
+const PAGES_FOR_APPS = 50;
+
+/**
+ * What an app gets to read: the numbers day by day for the whole site or the page it asked about, and
+ * only totals for each page. Every page's days would be most of the answer, and slow an agent down.
+ */
+export function describeForApp(growth: Growth) {
+  const { page, pages, repos } = growth;
+  const total = ({ total, before }: Trend) => ({ total, before });
+  const wanted = pages.filter(({ path }) => !page || path === page);
+  return {
+    ...hideSmallGroups(growth),
+    pages: wanted
+      .slice(0, PAGES_FOR_APPS)
+      .map((one) => ({ ...one, views: total(one.views), agents: total(one.agents) })),
+    pagesLeftOut: Math.max(0, wanted.length - PAGES_FOR_APPS),
+    repos: repos.map(({ stars: { points: _points, ...stars }, ...repo }) => ({ ...repo, stars })),
+  };
+}
+
+/** What agents did on one day. */
+interface DayOfRequests {
+  day: string;
+  agents: Tally[];
+}
+
 /** The page an agent opened, or that its tool was about. */
-function pageOf({ used, post }: AgentRequest) {
+function pageOf({ used, post }: Tally) {
   if (post) return `/blog/${post}/`;
   return used.startsWith("/") ? used.replace(/ \(as Markdown\)$/, "") : null;
 }
 
-function countAgents(requests: AgentRequest[]) {
+function countAgents(requests: DayOfRequests[]) {
   const pages = new Map<string, Days>();
-  for (const request of requests) {
-    const page = pageOf(request);
-    if (!page || !request.at) continue;
-    const day = request.at.slice(0, 10);
-    const numbers = pages.get(page) ?? {};
-    pages.set(page, { ...numbers, [day]: (numbers[day] ?? 0) + 1 });
+  for (const { day, agents } of requests) {
+    for (const request of agents) {
+      const page = pageOf(request);
+      if (!page) continue;
+      const numbers = pages.get(page) ?? {};
+      numbers[day] = (numbers[day] ?? 0) + request.times;
+      pages.set(page, numbers);
+    }
   }
   return pages;
 }
@@ -333,15 +366,17 @@ function describeReturns(people: string[][], since: string) {
 }
 
 /** Which assistants come again and again. */
-function describeAgents(requests: AgentRequest[], since: string) {
-  const recent = requests.filter(({ at = "" }) => at.slice(0, 10) >= since);
-  return [...Map.groupBy(recent, ({ agent }) => agent)]
+function describeAgents(requests: DayOfRequests[]) {
+  const each = requests.flatMap(({ day, agents }) =>
+    agents.map((request) => ({ ...request, day })),
+  );
+  return [...Map.groupBy(each, ({ agent }) => agent)]
     .map(([agent, theirs]) => ({
       agent,
-      requests: theirs.length,
-      days: new Set(theirs.map(({ at = "" }) => at.slice(0, 10))).size,
+      requests: sum(theirs.map(({ times }) => times)),
+      days: new Set(theirs.map(({ day }) => day)).size,
       last: theirs
-        .map(({ at = "" }) => at)
+        .map(({ at, day }) => at ?? day)
         .sort()
         .at(-1)!,
     }))

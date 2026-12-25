@@ -281,7 +281,7 @@ test("opening the numbers again reads only what changed, and gets the same answe
   assert.equal(first.summary.views, 60);
   assert.ok(first.trips > 60);
   const again = await open();
-  assert.equal(again.trips, 2, "what was saved, and what's there now");
+  assert.equal(again.trips, 5, "what was saved, and a list of each of the four kinds");
   assert.deepEqual(again.summary, first.summary);
 
   const changing = view({ path: "/blog/" });
@@ -293,6 +293,8 @@ test("opening the numbers again reads only what changed, and gets the same answe
   assert.deepEqual(summary.clicks, [{ name: "email", count: 1 }]);
   assert.ok((await open()).trips < 25, "one sixteenth of the day, and not all of it");
 
+  await getStore("summaries-preview").set("parts-0", "saved by older code");
+  await openStats(context).closeDays();
   await openStats(context).forgetAgents(() => true);
   const { blobs } = await getStore("summaries-preview").list();
   assert.deepEqual(blobs, [], "what's saved doesn't outlive what it was worked out from");

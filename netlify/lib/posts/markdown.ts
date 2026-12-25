@@ -51,6 +51,9 @@ export async function renderMarkdown(markdown: string) {
   return String(await (await getProcessor()).process(markdown));
 }
 
+/** The text's parts, such as its links, before any of it is HTML. */
+export const parseMarkdown = async (markdown: string) => (await getProcessor()).parse(markdown);
+
 /** The same HTML, with each paragraph, heading, picture or list by itself. */
 export async function renderBlocks(markdown: string) {
   const processor = await getProcessor();

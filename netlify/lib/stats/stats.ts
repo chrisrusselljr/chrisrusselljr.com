@@ -97,7 +97,7 @@ export interface AgentRequest {
 }
 
 /** How often an agent used something, and when it last did. */
-export type Tally = Pick<AgentRequest, "agent" | "name" | "verifiedAs" | "used" | "at"> & {
+export type Tally = Pick<AgentRequest, "agent" | "name" | "verifiedAs" | "used" | "post" | "at"> & {
   times: number;
 };
 
@@ -138,7 +138,11 @@ interface Part {
   agents: Tally[];
 }
 /** Change the number when what's in a Part changes, or how it's worked out. */
-const PARTS_SAVED = "parts-1";
+const PARTS_SAVED = "parts-2";
+
+/** The kinds of entries that hold what agents did. */
+const BY_AGENTS = ["agents", "log"];
+const KINDS = ["views", "days", ...BY_AGENTS];
 
 /** Previews get their own store, so testing never touches the real numbers. */
 export function openStats(site: Site) {
@@ -153,11 +157,16 @@ export function openStats(site: Site) {
     await store.setJSON(key, entry);
   }
 
-  /** Every key in the store, grouped by day. */
-  async function keysByDay() {
-    const { blobs } = await store.list();
+  /** Each kind is listed by itself, at the same time, because a list comes 1,000 entries at a time. */
+  async function list(kinds = KINDS) {
+    const lists = await Promise.all(kinds.map((kind) => store.list({ prefix: `${kind}/` })));
+    return lists.flatMap(({ blobs }) => blobs);
+  }
+
+  /** The keys of some kinds, or of all of them, grouped by day. */
+  async function keysByDay(kinds?: string[]) {
     return Map.groupBy(
-      blobs.map(({ key }) => key),
+      (await list(kinds)).map(({ key }) => key),
       (key) => key.split("/")[1],
     );
   }
@@ -172,8 +181,7 @@ export function openStats(site: Site) {
 
   /** Every entry in the store. The ones for one view or request are in 16 groups a day, by id. */
   async function groupsOfEntries() {
-    const { blobs } = await store.list();
-    return Map.groupBy<string, Listed>(blobs, ({ key }) => {
+    return Map.groupBy<string, Listed>(await list(), ({ key }) => {
       const [kind, day, id] = key.split("/");
       return id ? `${kind}/${day}/${id[0]}` : key;
     });
@@ -238,7 +246,9 @@ export function openStats(site: Site) {
     /** Every request by an agent in the last few days, in no particular order. */
     async readAgents(days: number) {
       const oldest = daysAgo(days - 1);
-      const recent = [...(await keysByDay())].filter(([day]) => day >= oldest && agentsCount(day));
+      const recent = [...(await keysByDay(BY_AGENTS))].filter(
+        ([day]) => day >= oldest && agentsCount(day),
+      );
       const requests = await Promise.all(
         recent.map(async ([, keys]) => {
           const [log] = await readAll<AgentRequest[]>(keys, "log/");
@@ -250,7 +260,7 @@ export function openStats(site: Site) {
 
     /** Deletes what some agents did. The daily totals stay, and say only which assistant it was. */
     async forgetAgents(isWanted: (request: AgentRequest) => boolean) {
-      for (const [day, keys] of await keysByDay()) {
+      const forgetDay = async ([day, keys]: [string, string[]]) => {
         const [log] = await readAll<AgentRequest[]>(keys, "log/");
         if (log?.some(isWanted)) {
           await store.setJSON(
@@ -258,19 +268,27 @@ export function openStats(site: Site) {
             log.filter((request) => !isWanted(request)),
           );
         }
-        for (const key of keys.filter((key) => key.startsWith("agents/"))) {
-          const request = await store.get(key, { type: "json" });
-          if (request && isWanted(request)) await store.delete(key);
-        }
-      }
+        const separate = keys.filter((key) => key.startsWith("agents/"));
+        await Promise.all(
+          separate.map(async (key) => {
+            const request = await store.get(key, { type: "json" });
+            if (request && isWanted(request)) await store.delete(key);
+          }),
+        );
+      };
+      await Promise.all([...(await keysByDay(BY_AGENTS))].map(forgetDay));
       await summaries.delete(PARTS_SAVED); // they name the agents too
     },
 
     /**
      * Replaces finished days with their totals. The two most recent days stay open
-     * because their views can still change. If this stops halfway, the next run carries on.
+     * because their views can still change. If this stops halfway, the next run carries on. Parts
+     * that older code saved go too, because they name agents and nothing reads them any more.
      */
     async closeDays() {
+      const { blobs } = await summaries.list({ prefix: "parts-" });
+      const older = blobs.filter(({ key }) => key !== PARTS_SAVED);
+      await Promise.all(older.map(({ key }) => summaries.delete(key)));
       for (const [day, keys] of await keysByDay()) {
         if (day < daysAgo(LOG_DAYS) && keys.includes(`log/${day}`))
           await store.delete(`log/${day}`);
@@ -318,13 +336,13 @@ function total(views: CountedView[], requests: AgentRequest[]): Totals {
 
 /** Counts the requests that are alike. */
 function tally(requests: AgentRequest[]): Tally[] {
-  const alike = Map.groupBy(requests, ({ agent, name, verifiedAs, used }) =>
-    JSON.stringify([agent, name, verifiedAs, used]),
+  const alike = Map.groupBy(requests, ({ agent, name, verifiedAs, used, post }) =>
+    JSON.stringify([agent, name, verifiedAs, used, post]),
   );
   return [...alike.values()].map((group) => {
-    const [{ agent, name, verifiedAs, used }] = group;
+    const [{ agent, name, verifiedAs, used, post }] = group;
     const at = group.reduce((last, { at = "" }) => (at > last ? at : last), "");
-    return { agent, name, verifiedAs, used, at: at || undefined, times: group.length };
+    return { agent, name, verifiedAs, used, post, at: at || undefined, times: group.length };
   });
 }
 
