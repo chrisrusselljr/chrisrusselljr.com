@@ -12,6 +12,9 @@ Only `GUESTBOOK_KEY` is needed. Everything else turns on something extra.
 | `ZERNIO_API_KEY`           | Reads my LinkedIn followers and impressions, once I've connected LinkedIn. Optional.                                  |
 | `X_API_TOKEN`              | Reads my X followers and posts, once a day, for a few cents. Optional.                                                |
 | `GITHUB_STATS_TOKEN`       | A token that can read my repositories' views and clones. Stars and followers work without it.                         |
+| `FOOTFALL_URL`             | Where my [visit counter](stats.md#whole-visits) is. It needs all three of these.                                      |
+| `FOOTFALL_SEND_KEY`        | Its key that can only send visits.                                                                                    |
+| `FOOTFALL_OWNER_KEY`       | Its key that can read and change everything there.                                                                    |
 | `BACKUP_ENDPOINT`          | Where [backups](backups.md) go, such as `https://<account>.r2.cloudflarestorage.com`. Backups need all five of these. |
 | `BACKUP_BUCKET`            | The bucket's name.                                                                                                    |
 | `BACKUP_ACCESS_KEY_ID`     | From a token that can only use that bucket.                                                                           |

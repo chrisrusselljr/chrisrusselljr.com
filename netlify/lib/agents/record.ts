@@ -7,6 +7,7 @@ import { nameAgent } from "./known.ts";
 import { bearer } from "../accounts/auth.ts";
 import { openReplies } from "../visitors/replies.ts";
 import { findSigner } from "./signature.ts";
+import { sendAgentVisit } from "../stats/footfall.ts";
 import { openStats } from "../stats/stats.ts";
 import { countryOf } from "../stats/device.ts";
 
@@ -33,16 +34,18 @@ export function recordAgentAction(
       findSigner(request),
       token ? openReplies(context).findAgent(token) : null,
     ]);
-    await openStats(context).addAgentRequest({
-      agent: nameAgent(userAgent) ?? client?.replace(/ [\d.]+$/, "") ?? "Other",
-      used,
-      name: name ?? holder?.name,
-      verifiedAs,
-      client,
-      post,
-      userAgent: userAgent?.slice(0, 300),
-      country: countryOf(context),
-    });
+    const agent = nameAgent(userAgent) ?? client?.replace(/ [\d.]+$/, "") ?? "Other";
+    const visit = { agent, used, verifiedAs, country: countryOf(context) };
+    await Promise.all([
+      openStats(context).addAgentRequest({
+        ...visit,
+        name: name ?? holder?.name,
+        client,
+        post,
+        userAgent: userAgent?.slice(0, 300),
+      }),
+      sendAgentVisit(request, context, visit),
+    ]);
   }
   context.waitUntil(
     record().catch((error: Error) => console.warn("Couldn't count an agent:", error.message)),

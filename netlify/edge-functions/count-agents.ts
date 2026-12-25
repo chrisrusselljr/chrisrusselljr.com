@@ -7,6 +7,7 @@
 import type { Config, Context } from "@netlify/edge-functions";
 import { nameAgent } from "../lib/agents/known.ts";
 import { findSigner } from "../lib/agents/signature.ts";
+import { sendAgentVisit } from "../lib/stats/footfall.ts";
 import { openStats, TEST } from "../lib/stats/stats.ts";
 import { countryOf } from "../lib/stats/device.ts";
 
@@ -40,16 +41,18 @@ export default function countAgents(request: Request, context: Context) {
   const asMarkdown = path === "/" && request.headers.get("accept")?.includes("text/markdown");
   context.waitUntil(
     findSigner(request)
-      .then((verifiedAs) =>
-        openStats(context).addAgentRequest({
-          agent,
-          used: asMarkdown ? "/ (as Markdown)" : path,
-          verifiedAs,
-          userAgent: request.headers.get("user-agent")?.slice(0, 300),
-          country: countryOf(context),
-          from: withoutQuery(request.headers.get("referer")),
-        }),
-      )
+      .then((verifiedAs) => {
+        const used = asMarkdown ? "/ (as Markdown)" : path;
+        const visit = { agent, used, verifiedAs, country: countryOf(context) };
+        return Promise.all([
+          openStats(context).addAgentRequest({
+            ...visit,
+            userAgent: request.headers.get("user-agent")?.slice(0, 300),
+            from: withoutQuery(request.headers.get("referer")),
+          }),
+          sendAgentVisit(request, context, visit),
+        ]);
+      })
       .catch((error: Error) => console.warn("Couldn't count an agent:", error.message)),
   );
 }

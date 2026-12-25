@@ -4,13 +4,19 @@ import { LINKEDIN, X } from "../config";
 ---
 
 Follow me on{" "}
-<a href={LINKEDIN} rel="me" target="_blank" data-count="follow-linkedin">
+<a
+  href={LINKEDIN}
+  rel="me"
+  target="_blank"
+  data-count="follow-linkedin"
+  data-did="Opened my LinkedIn"
+>
   LinkedIn
 </a>
 {X && (
   <>
     {" or "}
-    <a href={X} rel="me" target="_blank" data-count="follow-x">
+    <a href={X} rel="me" target="_blank" data-count="follow-x" data-did="Opened my X">
       X
     </a>
   </>

@@ -46,6 +46,9 @@ export default defineConfig({
       RESEND_API_KEY: "not-a-real-key",
       GOOGLE_SIGN_IN_ID: "not-a-real-id",
       GOOGLE_SIGN_IN_SECRET: "not-a-real-secret",
+      FOOTFALL_URL: "https://footfall.test",
+      FOOTFALL_SEND_KEY: "not-a-real-key-to-send",
+      FOOTFALL_OWNER_KEY: "not-a-real-key-to-read",
       CAUGHT_EMAILS,
       NODE_OPTIONS:
         "--import ./tests/browser/catch-email.mjs --import ./tests/browser/build-once.mjs --import ./tests/browser/keep-cookies.mjs",

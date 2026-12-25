@@ -63,7 +63,12 @@ const data = project && structuredData(project, latest!, author(Astro.site!));
       <p class="description">{project.description}</p>
       <div class="actions">
         {app && (
-          <a class="button" href={downloadOf(project)} data-count={`try-${project.slug}`}>
+          <a
+            class="button"
+            href={downloadOf(project)}
+            data-count={`try-${project.slug}`}
+            data-did={`Downloaded ${project.name}`}
+          >
             Download for {app.system}
           </a>
         )}

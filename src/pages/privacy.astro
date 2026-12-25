@@ -1,5 +1,6 @@
 ---
 import { isBackupOn } from "../../netlify/lib/backup/settings.ts";
+import { isFootfallOn } from "../../netlify/lib/stats/footfall.ts";
 import { isGoogleOn } from "../../netlify/lib/visitors/google.ts";
 import Base from "../layouts/Base.astro";
 ---
@@ -29,6 +30,27 @@ import Base from "../layouts/Base.astro";
       about two days, the views are added into daily totals and deleted. The host, Netlify, handles
       IP addresses to deliver pages and stop abuse.
     </p>
+    {isFootfallOn() && (
+      <Fragment>
+        <p>
+          <strong>The pages of one visit are connected,</strong> so I can see how people move
+          through the site and where they stop. I also count things you do here, like finishing a
+          post or sending a message, but never what you write. To tell that two pages belong to the
+          same visit, your network address and your browser’s description of itself are scrambled
+          together with a secret that changes every day. Nothing is stored in your browser for this.
+        </p>
+        <p>
+          <strong>That link is deleted</strong> 30 to 40 minutes after the last thing you do. Then
+          nothing connects the visit to you or to your next one. The visit itself is kept for 180
+          days, with Cloudflare, and then only daily totals are left. Cloudflare can bring back
+          deleted visits for up to 30 more days, in case of an accident.
+        </p>
+        <p>
+          <strong>To be left out,</strong> press “Don’t count me” at the bottom of this page, or
+          turn on Global Privacy Control or Do Not Track in your browser.
+        </p>
+      </Fragment>
+    )}
     <h2>If you say I can remember you</h2>
     <p>
       <strong>What’s kept:</strong> a cookie with a random number, so I can tell it’s you when you

@@ -15,6 +15,7 @@ export function hasOptedOut() {
 export function setOptedOut(optedOut: boolean) {
   if (optedOut) localStorage.setItem(KEY, "1");
   else localStorage.removeItem(KEY);
+  window.footfallOff = optedOut; // for a counter that's already running
 }
 
 /** Global Privacy Control and Do Not Track are settings that some browsers offer. */

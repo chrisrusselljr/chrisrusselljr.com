@@ -37,6 +37,32 @@ flowchart LR
 - **Why not a ready-made tool?** The free ones either can't show where people slow down or don't let
   Claude read the numbers.
 
+## Whole visits
+
+What's above counts page by page. Footfall, my own counter in a repository of its own, connects the pages of one
+visit, so I can see how people move through the site and where they stop. It's off until its three
+[settings](settings.md) are there. Then both count side by side.
+
+```mermaid
+flowchart LR
+  person([Reader]) -- counter.js --> site["/api/footfall"]
+  agent([AI agent]) --> site
+  site -- send key --> footfall[(Footfall)]
+  footfall --> page[Its own page]
+  footfall -- owner key --> claude([Claude])
+```
+
+- **Browsers only talk to this site.** `netlify/functions/footfall.mts` passes on what they did, and leaves out the
+  same people as the count above. Previews send nothing.
+- **It stores nothing in anyone's browser.** `/privacy/` says how the pages of a visit are connected, and for how
+  long. That part shows only while Footfall is on, so turn it on with a new deploy and not in between.
+- **"See whole visits" on `/studio/stats/`** opens it and signs me in.
+- **Claude can do the same** with `get_visits`, `save_visit_steps` and `mark_visit_chart`.
+- **A new post puts itself on the chart.**
+
+To count something else people do, give it `data-did="Copied my email"`, or call `did()` from
+`src/scripts/footfall.ts`. Start with a verb, because the name shows as it is. Never put in anything someone typed.
+
 People can ask for new posts by email. Their addresses are saved under Contacts, and nothing sends to them
 yet.
 
