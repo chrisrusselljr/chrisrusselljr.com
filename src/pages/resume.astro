@@ -2,9 +2,10 @@
 // My resume for people. The facts come from public/resume.json, which AI agents read, so the two
 // always agree.
 import resume, { type Job } from "../resume";
-import { RESUME_DESCRIPTION, RESUME_TITLE } from "../config";
+import { EMAIL, GITHUB, LINKEDIN, NAME, RESUME_DESCRIPTION, RESUME_TITLE, SITE } from "../config";
 import Base from "../layouts/Base.astro";
-import { curlQuotes } from "../lib/text";
+import { person } from "../lib/person";
+import { curlQuotes, jsonLd } from "../lib/text";
 
 // "2026-11" becomes "Nov 2026".
 const month = (date: string) =>
@@ -18,14 +19,37 @@ for (const job of resume.work) {
   if (employers.at(-1)?.name === job.name) employers.at(-1)!.jobs.push(job);
   else employers.push({ name: job.name, location: job.location, jobs: [job] });
 }
+
+// Tells search engines whose resume this is, because other people share my name.
+const profile = {
+  "@context": "https://schema.org",
+  "@type": "ProfilePage",
+  dateModified: resume.meta.lastModified,
+  mainEntity: person(Astro.site!),
+};
+const withoutScheme = (url: string) => url.replace(/^https:\/\/(www\.)?|\/$/g, "");
 ---
 
 <Base title={RESUME_TITLE} image="/cards/resume.png" description={RESUME_DESCRIPTION}>
-  <h1>Resume</h1>
+  <Fragment slot="head">
+    <script is:inline type="application/ld+json" set:html={jsonLd(profile)} />
+    <link rel="alternate" type="application/json" title="Resume" href="/resume.json" />
+  </Fragment>
+  <h1 class="on-screen">Resume</h1>
+  {/* A printed or saved copy travels without the site, so it says whose it is and how to reach me. */}
+  <header class="on-paper">
+    <p class="name">{NAME}</p>
+    <p>{[EMAIL, ...[SITE, LINKEDIN, GITHUB].map(withoutScheme)].join(" · ")}</p>
+  </header>
   <p class="intro">{resume.basics.summary}</p>
-  <p class="contact">
-    <a href="/message/">Send me a message</a>
-  </p>
+  <div class="actions">
+    <button type="button" class="plain" id="save">
+      Save as PDF
+    </button>
+    <a class="button" href="/message/">
+      Send me a message
+    </a>
+  </div>
 
   {employers.map(({ name, location, jobs }) => (
     <section>
@@ -81,9 +105,26 @@ for (const job of resume.work) {
   </section>
 </Base>
 
+<script>
+  document.querySelector("#save")!.addEventListener("click", () => print());
+</script>
+
 <style>
-  .contact {
-    margin-top: 14px;
+  .on-paper {
+    display: none;
+  }
+  /* Narrow phones stack the buttons, at the same width. */
+  @media (max-width: 359px) {
+    .actions > * {
+      flex: 1 0 100%;
+      text-align: center;
+    }
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 22px;
   }
   section {
     margin-top: 44px;
@@ -109,16 +150,46 @@ for (const job of resume.work) {
     margin-top: 4px;
   }
 
-  /* Saving the page as a PDF gives a plain resume, without the menu. */
+  /* Saving the page as a PDF gives a plain resume on white, without the menu. */
   @media print {
+    :global(html[data-theme]) {
+      color-scheme: light;
+      --bg: #fff;
+    }
+    :global(body) {
+      max-width: none;
+      padding: 0;
+      font-size: 14px;
+      line-height: 1.5;
+    }
     :global(nav),
     :global(footer),
     :global(#remember-me),
-    .contact {
+    :global(#toast),
+    .on-screen,
+    .actions {
       display: none;
     }
+    .on-paper {
+      display: block;
+      margin-bottom: 14px;
+      font-size: 12.5px;
+    }
+    .name {
+      color: var(--bright);
+      font: 400 32px/1.2 var(--serif);
+    }
+    section {
+      margin-top: 20px;
+      padding-top: 14px;
+    }
     article {
+      margin-top: 12px;
       break-inside: avoid;
+    }
+    h2,
+    h2 + .quiet {
+      break-after: avoid;
     }
   }
 </style>
