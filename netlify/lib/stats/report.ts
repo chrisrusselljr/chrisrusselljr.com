@@ -25,7 +25,7 @@ export const StatsRequest = z.object({
 export async function summarize(context: Context, days: number) {
   const stats = openStats(context);
   const [daily, requests] = await Promise.all([stats.read(days), stats.readAgents(days)]);
-  const { pages, agents, visitors } = merge(daily.map(({ totals }) => totals));
+  const { pages, agents } = merge(daily.map(({ totals }) => totals));
 
   const sources = noCounts();
   const clicks = noCounts();
@@ -35,10 +35,6 @@ export async function summarize(context: Context, days: number) {
   }
 
   return {
-    days: daily.map(({ day, totals }) => ({
-      day,
-      views: sum(Object.values(totals.pages).map((page) => page.views)),
-    })),
     visits: sum(Object.values(pages).map((page) => page.visits)),
     views: sum(Object.values(pages).map((page) => page.views)),
     wordsRead: sum(Object.values(pages).map((page) => page.reads?.wordsRead ?? 0)),
@@ -56,20 +52,6 @@ export async function summarize(context: Context, days: number) {
       .sort((a, b) => b.views - a.views),
     sources: ranked(sources),
     clicks: ranked(clicks),
-    /** Clicks on links to follow me elsewhere, by page. They have a data-count that starts with "follow-". */
-    follows: Object.entries(pages)
-      .flatMap(([path, { clicks }]) =>
-        Object.entries(clicks)
-          .filter(([name]) => name.startsWith("follow-"))
-          .map(([name, count]) => ({ path, name: name.slice("follow-".length), count })),
-      )
-      .sort((a, b) => b.count - a.count),
-    /** Counted once for each visit. */
-    places: ranked(visitors.place),
-    devices: ranked(visitors.device),
-    browsers: ranked(visitors.browser),
-    systems: ranked(visitors.system),
-    campaigns: ranked(visitors.campaign),
     agents: listAgents(requests),
   };
 }
