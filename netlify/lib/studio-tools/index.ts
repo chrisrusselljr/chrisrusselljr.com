@@ -19,6 +19,7 @@ import { addGrowthTools, addStatsTools } from "./numbers.ts";
 import { addImageTools, addLookingTools } from "./pictures.ts";
 import { addSecurityTools } from "./security.ts";
 import { addModerationTools, addVisitorTools } from "./visitors.ts";
+import { addVisitTools } from "./visits.ts";
 
 export function buildServer(context: Context, origin: string, caller: Caller) {
   const desk = openDesk(context, origin, caller);
@@ -60,6 +61,7 @@ export function buildServer(context: Context, origin: string, caller: Caller) {
   if (can.includes("security")) addSecurityTools(server, desk);
   if (isMine) {
     addGrowthTools(server, desk);
+    addVisitTools(server, desk);
     addLaunchTools(server, desk);
     addCommentTools(server, desk);
   }

@@ -2,7 +2,8 @@
 import type { Context } from "@netlify/functions";
 import { z } from "zod";
 import { listAgents } from "../agents/history.ts";
-import { addCounts, merge, noCounts, openStats, PARTS, sum } from "./stats.ts";
+import { PARTS } from "../../../src/lib/reading.ts";
+import { addCounts, merge, noCounts, openStats, sum } from "./stats.ts";
 
 /** Below this, one slow reader could make a passage look like a problem. */
 const ENOUGH_READERS = 5;

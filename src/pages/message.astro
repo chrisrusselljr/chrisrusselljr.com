@@ -32,12 +32,14 @@ import { MESSAGE_DESCRIPTION } from "../config";
 </Base>
 
 <script>
+  import { did } from "../scripts/footfall";
   import { onSubmit, sendForm, toName } from "../scripts/send";
   import { FOLLOW, showToast } from "../scripts/toast";
 
   const form = document.querySelector<HTMLFormElement>("#message-form")!;
   onSubmit(form, async () => {
     await sendForm(form, "/api/message");
+    did("Sent a message");
     const { value: name } = form.querySelector<HTMLInputElement>("[name=name]")!;
     showToast(`Message sent. Thanks for writing${toName(name)}`, { link: FOLLOW });
     form.reset();

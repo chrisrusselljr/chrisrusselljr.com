@@ -3,10 +3,10 @@
  * what is kept. Nothing here can tell two visitors apart. If someone said I can remember them, the
  * browser sends their cookie along, and netlify/lib/stats/remembered.ts keeps their history.
  */
+import { isFinished, PARTS, type Reading } from "../lib/reading";
+import { did } from "./footfall";
 import { isCountingOff } from "./privacy";
 
-/** Must match PARTS in netlify/lib/stats/stats.ts. */
-const PARTS = 10;
 /** With no scrolling, tapping or typing for this long, the reader has probably left. */
 const IDLE_SECONDS = 60;
 
@@ -70,12 +70,6 @@ function nameClick(target: Element) {
   return name.replace(/[^\w./-]/g, "").slice(0, 80);
 }
 
-interface Reading {
-  words: number;
-  reached: number;
-  seconds: number[];
-}
-
 /** Every second that someone is reading, notes which tenth of the post they're on. */
 function watchReading(post: HTMLElement): Reading {
   const reading: Reading = {
@@ -89,6 +83,7 @@ function watchReading(post: HTMLElement): Reading {
     addEventListener(type, () => (lastActive = performance.now()), { passive: true });
   }
 
+  let finished = false;
   setInterval(() => {
     if (document.hidden || performance.now() - lastActive > IDLE_SECONDS * 1000) return;
     const { top, height, bottom } = post.getBoundingClientRect();
@@ -101,13 +96,17 @@ function watchReading(post: HTMLElement): Reading {
     // which part someone is on. Sharing the time out keeps it from looking like a pause.
     if (height < innerHeight * 2) {
       reading.seconds = reading.seconds.map((spent) => spent + 1 / PARTS);
-      return;
+    } else {
+      // People read near the top of the screen at the start of a post and near the bottom at
+      // the end. How far they've scrolled, from first line to last, follows that.
+      const scrolled = scrollY / (scrollY + bottom - innerHeight);
+      const part = Math.min(PARTS - 1, Math.max(0, Math.floor(scrolled * PARTS)));
+      reading.seconds[part] += 1;
     }
-    // People read near the top of the screen at the start of a post and near the bottom at
-    // the end. How far they've scrolled, from first line to last, follows that.
-    const scrolled = scrollY / (scrollY + bottom - innerHeight);
-    const part = Math.min(PARTS - 1, Math.max(0, Math.floor(scrolled * PARTS)));
-    reading.seconds[part] += 1;
+    if (!finished && isFinished(reading)) {
+      finished = true;
+      did("Finished a post");
+    }
   }, 1000);
 
   return reading;

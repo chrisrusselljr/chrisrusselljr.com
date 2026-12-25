@@ -47,6 +47,7 @@ import { NAME } from "../../config";
 <script>
   import { canModerate, setRole } from "../../scripts/owner";
   import { addMine, deleteButton, followSignIn } from "../../scripts/delete";
+  import { did } from "../../scripts/footfall";
   import { onSubmit, sendForm, toName } from "../../scripts/send";
   import { FOLLOW, showToast } from "../../scripts/toast";
 
@@ -103,6 +104,7 @@ import { NAME } from "../../config";
 
   onSubmit(form, async () => {
     const { note } = await sendForm(form, "/api/guestbook/sign");
+    did("Signed the guestbook");
     form.reset();
     showToast(`Your note is up. Thanks for stopping by${toName(note.name)}`, { link: FOLLOW });
     // Shown from the reply, because the list can come from a cache that's a moment behind.

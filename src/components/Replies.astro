@@ -45,6 +45,7 @@ import SendButton from "./SendButton.astro";
 <script>
   import { isOwner } from "../scripts/owner";
   import { addMine, deleteButton, followSignIn } from "../scripts/delete";
+  import { did } from "../scripts/footfall";
   import { onSubmit, sendForm, toName } from "../scripts/send";
   import { showToast } from "../scripts/toast";
 
@@ -132,6 +133,7 @@ import SendButton from "./SendButton.astro";
 
   onSubmit(form, async () => {
     const { reply } = await sendForm(form, "/api/reply");
+    did("Replied to a post");
     form.querySelector("textarea")!.value = "";
     // Shown from here, because the saved list can take a moment to refresh.
     if (reply.signedIn) addMine(reply.id);

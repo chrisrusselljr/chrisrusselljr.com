@@ -1,10 +1,18 @@
 ---
 // Who's reading, and how far they get. netlify/lib/stats/stats.ts explains what's counted.
+import { isFootfallOn } from "../../../netlify/lib/stats/footfall.ts";
 import Studio from "../../layouts/Studio.astro";
 ---
 
 <Studio title="Readers">
-  <h1>Readers</h1>
+  <div class="top">
+    <h1>Readers</h1>
+    {isFootfallOn() && (
+      <button type="button" id="footfall" class="plain" hidden>
+        See whole visits
+      </button>
+    )}
+  </div>
   <label class="range">
     Show
     <select id="days">
@@ -92,6 +100,13 @@ import Studio from "../../layouts/Studio.astro";
 </script>
 
 <style>
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    align-items: center;
+    justify-content: space-between;
+  }
   .range {
     display: flex;
     align-items: center;

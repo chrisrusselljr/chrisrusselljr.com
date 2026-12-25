@@ -14,15 +14,12 @@
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { isFinished, PARTS, wordsRead } from "../../../src/lib/reading.ts";
 import { dayOf, daysAgo } from "../days.ts";
 import { isLive, openStore, type Site } from "../storage/store.ts";
 import type { Visitor } from "./device.ts";
 
-/** Posts are measured in this many equal parts, from top to bottom. */
-export const PARTS = 10;
 const MAX_SECONDS = 60 * 60;
-/** 450 words a minute. Anyone going faster is skimming, so those words don't count as read. */
-const FASTEST_WORDS_PER_SECOND = 7.5;
 /** Entries a day for each first character of an id, so 16 times this in total. */
 const MAX_PER_SHARD = 300;
 const LOG_DAYS = 365;
@@ -263,14 +260,11 @@ function total(views: CountedView[], requests: AgentRequest[]): Totals {
     if (clicks.some((click) => click.startsWith(TRY))) count(page.tries!, source ?? THIS_SITE);
     if (!reading) continue;
 
-    const seconds = sum(reading.seconds);
-    const seen = (reading.words * reading.reached) / PARTS;
-    const wordsRead = Math.round(Math.min(seen, seconds * FASTEST_WORDS_PER_SECOND));
     const reads = (page.reads ??= emptyReads());
     reads.readers += 1;
-    reads.finished += wordsRead >= reading.words * 0.9 ? 1 : 0;
-    reads.seconds += seconds;
-    reads.wordsRead += wordsRead;
+    reads.finished += isFinished(reading) ? 1 : 0;
+    reads.seconds += sum(reading.seconds);
+    reads.wordsRead += wordsRead(reading);
     for (let part = 0; part < PARTS; part++) {
       if (part < reading.reached) reads.reached[part] += 1;
       reads.partSeconds[part] += reading.seconds[part];

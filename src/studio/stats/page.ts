@@ -174,5 +174,12 @@ async function load() {
   find("#stats").hidden = false;
 }
 
+/** Footfall shows whole visits, and signs me in with a link that works once. */
+const footfall = document.querySelector<HTMLButtonElement>("#footfall");
+if (footfall) footfall.hidden = !isOwner();
+footfall?.addEventListener("click", () =>
+  attempt(async () => location.assign((await call<{ url: string }>("POST", "footfall")).url)),
+);
+
 range.addEventListener("change", () => attempt(load));
 attempt(load);

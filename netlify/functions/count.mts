@@ -7,9 +7,9 @@
  * It answers 204 whatever happens, because nobody is waiting for the answer.
  */
 import type { Config, Context } from "@netlify/functions";
-import { isSameOrigin, whoIs } from "../lib/accounts/auth.ts";
 import { readJson } from "../lib/http/body.ts";
-import { findReader, openRemembered, saysNo } from "../lib/stats/remembered.ts";
+import { isCounted } from "../lib/stats/counted.ts";
+import { findReader, openRemembered } from "../lib/stats/remembered.ts";
 import { openStats, TEST, View } from "../lib/stats/stats.ts";
 import { describeVisitor } from "../lib/stats/device.ts";
 
@@ -19,11 +19,7 @@ export const config: Config = { path: "/api/count", method: "POST" };
 
 export default async function count(request: Request, context: Context): Promise<Response> {
   const done = new Response(null, { status: 204 });
-  // Netlify labels each request. Scripted browsers and crawlers aren't readers, and nor is
-  // anyone who works on the site.
-  const kind = request.headers.get("netlify-agent-category") ?? "browser";
-  if (!kind.startsWith("browser") || !isSameOrigin(request) || saysNo(request)) return done;
-  if (await whoIs(request, context)) return done;
+  if (!(await isCounted(request, context))) return done;
 
   const view = View.safeParse(await readJson(request, MAX_LENGTH));
   if (!view.success || view.data.source === TEST) return done;

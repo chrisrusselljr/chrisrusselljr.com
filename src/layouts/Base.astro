@@ -1,5 +1,6 @@
 ---
 // Page shell: metadata, navigation and footer.
+import { isFootfallOn } from "../../netlify/lib/stats/footfall.ts";
 import "../styles/global.css";
 import "../styles/prose.css";
 import "../styles/motion.css";
@@ -164,6 +165,10 @@ const isHome = Astro.url.pathname === "/";
     </script>
     {!noindex && <script>
       import "../scripts/count";
+    </script>}
+    {!noindex && isFootfallOn() && <script>
+      import { startFootfall } from "../scripts/footfall";
+      startFootfall();
     </script>}
   </body>
 </html>
