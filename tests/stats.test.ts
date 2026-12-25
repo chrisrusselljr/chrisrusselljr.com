@@ -178,45 +178,18 @@ test("agents opening pages are counted, and ordinary search engines aren't", asy
   ]);
 });
 
-test("visits are counted by place, device and campaign", async () => {
-  const geo = { country: { name: "France" }, subdivision: { name: "Brittany" }, city: "Brest" };
-  const phone =
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
-  const request = new Request(`${ORIGIN}/api/count`, {
-    method: "POST",
-    headers: { origin: ORIGIN, "user-agent": phone },
-    body: JSON.stringify(view({ campaign: "spring" })),
-  });
-  await count(request, { ...context, geo } as Context);
-  await send(view({ path: "/blog/", source: undefined })); // the same visit goes on
-  const { places, devices, browsers, systems, campaigns } = await summarize(context, 1);
-  const names = [places, devices, browsers, systems, campaigns].map(([first, ...rest]) => [
-    first.name,
-    first.count,
-    rest.length,
-  ]);
-  assert.deepEqual(names, [
-    ["Brittany, France", 1, 0],
-    ["Phone", 1, 0],
-    ["Safari", 1, 0],
-    ["iOS", 1, 0],
-    ["spring", 1, 0],
-  ]);
-});
-
-test("clicks to follow me are counted by page", async () => {
-  await send(view({ path: POST, clicks: ["follow-x", "/blog/"] }));
-  const { follows } = await summarize(context, 1);
-  assert.deepEqual(follows, [{ path: POST, name: "x", count: 1 }]);
-});
-
-test("days saved before places were counted still add up", async () => {
+test("days saved in an older shape still add up", async () => {
   const { getStore } = await import("@netlify/blobs");
   const page = { views: 3, visits: 2, sources: { direct: 2 }, clicks: {} };
+  const visitors = { place: { France: 2 } }; // Footfall counts these now
   const today = new Date().toISOString().slice(0, 10);
-  await getStore("stats-preview").setJSON(`days/${today}`, { pages: { "/": page }, agents: {} });
-  const { views, places } = await summarize(context, 1);
-  assert.deepEqual({ views, places }, { views: 3, places: [] });
+  await getStore("stats-preview").setJSON(`days/${today}`, {
+    pages: { "/": page },
+    agents: {},
+    visitors,
+  });
+  const { views, visits } = await summarize(context, 1);
+  assert.deepEqual({ views, visits }, { views: 3, visits: 2 });
 });
 
 test("our own tests and browsers that say no aren't counted", async () => {

@@ -19,8 +19,7 @@ flowchart LR
 ```
 
 - **Each page view stands alone.** It has a random id that lasts until the page closes, so nothing links
-  one visit to another. That means visits can be counted, but not unique people. The country, region,
-  device and browser come from the request itself and are only kept as totals.
+  one visit to another. That means visits can be counted, but not unique people.
 - **A yes changes that.** It sets a cookie with a random id, and `netlify/lib/stats/remembered.ts` keeps what
   that reader opens, for a year. If they give me an email address, it's linked. They can undo it at
   `/privacy/`, and I can delete anyone. Claude never sees these histories or any address.
@@ -41,7 +40,11 @@ flowchart LR
 
 What's above counts page by page. Footfall, my own counter in a repository of its own, connects the pages of one
 visit, so I can see how people move through the site and where they stop. It's off until its three
-[settings](settings.md) are there. Then both count side by side.
+[settings](settings.md) are there. Then both count, and each shows what the other can't:
+
+- **`/studio/stats/`** has how far people read, each agent's history, and the readers I can remember.
+- **Footfall** has the chart, where people are, what they use, campaigns, and what they did in one visit.
+- The Growth and Launches pages use the site's own count, because Footfall's reports stop at 90 days.
 
 ```mermaid
 flowchart LR

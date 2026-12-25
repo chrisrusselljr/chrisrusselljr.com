@@ -16,30 +16,6 @@ const time = (seconds: number) => {
     .join(" ");
 };
 
-function drawDays(days: Summary["days"]) {
-  const most = Math.max(1, ...days.map(({ views }) => views));
-  const total = days.reduce((sum, { views }) => sum + views, 0);
-  const describe = (text: string) => (find("#day").textContent = text);
-  const rest = () => describe(total ? `Most in a day: ${number(most)}` : "Nobody yet.");
-
-  const bars = days.map(({ day: date, views }) => {
-    const label = `${shortDay(date)}: ${number(views)} ${views === 1 ? "view" : "views"}`;
-    const bar = make("span");
-    bar.style.height = `${(views / most) * 100}%`;
-    const column = make("div", { title: label }, bar);
-    column.addEventListener("pointerenter", () => describe(label));
-    return column;
-  });
-  const chart = find("#chart");
-  chart.replaceChildren(...bars);
-  chart.role = "img";
-  chart.ariaLabel = `${number(total)} page views from ${shortDay(days[0].day)} to ${shortDay(days.at(-1)!.day)}`;
-  chart.onpointerleave = rest;
-  find("#first").textContent = shortDay(days[0].day);
-  find("#last").textContent = shortDay(days.at(-1)!.day);
-  rest();
-}
-
 async function showPost(path: string) {
   const query = new URLSearchParams({ days: range.value, path });
   const post = await call<PostSummary>("GET", `stats?${query}`);
@@ -117,7 +93,6 @@ async function load() {
       make("div", {}, make("dt", {}, name), make("dd", {}, number(value))),
     ),
   );
-  drawDays(stats.days);
   find("#post").hidden = true;
   fill(
     "#pages",
@@ -133,18 +108,6 @@ async function load() {
     list.map(({ name, count }) => [name, number(count)]);
   fill("#sources", ["Source", "Visits"], counted(stats.sources));
   fill("#clicks", ["Link", "Clicks"], counted(stats.clicks));
-  fill(
-    "#follows",
-    ["Page", "Link", "Clicks"],
-    stats.follows.map(({ path, name, count }) => [path, name, number(count)]),
-  );
-  find("#follow").hidden = !stats.follows.length;
-  fill("#places", ["Place", "Visits"], counted(stats.places));
-  fill("#devices", ["Device", "Visits"], counted(stats.devices));
-  fill("#browsers", ["Browser", "Visits"], counted(stats.browsers));
-  fill("#systems", ["System", "Visits"], counted(stats.systems));
-  fill("#campaigns", ["Campaign", "Visits"], counted(stats.campaigns));
-  find("#campaign").hidden = !stats.campaigns.length;
   fill(
     "#agents",
     ["Agent", "Last here", "Requests"],

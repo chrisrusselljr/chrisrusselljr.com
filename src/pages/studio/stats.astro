@@ -31,14 +31,6 @@ import Studio from "../../layouts/Studio.astro";
   <div id="stats" hidden>
     <dl id="totals"></dl>
 
-    <h2>Page views by day</h2>
-    <p id="day" class="hint"></p>
-    <div id="chart"></div>
-    <p class="hint ends">
-      <span id="first"></span>
-      <span id="last"></span>
-    </p>
-
     <h2>Pages</h2>
     <p class="hint">Pick a post to see how far people get and where they slow down.</p>
     <table id="pages"></table>
@@ -54,29 +46,6 @@ import Studio from "../../layouts/Studio.astro";
 
     <h2>What people click</h2>
     <table id="clicks"></table>
-
-    <section id="follow" hidden>
-      <h2>Clicks to follow you</h2>
-      <p class="hint">These are clicks, not new followers.</p>
-      <table id="follows"></table>
-    </section>
-
-    <h2>Where people are</h2>
-    <p class="hint">A guess from their network, so it can be wrong.</p>
-    <table id="places"></table>
-
-    <h2>What people use</h2>
-    <div class="side-by-side">
-      <table id="devices"></table>
-      <table id="browsers"></table>
-      <table id="systems"></table>
-    </div>
-
-    <section id="campaign" hidden>
-      <h2>Campaigns</h2>
-      <p class="hint">Visits from links that end in ?utm_campaign=.</p>
-      <table id="campaigns"></table>
-    </section>
 
     <section id="remembered" hidden>
       <h2>Readers you can remember</h2>
@@ -116,11 +85,6 @@ import Studio from "../../layouts/Studio.astro";
   h2:focus {
     outline: none;
   }
-  .ends {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 4px;
-  }
   #totals {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
@@ -136,27 +100,6 @@ import Studio from "../../layouts/Studio.astro";
     color: var(--bright);
     font: 400 36px var(--serif);
     line-height: 1.3;
-  }
-  #chart {
-    display: flex;
-    height: 120px;
-    margin-top: 12px;
-    border-bottom: 1px solid var(--line);
-  }
-  #chart :global(div) {
-    display: flex;
-    flex: 1;
-    align-items: end;
-    justify-content: center;
-    min-width: 0;
-  }
-  #chart :global(div:hover) {
-    background: var(--panel);
-  }
-  #chart :global(span) {
-    width: min(24px, 100% - min(2px, 30%));
-    border-radius: 4px 4px 0 0;
-    background: var(--link);
   }
   table {
     width: 100%;
@@ -200,12 +143,6 @@ import Studio from "../../layouts/Studio.astro";
     display: block;
     color: var(--quiet);
     font-size: 14px;
-  }
-  .side-by-side {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    align-items: start;
-    gap: 12px 40px;
   }
   table :global(strong) {
     color: var(--bright);

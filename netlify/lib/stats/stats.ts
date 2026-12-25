@@ -17,7 +17,6 @@ import { z } from "zod";
 import { isFinished, PARTS, wordsRead } from "../../../src/lib/reading.ts";
 import { dayOf, daysAgo } from "../days.ts";
 import { isLive, openStore, type Site } from "../storage/store.ts";
-import type { Visitor } from "./device.ts";
 
 const MAX_SECONDS = 60 * 60;
 /** Entries a day for each first character of an id, so 16 times this in total. */
@@ -120,13 +119,9 @@ export interface Totals {
   pages: Record<string, PageTotals>;
   /** Agent name, then page or tool, then how often. */
   agents: Record<string, Counts>;
-  /** One count for each visit. Days from before this was counted don't have it. */
-  visitors?: Record<Trait, Counts>;
 }
 
-const TRAITS = ["place", "device", "browser", "system", "campaign"] as const;
-export type Trait = (typeof TRAITS)[number];
-type CountedView = Omit<View, "id" | "day"> & Partial<Visitor>;
+type CountedView = Omit<View, "id" | "day">;
 
 /** Previews get their own store, so testing never touches the real numbers. */
 export function openStats(site: Site) {
@@ -171,9 +166,9 @@ export function openStats(site: Site) {
 
   return {
     /** Takes views from today, or from yesterday for a page left open past midnight. */
-    async addView({ id, day, ...view }: View, visitor?: Visitor) {
+    async addView({ id, day, ...view }: View) {
       if (day !== daysAgo(0) && day !== daysAgo(1)) return;
-      await add("views", day, id, { ...view, ...visitor });
+      await add("views", day, id, view);
     },
 
     async addAgentRequest(request: AgentRequest) {
@@ -244,8 +239,7 @@ export function openStats(site: Site) {
 }
 
 function total(views: CountedView[], requests: AgentRequest[]): Totals {
-  const visitors = noVisitors();
-  const totals: Totals = { pages: {}, agents: {}, visitors };
+  const totals: Totals = { pages: {}, agents: {} };
 
   for (const view of views) {
     const { path, source, clicks, reading } = view;
@@ -254,7 +248,6 @@ function total(views: CountedView[], requests: AgentRequest[]): Totals {
     if (source) {
       page.visits += 1;
       count(page.sources, source);
-      for (const trait of TRAITS) if (view[trait]) count(visitors[trait], view[trait]);
     }
     for (const click of clicks) count(page.clicks, click);
     if (clicks.some((click) => click.startsWith(TRY))) count(page.tries!, source ?? THIS_SITE);
@@ -277,11 +270,8 @@ function total(views: CountedView[], requests: AgentRequest[]): Totals {
 
 /** Adds several days together. */
 export function merge(days: Totals[]) {
-  const merged = { pages: {}, agents: {}, visitors: noVisitors() } satisfies Totals as Totals & {
-    visitors: Record<Trait, Counts>;
-  };
-  for (const { pages, agents, visitors } of days) {
-    for (const trait of TRAITS) addCounts(merged.visitors[trait], visitors?.[trait] ?? {});
+  const merged: Totals = { pages: {}, agents: {} };
+  for (const { pages, agents } of days) {
     for (const [path, page] of Object.entries(pages)) {
       const into = (merged.pages[path] ??= emptyPage());
       into.views += page.views;
@@ -310,9 +300,6 @@ export function merge(days: Totals[]) {
 
 /** No prototype, so a visitor can't confuse the count with a name like "constructor". */
 export const noCounts = (): Counts => Object.create(null);
-
-const noVisitors = () =>
-  Object.fromEntries(TRAITS.map((trait) => [trait, noCounts()])) as Record<Trait, Counts>;
 
 const emptyPage = (): PageTotals => ({
   views: 0,

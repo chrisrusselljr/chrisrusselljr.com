@@ -23,16 +23,15 @@ export default async function count(request: Request, context: Context): Promise
 
   const view = View.safeParse(await readJson(request, MAX_LENGTH));
   if (!view.success || view.data.source === TEST) return done;
-  const visitor = describeVisitor(request, context);
   const { id, day, ...seen } = view.data;
   const reader = await findReader(request, context);
   await Promise.all([
-    openStats(context).addView(view.data, visitor),
+    openStats(context).addView(view.data),
     reader &&
       isRecent(day) &&
       openRemembered(context).addVisit(reader, id, day, {
         ...seen,
-        ...visitor,
+        ...describeVisitor(request, context),
         city: context.geo?.city,
         at: new Date().toISOString(),
       }),
