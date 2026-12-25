@@ -10,6 +10,8 @@ import { startBlobs } from "./helpers/blobs.ts";
 const post = { live: { slug: "hi" } } as Post;
 let background: Promise<unknown>[];
 let sent: { url: string; body: string }[];
+/** The site's own pages, opened so that they're in the cache. */
+let opened: string[];
 let status: number;
 let stopBlobs: () => Promise<void>;
 
@@ -23,10 +25,15 @@ beforeEach(async () => {
   stopBlobs = await startBlobs();
   background = [];
   sent = [];
+  opened = [];
   status = 202;
   const realFetch = globalThis.fetch;
   mock.method(globalThis, "fetch", async (url: string | URL, options?: RequestInit) => {
     if (String(url).startsWith("http://localhost")) return realFetch(url, options);
+    if (String(url).startsWith(SITE)) {
+      opened.push(String(url));
+      return Response.json([]);
+    }
     sent.push({ url: String(url), body: String(options?.body) });
     return new Response("", { status });
   });
@@ -56,7 +63,13 @@ test("a preview tells nobody, and neither does a draft", async () => {
   announce(on("deploy-preview"), post);
   announce(on("production"), { ...post, live: null });
   await Promise.all(background);
-  assert.deepEqual([background.length, sent.length], [0, 0]);
+  assert.deepEqual([background.length, sent.length, opened.length], [0, 0, 0]);
+});
+
+test("publishing puts the site's pages back in the cache that it emptied", async () => {
+  announce(on("production"), post);
+  await Promise.all(background);
+  assert.ok(opened.includes(`${SITE}/blog/`));
 });
 
 test("a search engine that's down never gets in the way of publishing", async () => {

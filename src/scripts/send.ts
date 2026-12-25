@@ -1,4 +1,5 @@
 import { curlQuotes } from "../lib/text";
+import { FORMS, startEarly } from "./start-early";
 
 /** Posts a form as JSON. Throws an error whose message can be shown to the visitor. */
 export async function sendForm(form: HTMLFormElement, url: string) {
@@ -32,6 +33,7 @@ export function onSubmit(form: HTMLFormElement, send: () => Promise<void>) {
 
   let isSending = false;
   button.disabled = false; // it can send now
+  form.addEventListener("focusin", () => startEarly(FORMS));
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

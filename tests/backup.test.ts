@@ -16,6 +16,7 @@ import {
   restore,
 } from "../netlify/lib/backup/restore.ts";
 import { openVault, type Vault } from "../netlify/lib/backup/vault.ts";
+import { JOBS } from "../netlify/lib/jobs.ts";
 import { startBlobs } from "./helpers/blobs.ts";
 import { startVault } from "./helpers/vault.ts";
 
@@ -252,10 +253,7 @@ test("without any settings, backups are off and nobody is told they're late", as
 test("a job that hasn't worked for more than a day is late, and the public isn't told why", async () => {
   const now = new Date().toISOString();
   const store = openStore("jobs");
-  await store.setJSON("close-stats", { workedAt: now });
-  await store.setJSON("collect-growth", { workedAt: now });
-  await store.setJSON("collect-comments", { workedAt: now });
-  await store.setJSON("back-up", { workedAt: now });
+  for (const job of JOBS) await store.setJSON(job, { workedAt: now });
   assert.equal((await askJobs()).status, 200);
 
   const old = new Date(Date.now() - 27 * 60 * 60 * 1000).toISOString();

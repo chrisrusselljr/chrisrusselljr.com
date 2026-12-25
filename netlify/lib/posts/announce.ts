@@ -1,6 +1,7 @@
 /**
  * Tells search engines that a post is new or has changed, so that they don't have to find out. My own
- * visit counter hears about new ones, to show them on its chart.
+ * visit counter hears about new ones, to show them on its chart. Publishing also empties the cache, so
+ * this fills it again before the first reader comes.
  *
  * IndexNow (https://www.indexnow.org) passes an address on to Bing and others. Google doesn't take part,
  * so it's sent the sitemap again instead. Its Indexing API is only for job posts and live videos.
@@ -8,6 +9,7 @@
 import type { Context } from "@netlify/functions";
 import { HOST, INDEXNOW_KEY, SITE } from "../../../src/config.ts";
 import { resubmitSitemap } from "../growth/search.ts";
+import { keepReady } from "../http/keep-ready.ts";
 import { markPost } from "../stats/footfall.ts";
 import { isLive } from "../storage/store.ts";
 import type { Post } from "./posts.ts";
@@ -22,6 +24,7 @@ export function announce(context: Context, { title, live }: Post) {
       attempt("IndexNow", () => tellIndexNow(`${SITE}/blog/${live.slug}/`)),
       attempt("Google", () => resubmitSitemap(context)),
       live.at === live.firstAt && attempt("Footfall", () => markPost(context, title, live.firstAt)),
+      keepReady(SITE).catch((error: Error) => console.error(error.message)),
     ]),
   );
 }
