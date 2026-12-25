@@ -4,8 +4,25 @@
  * They're one function because Netlify takes about a second to start one that hasn't run for a while.
  * With one each, every page of the studio began with that wait. Signing in and uploads are apart, in
  * submit.mts and media.mts: signing in needs a stricter limit.
+ *
+ * It has to stay light, because all of it loads at the start. A big package that few requests need is
+ * imported where it's used, as in lib/posts/markdown.ts. Importing one of our own files that way does
+ * nothing: Netlify joins them into one and moves their packages to the top.
  */
 import type { Config, Context } from "@netlify/functions";
+import account from "../lib/studio-api/account.ts";
+import agents from "../lib/studio-api/agents.ts";
+import comments from "../lib/studio-api/comments.ts";
+import connections from "../lib/studio-api/connections.ts";
+import contacts from "../lib/studio-api/contacts.ts";
+import footfall from "../lib/studio-api/footfall.ts";
+import growth from "../lib/studio-api/growth.ts";
+import launches from "../lib/studio-api/launches.ts";
+import people from "../lib/studio-api/people.ts";
+import posts from "../lib/studio-api/posts.ts";
+import readers from "../lib/studio-api/readers.ts";
+import replies from "../lib/studio-api/replies.ts";
+import stats from "../lib/studio-api/stats.ts";
 
 export const config: Config = {
   path: [
@@ -32,28 +49,24 @@ export const config: Config = {
   ],
 };
 
-type Part = { default: (request: Request, context: Context) => Promise<Response> };
-
-/** Each is loaded when it's first asked for, so that none waits for what only another one needs. */
-const PARTS: Record<string, () => Promise<Part>> = {
-  challenge: () => import("../lib/studio-api/account.ts"),
-  account: () => import("../lib/studio-api/account.ts"),
-  agents: () => import("../lib/studio-api/agents.ts"),
-  comments: () => import("../lib/studio-api/comments.ts"),
-  connections: () => import("../lib/studio-api/connections.ts"),
-  contacts: () => import("../lib/studio-api/contacts.ts"),
-  footfall: () => import("../lib/studio-api/footfall.ts"),
-  growth: () => import("../lib/studio-api/growth.ts"),
-  launches: () => import("../lib/studio-api/launches.ts"),
-  people: () => import("../lib/studio-api/people.ts"),
-  posts: () => import("../lib/studio-api/posts.ts"),
-  readers: () => import("../lib/studio-api/readers.ts"),
-  replies: () => import("../lib/studio-api/replies.ts"),
-  stats: () => import("../lib/studio-api/stats.ts"),
+const PARTS: Record<string, (request: Request, context: Context) => Promise<Response>> = {
+  challenge: account,
+  account,
+  agents,
+  comments,
+  connections,
+  contacts,
+  footfall,
+  growth,
+  launches,
+  people,
+  posts,
+  readers,
+  replies,
+  stats,
 };
 
 export default async function studio(request: Request, context: Context) {
   const [, , , name] = new URL(request.url).pathname.split("/");
-  const part = await PARTS[name]();
-  return part.default(request, context);
+  return PARTS[name](request, context);
 }

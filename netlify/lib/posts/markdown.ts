@@ -1,39 +1,59 @@
 /** Turns a post's Markdown into safe HTML. Previews and published posts both use this. */
 import type { Element, Root } from "hast";
-import rehypeHighlight from "rehype-highlight";
-import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
-import rehypeSlug from "rehype-slug";
-import rehypeStringify from "rehype-stringify";
-import remarkGfm from "remark-gfm";
-import remarkParse from "remark-parse";
-import remarkRehype from "remark-rehype";
-import remarkSmartypants from "remark-smartypants";
-import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { imageSize, isVideoAddress, posterOf } from "./images.ts";
 
-// Raw HTML is dropped by remark-rehype. Sanitizing also removes links like javascript:,
-// and has to run before the steps below, which only add markup of our own.
-const processor = unified()
-  .use(remarkParse)
-  .use(remarkGfm)
-  .use(remarkSmartypants)
-  .use(remarkRehype)
-  // Footnote ids already have a safe prefix. Adding another would break their links.
-  .use(rehypeSanitize, { ...defaultSchema, clobberPrefix: "" })
-  .use(rehypeSlug)
-  .use(rehypeHighlight)
-  .use(scrollableCode)
-  .use(videos)
-  .use(figures)
-  .use(rehypeStringify);
+/** Imported when first needed, because these are hundreds of files, and most requests render nothing. */
+async function makeProcessor() {
+  const [
+    { unified },
+    { default: remarkParse },
+    { default: remarkGfm },
+    { default: remarkSmartypants },
+    { default: remarkRehype },
+    { default: rehypeSanitize, defaultSchema },
+    { default: rehypeSlug },
+    { default: rehypeHighlight },
+    { default: rehypeStringify },
+  ] = await Promise.all([
+    import("unified"),
+    import("remark-parse"),
+    import("remark-gfm"),
+    import("remark-smartypants"),
+    import("remark-rehype"),
+    import("rehype-sanitize"),
+    import("rehype-slug"),
+    import("rehype-highlight"),
+    import("rehype-stringify"),
+  ]);
+  // Raw HTML is dropped by remark-rehype. Sanitizing also removes links like javascript:,
+  // and has to run before the steps below, which only add markup of our own.
+  return (
+    unified()
+      .use(remarkParse)
+      .use(remarkGfm)
+      .use(remarkSmartypants)
+      .use(remarkRehype)
+      // Footnote ids already have a safe prefix. Adding another would break their links.
+      .use(rehypeSanitize, { ...defaultSchema, clobberPrefix: "" })
+      .use(rehypeSlug)
+      .use(rehypeHighlight)
+      .use(scrollableCode)
+      .use(videos)
+      .use(figures)
+      .use(rehypeStringify)
+  );
+}
+let made: ReturnType<typeof makeProcessor> | undefined;
+const getProcessor = () => (made ??= makeProcessor());
 
 export async function renderMarkdown(markdown: string) {
-  return String(await processor.process(markdown));
+  return String(await (await getProcessor()).process(markdown));
 }
 
 /** The same HTML, with each paragraph, heading, picture or list by itself. */
 export async function renderBlocks(markdown: string) {
+  const processor = await getProcessor();
   const { children } = await processor.run(processor.parse(markdown));
   return children
     .filter((node) => node.type === "element")

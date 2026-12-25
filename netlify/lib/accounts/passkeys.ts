@@ -6,14 +6,7 @@
  * with what it's for. The second sends back what the device signed. A challenge works once, for
  * five minutes, and only for what it was made for.
  */
-import {
-  type AuthenticationResponseJSON,
-  generateAuthenticationOptions,
-  generateRegistrationOptions,
-  type RegistrationResponseJSON,
-  verifyAuthenticationResponse,
-  verifyRegistrationResponse,
-} from "@simplewebauthn/server";
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import type { Context } from "@netlify/functions";
 import { DOMAIN, HOST, OWNER } from "../../../src/config.ts";
 import { isLive } from "../storage/store.ts";
@@ -22,6 +15,9 @@ import { record, warnMe } from "./activity.ts";
 import { cookie, hashOf, readCookie, seal, unseal } from "./auth.ts";
 import { openConnections } from "./connections.ts";
 import { Refused } from "./studio.ts";
+
+/** Imported when someone signs in or adds a passkey, because it's hundreds of files. */
+const webauthn = () => import("@simplewebauthn/server");
 
 const COOKIE = "__Host-passkey";
 const CHALLENGE_SECONDS = 5 * 60;
@@ -72,6 +68,7 @@ async function recall<T extends Purpose["for"]>(
 
 /** The first step of signing in. The device finds the right passkey, so nobody types a name. */
 export async function askForPasskey(request: Request, context: Context) {
+  const { generateAuthenticationOptions } = await webauthn();
   const options = await generateAuthenticationOptions({
     rpID: hostOf(request, context),
     userVerification: "required",
@@ -90,6 +87,8 @@ export async function usePasskey(request: Request, response: UsedPasskey, contex
   const person = /^[\w-]{1,36}$/.test(id) ? await accounts.get(id) : null;
   const passkey = person?.passkeys.find((key) => key.id === response.id && key.host === host);
   if (!person || !passkey) throw wrong;
+
+  const { verifyAuthenticationResponse } = await webauthn();
 
   const { verified, authenticationInfo } = await verifyAuthenticationResponse({
     response,
@@ -125,6 +124,7 @@ async function askForNew(
   passkeys: Passkey[] = [],
 ) {
   const host = hostOf(request, context);
+  const { generateRegistrationOptions } = await webauthn();
   const options = await generateRegistrationOptions({
     rpName: DOMAIN,
     rpID: host,
@@ -170,6 +170,8 @@ export async function savePasskey(
     : await recall(request, context, "join");
   const host = hostOf(request, context);
   const accounts = openAccounts(context);
+
+  const { verifyRegistrationResponse } = await webauthn();
 
   const { verified, registrationInfo } = await verifyRegistrationResponse({
     response,

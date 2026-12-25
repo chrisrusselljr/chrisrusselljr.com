@@ -80,6 +80,7 @@ test("growth shows its numbers from last time at once, and they go when I sign o
   expect(await kept()).not.toBeNull();
   await page.goto("/studio/account/");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL("/studio/"); // nothing can be read while it's on its way
   await expect.poll(kept).toBeNull();
 });
 

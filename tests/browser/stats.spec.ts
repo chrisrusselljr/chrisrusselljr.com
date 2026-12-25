@@ -135,5 +135,6 @@ test("the numbers from last time show at once, and go when I sign out", async ({
   expect(JSON.parse((await kept())!).days).toBe("7");
   await page.goto("/studio/account/");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL("/studio/"); // nothing can be read while it's on its way
   await expect.poll(kept).toBeNull();
 });
