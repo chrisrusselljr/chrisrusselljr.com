@@ -24,6 +24,10 @@ test("someone who says no isn't asked again, and nothing but the answer is saved
 }) => {
   await page.goto("/");
   await expect(notice(page)).toBeVisible();
+  // It fades in, and its text is too faint to read until it has.
+  await notice(page).evaluate((element) =>
+    Promise.all(element.getAnimations().map(({ finished }) => finished)),
+  );
   await checkAccess(page);
   const [no, yes] = await notice(page).getByRole("button").all();
   await expect(yes).toHaveText("Yes, remember me");

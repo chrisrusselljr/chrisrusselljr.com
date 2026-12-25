@@ -9,6 +9,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { isSameOrigin, whoIs } from "../lib/accounts/auth.ts";
 import { findReader, noCookie, openRemembered, remember, saysNo } from "../lib/stats/remembered.ts";
+import { withAddress } from "../lib/http/address.ts";
 import { fail, reply, withCookies } from "../lib/http/reply.ts";
 import { Rejected } from "../lib/visitors/submissions.ts";
 import { whoIsPosting } from "../lib/visitors/google.ts";
@@ -34,7 +35,10 @@ export default async function reader(request: Request, context: Context): Promis
     const coversGoogle = body?.google === true;
     const account = coversGoogle ? await whoIsPosting(request, context) : null;
     try {
-      const mine = await remember(request, context, { coversGoogle, account });
+      const mine = await remember(request, withAddress(request, context), {
+        coversGoogle,
+        account,
+      });
       return withCookies(reply({ ok: true }, 201), mine);
     } catch (error) {
       if (error instanceof Rejected) return fail(error.status, error.message);
