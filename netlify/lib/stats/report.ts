@@ -23,8 +23,7 @@ export const StatsRequest = z.object({
 });
 
 export async function summarize(context: Context, days: number) {
-  const stats = openStats(context);
-  const [daily, requests] = await Promise.all([stats.read(days), stats.readAgents(days)]);
+  const daily = await openStats(context).read(days);
   const { pages, agents } = merge(daily.map(({ totals }) => totals));
 
   const sources = noCounts();
@@ -52,7 +51,7 @@ export async function summarize(context: Context, days: number) {
       .sort((a, b) => b.views - a.views),
     sources: ranked(sources),
     clicks: ranked(clicks),
-    agents: listAgents(requests),
+    agents: listAgents(daily.flatMap((day) => day.agents)),
   };
 }
 export type Summary = Awaited<ReturnType<typeof summarize>>;

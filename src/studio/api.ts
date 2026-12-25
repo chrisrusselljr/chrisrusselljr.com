@@ -1,5 +1,6 @@
 /** How the studio's pages talk to the functions in netlify/functions. */
 import { curlQuotes } from "../lib/text";
+import { forgetNumbers } from "../scripts/owner";
 import { signIn } from "./passkeys";
 
 /** Thrown when someone needs to sign in first, or their passkey or password was wrong. */
@@ -90,6 +91,7 @@ export function timeAgo(date: string) {
 
 /** Goes to the sign-in form, and comes back here afterwards. */
 function askToSignIn() {
+  forgetNumbers();
   if (location.pathname === "/studio/") return;
   const here = location.pathname + location.search;
   location.replace(`/studio/?next=${encodeURIComponent(here)}`);

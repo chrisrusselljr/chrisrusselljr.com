@@ -93,16 +93,19 @@ export function openRemembered(site: Site) {
     if (!(await get<Person>(`people/${person}`))) await store.delete(key);
   }
 
-  async function linkedTo(id: string) {
-    const links = await readAll<Linked>(await keysOf(`linked/${id}/`));
+  /** Addresses, the first one given first. */
+  async function readLinks(keys: string[]) {
+    const links = await readAll<Linked>(keys);
     return links.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   /** The Google account linked to each person, for those who have one. */
-  async function listAccounts() {
+  const listAccounts = async () => readAccounts(await keysOf("accounts/"));
+
+  async function readAccounts(keys: string[]) {
     const accounts = new Map<string, Account>();
     await Promise.all(
-      (await keysOf("accounts/")).map(async (key) => {
+      keys.map(async (key) => {
         const account = await get<Account>(key);
         if (account) accounts.set(key.slice("accounts/".length), account);
       }),
@@ -131,7 +134,7 @@ export function openRemembered(site: Site) {
     if (!person) return null;
     const [visits, emails, account] = await Promise.all([
       keysOf(`visits/${id}/`).then((keys) => readAll<Visit>(keys)),
-      linkedTo(id),
+      keysOf(`linked/${id}/`).then(readLinks),
       get<Account>(`accounts/${id}`),
     ]);
     visits.sort((a, b) => b.at.localeCompare(a.at));
@@ -200,35 +203,43 @@ export function openRemembered(site: Site) {
 
     /** Everyone I can remember, most recent first. A Google account is one person in any browser. */
     async list() {
-      const [keys, accounts] = await Promise.all([keysOf(""), listAccounts()]);
-      const visits = Map.groupBy(
-        keys.filter((key) => key.startsWith("visits/")),
-        (key) => key.split("/")[1],
-      );
-      const daysOf = (id: string) =>
-        (visits.get(id) ?? []).map((visit) => visit.split("/")[2].slice(0, 10)).sort();
-      const lastDay = (id: string) => daysOf(id).at(-1) ?? "";
-      const browsers = keys
-        .filter((key) => key.startsWith("people/"))
-        .map((key) => key.slice("people/".length))
-        .sort((a, b) => lastDay(b).localeCompare(lastDay(a)));
-      const ids = [...Map.groupBy(browsers, (id) => accounts.get(id)?.account ?? id).values()]
-        .map((theirs) => {
-          const days = theirs.flatMap(daysOf).sort();
-          const counts = { views: days.length, days: new Set(days).size, last: days.at(-1) };
-          return { id: theirs[0], theirs, ...counts };
-        })
-        .sort((a, b) => (b.last ?? "").localeCompare(a.last ?? ""))
+      const keys = await keysOf("");
+      /** The keys of one kind, by whose they are. */
+      const byPerson = (kind: string) =>
+        Map.groupBy(
+          keys.filter((key) => key.startsWith(`${kind}/`)),
+          (key) => key.split("/")[1],
+        );
+      const [visits, links] = [byPerson("visits"), byPerson("linked")];
+      const accounts = await readAccounts([...byPerson("accounts").values()].flat());
+      const browsers = [...byPerson("people").keys()].map((id) => {
+        const days = (visits.get(id) ?? []).map((visit) => visit.split("/")[2].slice(0, 10)).sort();
+        return { id, days };
+      });
+      const latestFirst = (a: { days: string[] }, b: { days: string[] }) =>
+        (b.days.at(-1) ?? "").localeCompare(a.days.at(-1) ?? "");
+      const shown = [
+        ...Map.groupBy(
+          browsers.sort(latestFirst),
+          ({ id }) => accounts.get(id)?.account ?? id,
+        ).values(),
+      ]
+        .map((theirs) => ({
+          ids: theirs.map(({ id }) => id),
+          days: theirs.flatMap(({ days }) => days).sort(),
+        }))
+        .sort(latestFirst)
         .slice(0, SHOWN);
       const people = await Promise.all(
-        ids.map(async ({ id, theirs, ...counts }) => {
-          const person = await get<Person>(`people/${id}`);
+        shown.map(async ({ ids, days }) => {
+          const [id] = ids;
+          const [person, ...linked] = await Promise.all([
+            get<Person>(`people/${id}`),
+            ...ids.map((one) => readLinks(links.get(one) ?? [])),
+          ]);
           if (!person) return null;
-          const linked = theirs.filter((one) =>
-            keys.some((key) => key.startsWith(`linked/${one}/`)),
-          );
-          const links = (await Promise.all(linked.map(linkedTo))).flat();
-          const emails = [...new Set(links.map(({ email }) => email))];
+          const counts = { views: days.length, days: new Set(days).size, last: days.at(-1) };
+          const emails = [...new Set(linked.flat().map(({ email }) => email))];
           const { name, picture } = accounts.get(id) ?? {};
           return { id, ...person, ...counts, emails, name, picture };
         }),

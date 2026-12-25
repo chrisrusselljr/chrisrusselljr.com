@@ -105,3 +105,35 @@ test("the switch on the privacy page stops the count", async ({ page }) => {
   // The second visit arriving proves that the first would have by now.
   await expect.poll(() => viewsOf("/message/"), SLOW).toBe(before + 1);
 });
+
+test("the numbers from last time show at once, and go when I sign out", async ({ page }) => {
+  test.slow(); // the local server prepares each page the first time it's opened
+  await signIn(page, "/studio/stats/");
+  const status = page.locator("#status");
+  await expect(page.locator("#totals")).toBeVisible(SLOW);
+  await expect(status).toBeEmpty();
+
+  // The newest numbers never arrive, so whatever shows is from last time.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/studio/stats?*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.locator("#totals")).toBeVisible();
+  await expect(status).toHaveText("Getting the newest numbers…");
+  // The list of readers doesn't wait for them.
+  await expect(page.locator("#readers")).not.toHaveText("Loading…", SLOW);
+  // A time that wasn't kept can't show anything yet.
+  await page.getByLabel("Show").selectOption("7");
+  await expect(status).toHaveText("Loading…");
+  answer();
+  await expect(status).toBeEmpty(SLOW);
+
+  const kept = () => page.evaluate(() => localStorage.getItem("last-numbers"));
+  expect(JSON.parse((await kept())!).days).toBe("7");
+  await page.goto("/studio/account/");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect.poll(kept).toBeNull();
+});

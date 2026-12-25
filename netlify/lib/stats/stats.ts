@@ -10,12 +10,16 @@
  *   days/<day>           both of the above added up, after which they're deleted
  *   log/<day>            every request by an agent that day, so each one has a history
  *
+ * What's added up from these is also saved in a store of its own, "summaries", so that opening the
+ * stats page doesn't read every entry again. It can be deleted at any time.
+ *
  * Blobs can't safely add one to a shared number, which is why each view gets its own entry.
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { isFinished, PARTS, wordsRead } from "../../../src/lib/reading.ts";
 import { dayOf, daysAgo } from "../days.ts";
+import { type Listed, workOutOnce } from "../storage/saved-work.ts";
 import { isLive, openStore, type Site } from "../storage/store.ts";
 
 const MAX_SECONDS = 60 * 60;
@@ -92,6 +96,11 @@ export interface AgentRequest {
   from?: string;
 }
 
+/** How often an agent used something, and when it last did. */
+export type Tally = Pick<AgentRequest, "agent" | "name" | "verifiedAs" | "used" | "at"> & {
+  times: number;
+};
+
 type Counts = Record<string, number>;
 
 interface PageTotals {
@@ -123,9 +132,18 @@ export interface Totals {
 
 type CountedView = Omit<View, "id" | "day">;
 
+/** What some of a day's entries add up to. */
+interface Part {
+  totals: Totals;
+  agents: Tally[];
+}
+/** Change the number when what's in a Part changes, or how it's worked out. */
+const PARTS_SAVED = "parts-1";
+
 /** Previews get their own store, so testing never touches the real numbers. */
 export function openStats(site: Site) {
   const store = openStore(site, "stats");
+  const summaries = openStore(site, "summaries");
 
   /** Skips the write once a day is full, so a flood can't fill the store. */
   async function add(kind: "views" | "agents", day: string, id: string, entry: object) {
@@ -152,6 +170,24 @@ export function openStats(site: Site) {
     return entries.filter((entry) => entry !== null);
   }
 
+  /** Every entry in the store. The ones for one view or request are in 16 groups a day, by id. */
+  async function groupsOfEntries() {
+    const { blobs } = await store.list();
+    return Map.groupBy<string, Listed>(blobs, ({ key }) => {
+      const [kind, day, id] = key.split("/");
+      return id ? `${kind}/${day}/${id[0]}` : key;
+    });
+  }
+
+  async function addUp(keys: string[]): Promise<Part> {
+    const [saved] = await readAll<Totals>(keys, "days/");
+    if (saved) return { totals: saved, agents: [] };
+    const views = await readAll<CountedView>(keys, "views/");
+    const logs = await readAll<AgentRequest[]>(keys, "log/");
+    const requests = await readAll<AgentRequest>(keys, "agents/");
+    return { totals: total(views, requests), agents: tally([...logs.flat(), ...requests]) };
+  }
+
   /** One day's totals: the saved ones, or worked out from its separate entries. */
   async function totalsFor(keys: string[]) {
     const [saved] = await readAll<Totals>(keys, "days/");
@@ -176,16 +212,27 @@ export function openStats(site: Site) {
       await add("agents", dayOf(Date.parse(at)), randomUUID(), { ...request, at });
     },
 
-    /** Each day's totals, oldest first, ending today. Days are in UTC. */
+    /** Each day's totals, and what each agent used, oldest first, ending today. Days are in UTC. */
     async read(days: number) {
       const wanted = Array.from({ length: days }, (_, index) => daysAgo(days - 1 - index));
-      const keys = await keysByDay();
-      return Promise.all(
-        wanted.map(async (day) => {
-          const totals = await totalsFor(keys.get(day) ?? []);
-          return { day, totals: agentsCount(day) ? totals : { ...totals, agents: {} } };
-        }),
-      );
+      const dayIn = (group: string) => group.split("/")[1];
+      const isWanted = (group: string) => dayIn(group) >= wanted[0];
+      const parts = await workOutOnce(summaries, PARTS_SAVED, groupsOfEntries(), isWanted, addUp);
+      const byDay = Map.groupBy(parts.keys(), dayIn);
+      return wanted.map((day) => {
+        const of = (kind: string) =>
+          (byDay.get(day) ?? [])
+            .filter((group) => group.startsWith(`${kind}/`))
+            .map((group) => parts.get(group)!);
+        const requests = of("agents");
+        // Entries can be left over for a while after they were added up, and mustn't count twice.
+        const [closed] = of("days");
+        const [log] = of("log");
+        const totals =
+          closed?.totals ?? merge([...of("views"), ...requests].map(({ totals }) => totals));
+        if (!agentsCount(day)) return { day, totals: { ...totals, agents: {} }, agents: [] };
+        return { day, totals, agents: log?.agents ?? requests.flatMap(({ agents }) => agents) };
+      });
     },
 
     /** Every request by an agent in the last few days, in no particular order. */
@@ -216,6 +263,7 @@ export function openStats(site: Site) {
           if (request && isWanted(request)) await store.delete(key);
         }
       }
+      await summaries.delete(PARTS_SAVED); // they name the agents too
     },
 
     /**
@@ -266,6 +314,18 @@ function total(views: CountedView[], requests: AgentRequest[]): Totals {
 
   for (const { agent, used } of requests) count((totals.agents[agent] ??= noCounts()), used);
   return totals;
+}
+
+/** Counts the requests that are alike. */
+function tally(requests: AgentRequest[]): Tally[] {
+  const alike = Map.groupBy(requests, ({ agent, name, verifiedAs, used }) =>
+    JSON.stringify([agent, name, verifiedAs, used]),
+  );
+  return [...alike.values()].map((group) => {
+    const [{ agent, name, verifiedAs, used }] = group;
+    const at = group.reduce((last, { at = "" }) => (at > last ? at : last), "");
+    return { agent, name, verifiedAs, used, at: at || undefined, times: group.length };
+  });
 }
 
 /** Adds several days together. */
