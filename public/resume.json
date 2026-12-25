@@ -31,7 +31,7 @@
       "position": "Senior Software Engineer, Procurement Systems",
       "location": "Hawthorne, California",
       "startDate": "2026-11",
-      "summary": "Returned to the procurement systems team to bring AI agents into purchasing."
+      "summary": "Returned to the procurement systems team to bring AI agents into purchasing. Builds the APIs that agents need to read, write and finish a task."
     },
     {
       "name": "SpaceX",
@@ -41,7 +41,7 @@
       "endDate": "2026-11",
       "summary": "Founding member of the AI Platform team. Built the integrations that let AI agents work in engineering applications.",
       "highlights": [
-        "Designed and built Model Context Protocol (MCP) servers for four engineering applications, each in use within two weeks.",
+        "Designed and built Model Context Protocol (MCP) servers for four engineering applications (NX, Simcenter Femap, ANSA and META), each in use within two weeks.",
         "Led the move from MCP servers to skill-based plugins, which matched their task success at lower cost with about 98% less code.",
         "Co-led the internal plugin marketplaces that other teams publish to.",
         "Created evaluation tasks and benchmarks that measure AI agents on CAD and analysis work.",
@@ -207,11 +207,17 @@
   "skills": [
     {
       "name": "AI agents",
-      "keywords": ["Large language models", "Model Context Protocol (MCP)", "Evaluations"]
+      "keywords": [
+        "Large language models",
+        "Model Context Protocol (MCP)",
+        "Evaluations",
+        "AI platforms",
+        "Platform engineering"
+      ]
     },
     {
       "name": "Software engineering",
-      "keywords": ["TypeScript", ".NET", "Python", "SQL", "Angular", "Flask", "Kafka"]
+      "keywords": ["TypeScript", ".NET", "Python", "SQL", "APIs", "Angular", "Flask", "Kafka"]
     },
     {
       "name": "Procurement and supply chain",
@@ -221,6 +227,6 @@
   "meta": {
     "canonical": "https://www.chrisrusselljr.com/resume.json",
     "version": "v1.0.0",
-    "lastModified": "2026-12-23"
+    "lastModified": "2026-12-25"
   }
 }

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { EMAIL } from "../../src/config.ts";
+import { EMAIL, NAME } from "../../src/config.ts";
 import { PROJECTS } from "../../src/projects.ts";
 import { caughtEmails, signIn } from "./fixtures.ts";
 import { POST } from "../helpers/posts.ts";
@@ -63,6 +63,19 @@ test("the resume page shows every job and degree in the file AI agents read", as
   for (const { institution, startDate, endDate } of resume.education) {
     await expect(page.getByText(`${institution}, ${startDate} to ${endDate}`)).toBeVisible();
   }
+});
+
+test("a saved copy of the resume says whose it is, even from a dark screen", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/resume/");
+  await expect(page.getByRole("button", { name: "Save as PDF" })).toBeVisible();
+
+  await page.emulateMedia({ media: "print", colorScheme: "dark" });
+  const top = page.locator("main header");
+  await expect(top).toContainText(NAME);
+  await expect(top).toContainText(EMAIL);
+  await expect(page.getByRole("button", { name: "Save as PDF" })).toBeHidden();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
 });
 
 test("links to other sites open in a new tab, and links within this one don't", async ({
