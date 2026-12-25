@@ -12,6 +12,8 @@
  * Any of them can also come from an AI agent using the page like a person would. If it signs its
  * requests, lib/agents/signature.ts can tell, and what it sends is labeled.
  *
+ * GET to any of them only starts this function, while someone is still typing.
+ *
  * One function handles them all so that they share one strict limit. Netlify allows two per
  * project, and edge-functions/limit.ts uses the other for the whole site.
  */
@@ -55,6 +57,7 @@ export const config: Config = {
 };
 
 export default async function submit(request: Request, context: Context): Promise<Response> {
+  if (request.method === "GET") return new Response(null, { status: 204 });
   const { pathname } = new URL(request.url);
   if (pathname === "/api/studio/session") return session(request, context);
   return receive(request, async (body) => {

@@ -41,6 +41,7 @@ Posts, notes and settings are kept apart from releases, so they stay as they are
 | `back-up`          | Sends the locked copy                              | Every ten minutes, 4 to 4:50 AM |
 | `collect-growth`   | Checks followers, stars and searches               | 5:50 and 11:50 AM and PM        |
 | `collect-comments` | Looks for new comments                             | Every hour                      |
+| `keep-ready`       | Opens the public pages, as each deploy does        | 1:35 and 7:35 AM and PM         |
 
 1. Open **Logs > Functions** in Netlify and choose the job, to see what stopped it.
 2. Choose **Run now** there. A job can always run again.

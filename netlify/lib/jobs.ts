@@ -5,13 +5,18 @@
  *
  *   <job>    how its last runs went, in the "jobs" store
  */
-import type { Context } from "@netlify/functions";
 import { isBackupOn } from "./backup/settings.ts";
 import { emailMe } from "./email.ts";
 import { openStore, type Site } from "./storage/store.ts";
 
 /** Every scheduled function, by its file's name. Each runs at least once a day. */
-export const JOBS = ["close-stats", "collect-growth", "collect-comments", "back-up"] as const;
+export const JOBS = [
+  "close-stats",
+  "collect-growth",
+  "collect-comments",
+  "back-up",
+  "keep-ready",
+] as const;
 export type Job = (typeof JOBS)[number];
 
 /** A day, and time for a slow start. */
@@ -38,26 +43,26 @@ const read = async (site: Site, job: Job): Promise<Runs> =>
  */
 export async function runJob(
   job: Job,
-  context: Context,
+  site: Site,
   work: () => Promise<void | "unfinished">,
 ): Promise<void> {
   try {
     if ((await work()) === "unfinished") return;
   } catch (error) {
-    await noteFailure(job, context, error).catch((second) => console.error(second));
+    await noteFailure(job, site, error).catch((second) => console.error(second));
     throw error; // so that Netlify's log shows it as failed too
   }
-  const { emailedOn } = await read(context, job);
-  await openJobs(context).setJSON(job, { workedAt: new Date().toISOString(), emailedOn });
+  const { emailedOn } = await read(site, job);
+  await openJobs(site).setJSON(job, { workedAt: new Date().toISOString(), emailedOn });
 }
 
-async function noteFailure(job: Job, context: Context, error: unknown) {
+async function noteFailure(job: Job, site: Site, error: unknown) {
   const now = new Date().toISOString();
   const today = now.slice(0, 10);
   const problem = error instanceof Error ? error.message : String(error);
-  const before = await read(context, job);
+  const before = await read(site, job);
   const failed: Runs = { ...before, failedAt: now, problem };
-  await openJobs(context).setJSON(job, failed);
+  await openJobs(site).setJSON(job, failed);
   if (before.emailedOn === today) return;
 
   await emailMe(
@@ -69,10 +74,10 @@ async function noteFailure(job: Job, context: Context, error: unknown) {
         "It tries again at its next scheduled time. If it keeps failing, its log is in Netlify under Functions.",
       ].join("\n\n"),
     },
-    context,
+    site,
   );
   // Only once it's sent, so that a failed email is tried again.
-  await openJobs(context).setJSON(job, { ...failed, emailedOn: today });
+  await openJobs(site).setJSON(job, { ...failed, emailedOn: today });
 }
 
 /** Whether each job has worked lately. Anyone may see this, so it never says what went wrong. */

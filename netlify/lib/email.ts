@@ -4,8 +4,8 @@
  * Resend's shared address can only write to the account's owner. So even a leaked key
  * couldn't be used to email anyone else in my name.
  */
-import type { Context } from "@netlify/functions";
 import { DOMAIN, EMAIL } from "../../src/config.ts";
+import { isLive, type Site } from "./storage/store.ts";
 
 interface Email {
   subject: string;
@@ -14,18 +14,17 @@ interface Email {
   replyTo?: string;
 }
 
-export async function emailMe({ subject, text, replyTo }: Email, context: Context) {
+export async function emailMe({ subject, text, replyTo }: Email, site: Site) {
   const key = process.env.RESEND_API_KEY;
   if (!key) throw new Error("RESEND_API_KEY isn't set.");
 
-  const isPreview = context.deploy?.context !== "production";
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: `${DOMAIN} <onboarding@resend.dev>`,
       to: EMAIL,
-      subject: isPreview ? `[Preview] ${subject}` : subject,
+      subject: isLive(site) ? subject : `[Preview] ${subject}`,
       text,
       reply_to: replyTo,
     }),

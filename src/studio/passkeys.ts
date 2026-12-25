@@ -7,6 +7,7 @@ import {
 } from "@simplewebauthn/browser";
 import type { Role, Way } from "../../netlify/lib/accounts/accounts";
 import { setRole } from "../scripts/owner";
+import { FORMS, startEarly } from "../scripts/start-early";
 import { call } from "./api";
 
 export interface SignedIn {
@@ -35,6 +36,7 @@ export interface NewPasskey {
 }
 
 export async function signIn() {
+  startEarly(FORMS); // it checks the passkey, and is ready by the time the device has one
   const { options } = await call<{ options: PublicKeyCredentialRequestOptionsJSON }>(
     "GET",
     "challenge",

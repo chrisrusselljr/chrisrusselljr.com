@@ -55,7 +55,11 @@ site that's most visits, so much of this is about not waiting for it:
 
 - **Public pages come from Netlify's cache.** After five minutes it still answers from there, for up to a
   day, and gets the newest behind it. Publishing, replying or signing the guestbook clears it right away.
+- **The site opens its own pages first.** It does that after each deploy, after publishing and four times a
+  day, so that they're in the cache before a visitor asks.
 - **The studio's API is one function.** Once one of its pages has started it, the others don't wait for that.
+- **What's needed next starts early.** Clicking into a form starts the code that will receive it. For
+  someone who has signed in before, opening any public page starts the studio's.
 - **Studio pages ask early.** The browser asks for the data while the page's code is still on its way.
 - **Readers and Growth show the numbers from last time** until the newest arrive. Signing out deletes them.
 - **Links get a head start.** Resting on one fetches its page, in browsers that know how. It isn't counted

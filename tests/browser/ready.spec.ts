@@ -98,3 +98,35 @@ test("a page is fetched as someone is about to open it, and an address that acts
   await page.getByRole("link", { name: "Projects" }).first().hover();
   await expect.poll(() => early.map((url) => new URL(url).pathname), SLOW).toEqual(["/projects/"]);
 });
+
+const STARTS = ["/api/message", "/api/studio/account"];
+
+test("clicking into a form starts the code behind it, once", async ({ page }) => {
+  const started: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() === "GET" && STARTS.includes(pathname)) started.push(pathname);
+  });
+  await page.goto("/message/");
+  await expect(page.getByRole("button", { name: "Send" })).toBeEnabled(SLOW);
+  expect(started).toEqual([]);
+  await page.getByLabel("Your message").click();
+  await page.locator("[name=name]").click();
+  await page.waitForLoadState("networkidle");
+  expect(started).toEqual(["/api/message"]);
+});
+
+test("public pages start the studio, only for someone who has signed in here", async ({ page }) => {
+  test.slow();
+  const started: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() === "GET" && STARTS.includes(pathname)) started.push(pathname);
+  });
+  await page.goto("/privacy/");
+  await page.waitForLoadState("networkidle");
+  expect(started).toEqual([]);
+  await signIn(page);
+  await page.goto("/privacy/");
+  await expect.poll(() => started, SLOW).toContain("/api/studio/account");
+});
