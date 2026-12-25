@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import type { Context } from "@netlify/functions";
-import studioComments from "../netlify/functions/studio-comments.mts";
+import studioComments from "../netlify/lib/studio-api/comments.ts";
 import type { Person, Right } from "../netlify/lib/accounts/accounts.ts";
 import { collectComments, toText } from "../netlify/lib/comments/collect.ts";
 import { describeComments, KEPT_DAYS } from "../netlify/lib/comments/comments.ts";

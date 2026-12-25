@@ -15,22 +15,18 @@
  *   POST   /api/studio/posts/:id/undo         { version }, right after publishing it
  *   POST   /api/studio/posts/:id/unpublish    { version }
  */
-import type { Config, Context } from "@netlify/functions";
+import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import { rightsOf } from "../lib/accounts/accounts.ts";
-import { record } from "../lib/accounts/activity.ts";
-import type { Me } from "../lib/accounts/auth.ts";
-import { mustBeOwner, mustHave, signedInOnly } from "../lib/accounts/studio.ts";
-import { Fixable } from "../lib/fixable.ts";
-import { fail, reply } from "../lib/http/reply.ts";
-import { announce } from "../lib/posts/announce.ts";
-import { countWaiting } from "../lib/posts/changes.ts";
-import { Fields, findBlockers, findSuggestions, Note } from "../lib/posts/check.ts";
-import { openStudio, type Post, type Versioned } from "../lib/posts/posts.ts";
-
-export const config: Config = {
-  path: ["/api/studio/posts", "/api/studio/posts/:id", "/api/studio/posts/:id/:action"],
-};
+import { rightsOf } from "../accounts/accounts.ts";
+import { record } from "../accounts/activity.ts";
+import type { Me } from "../accounts/auth.ts";
+import { mustBeOwner, mustHave, signedInOnly } from "../accounts/studio.ts";
+import { Fixable } from "../fixable.ts";
+import { fail, reply } from "../http/reply.ts";
+import { announce } from "../posts/announce.ts";
+import { countWaiting } from "../posts/changes.ts";
+import { Fields, findBlockers, findSuggestions, Note } from "../posts/check.ts";
+import { openStudio, type Post, type Versioned } from "../posts/posts.ts";
 
 const Version = z.object({ version: z.string() });
 const Update = Version.extend({ changes: Fields.partial().extend({ note: Note.optional() }) });

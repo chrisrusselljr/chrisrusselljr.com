@@ -4,7 +4,7 @@ import { afterEach, beforeEach, mock, type Mock, test } from "node:test";
 import type { Context } from "@netlify/functions";
 import countAgents from "../netlify/edge-functions/count-agents.ts";
 import footfall from "../netlify/functions/footfall.mts";
-import studioFootfall from "../netlify/functions/studio-footfall.mts";
+import studioFootfall from "../netlify/lib/studio-api/footfall.ts";
 import { announce } from "../netlify/lib/posts/announce.ts";
 import type { Post } from "../netlify/lib/posts/posts.ts";
 import { signInAs } from "./helpers/passkey.ts";

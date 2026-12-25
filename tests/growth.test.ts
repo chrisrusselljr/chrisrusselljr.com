@@ -7,7 +7,7 @@ import type { Context } from "@netlify/functions";
 import { GITHUB, SITE, X_NAME } from "../src/config.ts";
 import { progress, stageOf } from "../src/lib/flight.ts";
 import { readLinkedInExport } from "../src/studio/growth/linkedin-export.ts";
-import studioGrowth from "../netlify/functions/studio-growth.mts";
+import studioGrowth from "../netlify/lib/studio-api/growth.ts";
 import { collect } from "../netlify/lib/growth/collect.ts";
 import { openGrowth } from "../netlify/lib/growth/growth.ts";
 import { describeGrowth, hideSmallGroups } from "../netlify/lib/growth/report.ts";

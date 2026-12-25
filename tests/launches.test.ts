@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, test } from "node:test";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import type { Context } from "@netlify/functions";
-import studioLaunches from "../netlify/functions/studio-launches.mts";
+import studioLaunches from "../netlify/lib/studio-api/launches.ts";
 import type { Person, Right } from "../netlify/lib/accounts/accounts.ts";
 import { openGrowth } from "../netlify/lib/growth/growth.ts";
 import { describeLaunches } from "../netlify/lib/launches/report.ts";

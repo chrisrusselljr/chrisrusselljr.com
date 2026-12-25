@@ -12,20 +12,16 @@
  *
  * The rest of signing in is in lib/accounts/session.ts, under a stricter limit.
  */
-import type { Config, Context } from "@netlify/functions";
+import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import { openAccounts, type Person } from "../lib/accounts/accounts.ts";
-import { record } from "../lib/accounts/activity.ts";
-import { endOtherSessions, type Me, ownerKey } from "../lib/accounts/auth.ts";
-import { readJson } from "../lib/http/body.ts";
-import { askForPasskey, askToAdd, namePasskey, savePasskey } from "../lib/accounts/passkeys.ts";
-import { turnOff, turnOn, worksHere } from "../lib/accounts/password.ts";
-import { fail, reply, withCookies } from "../lib/http/reply.ts";
-import { mustBeFresh, refusals, Refused, signedInOnly } from "../lib/accounts/studio.ts";
-
-export const config: Config = {
-  path: ["/api/studio/challenge", "/api/studio/account", "/api/studio/account/:part"],
-};
+import { openAccounts, type Person } from "../accounts/accounts.ts";
+import { record } from "../accounts/activity.ts";
+import { endOtherSessions, type Me, ownerKey } from "../accounts/auth.ts";
+import { readJson } from "../http/body.ts";
+import { askForPasskey, askToAdd, namePasskey, savePasskey } from "../accounts/passkeys.ts";
+import { turnOff, turnOn, worksHere } from "../accounts/password.ts";
+import { fail, reply, withCookies } from "../http/reply.ts";
+import { mustBeFresh, refusals, Refused, signedInOnly } from "../accounts/studio.ts";
 
 const MAX_LENGTH = 20_000;
 

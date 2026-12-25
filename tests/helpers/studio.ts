@@ -8,8 +8,8 @@ import { afterEach, beforeEach, mock } from "node:test";
 import type { Context } from "@netlify/functions";
 import mcp from "../../netlify/functions/mcp.mts";
 import oauth from "../../netlify/functions/oauth.mts";
-import connections from "../../netlify/functions/studio-connections.mts";
-import posts from "../../netlify/functions/studio-posts.mts";
+import connections from "../../netlify/lib/studio-api/connections.ts";
+import posts from "../../netlify/lib/studio-api/posts.ts";
 import { startBlobs } from "./blobs.ts";
 import { signInAs } from "./passkey.ts";
 

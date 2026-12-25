@@ -5,14 +5,12 @@
  *   GET    /api/studio/readers?id=…     one person's history, and what they wrote if they linked Google
  *   DELETE /api/studio/readers          { id }    delete it, and every address they gave me
  */
-import type { Config, Context } from "@netlify/functions";
+import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import type { Me } from "../lib/accounts/auth.ts";
-import { forgetEverything, listWritten, openRemembered } from "../lib/stats/remembered.ts";
-import { fail, reply } from "../lib/http/reply.ts";
-import { mustBeOwner, signedInOnly } from "../lib/accounts/studio.ts";
-
-export const config: Config = { path: "/api/studio/readers" };
+import type { Me } from "../accounts/auth.ts";
+import { forgetEverything, listWritten, openRemembered } from "../stats/remembered.ts";
+import { fail, reply } from "../http/reply.ts";
+import { mustBeOwner, signedInOnly } from "../accounts/studio.ts";
 
 const Reader = z.object({ id: z.uuid() });
 const GONE = "That reader isn't here. They may have asked to be forgotten.";

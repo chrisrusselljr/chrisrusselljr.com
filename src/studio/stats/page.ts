@@ -1,4 +1,4 @@
-/** Fills the page of reader numbers, from what netlify/functions/studio-stats.mts adds up. */
+/** Fills the page of reader numbers, from what netlify/lib/studio-api/stats.ts adds up. */
 import type { PostSummary, Summary } from "../../../netlify/lib/stats/report";
 import type { openRemembered } from "../../../netlify/lib/stats/remembered";
 import { isOwner, keepNumbers, lastNumbers } from "../../scripts/owner";
@@ -146,7 +146,7 @@ function show(stats: Summary) {
 /** Shows the numbers from last time at once, if they were for as many days. Says whether it could. */
 function showLast(days: string) {
   try {
-    const last = JSON.parse(lastNumbers() ?? "null");
+    const last = JSON.parse(lastNumbers("stats") ?? "null");
     if (last?.days !== days) return false;
     show(last.stats);
     return true;
@@ -163,8 +163,8 @@ async function load() {
   if (days !== range.value) return; // someone has picked another time since
   const newest = JSON.stringify({ days, stats });
   // Drawing the same numbers again would take the focus off whatever was picked.
-  if (newest !== lastNumbers()) show(stats);
-  keepNumbers(newest);
+  if (newest !== lastNumbers("stats")) show(stats);
+  keepNumbers("stats", newest);
   find("#status").textContent = "";
 }
 

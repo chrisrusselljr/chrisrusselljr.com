@@ -1,0 +1,20 @@
+---
+// Lets the browser fetch a page as someone is about to open it, so that it shows at once. Browsers that
+// don't know these rules skip them. It only fetches: nothing runs, so nobody is counted for a page
+// they didn't open. The API is left out, because some of its links do something, like signing in.
+const rules = {
+  prefetch: [
+    {
+      where: {
+        and: [
+          { href_matches: "/*" },
+          { not: { href_matches: ["/api/*", "/media/*", "/studio/preview/*"] } },
+        ],
+      },
+      eagerness: "moderate",
+    },
+  ],
+};
+---
+
+<script is:inline type="speculationrules" set:html={JSON.stringify(rules)} />

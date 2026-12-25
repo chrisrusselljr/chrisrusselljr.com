@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mock, test } from "node:test";
 import mcp from "../netlify/functions/mcp.mts";
 import oauth from "../netlify/functions/oauth.mts";
-import connections from "../netlify/functions/studio-connections.mts";
+import connections from "../netlify/lib/studio-api/connections.ts";
 import { openBlog } from "../netlify/lib/posts/posts.ts";
 import {
   call,

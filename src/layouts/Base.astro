@@ -6,6 +6,7 @@ import "../styles/prose.css";
 import "../styles/motion.css";
 import CopyEmail from "../components/CopyEmail.astro";
 import Icons from "../components/Icons.astro";
+import ReadyLinks from "../components/ReadyLinks.astro";
 import RememberMe from "../components/RememberMe.astro";
 import Theme from "../components/Theme.astro";
 import ThemeSwitch from "../components/ThemeSwitch.astro";
@@ -40,6 +41,7 @@ const isHome = Astro.url.pathname === "/";
     <meta name="robots" content={noindex ? "noindex" : "max-image-preview:large"} />
     {!noindex && <link rel="canonical" href={url} />}
     <Icons />
+    <ReadyLinks />
     <link rel="alternate" type="application/rss+xml" title={NAME} href="/rss.xml" />
     {isHome && (
       <>

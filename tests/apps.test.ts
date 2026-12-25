@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { getStore } from "@netlify/blobs";
-import connections from "../netlify/functions/studio-connections.mts";
-import people from "../netlify/functions/studio-people.mts";
+import connections from "../netlify/lib/studio-api/connections.ts";
+import people from "../netlify/lib/studio-api/people.ts";
 import { openConnections } from "../netlify/lib/accounts/connections.ts";
 import { REPLY_AS_OWNER } from "../netlify/lib/studio-tools/visitors.ts";
 import { makeKey } from "./helpers/passkey.ts";

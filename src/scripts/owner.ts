@@ -16,20 +16,22 @@ export const isOwner = () => read() === "owner";
 export const canSignIn = () => read() !== null;
 export const canModerate = () => isOwner() || read() === "admin";
 
-const NUMBERS = "last-numbers";
+const NUMBERS = { stats: "last-numbers", growth: "last-growth" };
+/** The pages that show their numbers from last time. */
+type NumbersPage = keyof typeof NUMBERS;
 
-/** The numbers the stats page showed last, to show again until the newest arrive. None are about one reader. */
-export function lastNumbers(): string | null {
+/** The numbers a page showed last, to show again until the newest arrive. None are about one reader. */
+export function lastNumbers(page: NumbersPage): string | null {
   try {
-    return localStorage.getItem(NUMBERS);
+    return localStorage.getItem(NUMBERS[page]);
   } catch {
     return null;
   }
 }
 
-export function keepNumbers(numbers: string) {
+export function keepNumbers(page: NumbersPage, numbers: string) {
   try {
-    localStorage.setItem(NUMBERS, numbers);
+    localStorage.setItem(NUMBERS[page], numbers);
   } catch {
     // The next visit waits for the newest ones, as it would have without this.
   }
@@ -38,7 +40,7 @@ export function keepNumbers(numbers: string) {
 /** They're only for people who can sign in, so they go when someone signs out. */
 export function forgetNumbers() {
   try {
-    localStorage.removeItem(NUMBERS);
+    for (const key of Object.values(NUMBERS)) localStorage.removeItem(key);
   } catch {
     // Then none were kept.
   }

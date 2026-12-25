@@ -4,6 +4,7 @@
 import ExternalLink from "@lucide/astro/icons/external-link";
 import Menu from "@lucide/astro/icons/menu";
 import Icons from "../components/Icons.astro";
+import ReadyLinks from "../components/ReadyLinks.astro";
 import Theme from "../components/Theme.astro";
 import ThemeSwitch from "../components/ThemeSwitch.astro";
 import Toast from "../components/Toast.astro";
@@ -18,9 +19,14 @@ interface Props {
   fills?: boolean;
   /** The page in the menu that this one belongs to, if it isn't there itself. */
   under?: string;
+  /**
+   * What the page asks the API for first, inside /api/studio/. The browser then asks right away, not
+   * once the page's code has arrived. `call` in studio/api.ts picks up the answer.
+   */
+  asks?: string[];
 }
 
-const { title, fills = false, under } = Astro.props;
+const { title, fills = false, under, asks = [] } = Astro.props;
 const links: { href: string; label: string; isMine?: true }[] = [
   { href: "/studio/", label: "Posts" },
   { href: "/studio/launches/", label: "Launches", isMine: true },
@@ -43,6 +49,10 @@ const current = (href: string) =>
     <meta name="robots" content="noindex" />
     <title>{title} | Studio</title>
     <Icons />
+    <ReadyLinks />
+    {asks.map((path) => (
+      <link rel="preload" as="fetch" href={`/api/studio/${path}`} crossorigin="anonymous" />
+    ))}
   </head>
   <body class:list={["studio", { fills }]}>
     <header class="bar">

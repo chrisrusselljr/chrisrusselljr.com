@@ -8,23 +8,14 @@
  *   POST   /api/studio/connections/token  { name, can, days }, makes an access token
  *   DELETE /api/studio/connections/:id    disconnect one
  */
-import type { Config, Context } from "@netlify/functions";
-import { type Right, rightsOf } from "../lib/accounts/accounts.ts";
-import { record, warnMe } from "../lib/accounts/activity.ts";
-import { findApp } from "../lib/accounts/apps.ts";
-import type { Me } from "../lib/accounts/auth.ts";
-import {
-  approve,
-  ConnectRequest,
-  openConnections,
-  TokenRequest,
-} from "../lib/accounts/connections.ts";
-import { mustBeFresh, signedInOnly } from "../lib/accounts/studio.ts";
-import { fail, reply } from "../lib/http/reply.ts";
-
-export const config: Config = {
-  path: ["/api/studio/connections", "/api/studio/connections/:id"],
-};
+import type { Context } from "@netlify/functions";
+import { type Right, rightsOf } from "../accounts/accounts.ts";
+import { record, warnMe } from "../accounts/activity.ts";
+import { findApp } from "../accounts/apps.ts";
+import type { Me } from "../accounts/auth.ts";
+import { approve, ConnectRequest, openConnections, TokenRequest } from "../accounts/connections.ts";
+import { mustBeFresh, signedInOnly } from "../accounts/studio.ts";
+import { fail, reply } from "../http/reply.ts";
 
 /** Reads like "read and draft" or "read, draft, publish and moderate". */
 const list = new Intl.ListFormat("en-GB");

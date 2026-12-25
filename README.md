@@ -140,6 +140,7 @@ netlify/
     posts/                    drafts, publishing, Markdown, images and videos
     stats/                    page views, and readers who said I can remember them
     storage/                  opening a store, daily limits, and 30 days to undo a delete
+    studio-api/               what each page of the studio asks for
     studio-tools/             what Claude can do in the studio
     visitors/                 the guestbook, replies, messages and Google sign-in
 public/                   files served as they are, with my resume in resume.json

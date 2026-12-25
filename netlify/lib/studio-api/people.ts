@@ -9,17 +9,15 @@
  *   DELETE /api/studio/people/:id?invite       cancel an invite
  */
 import { randomUUID } from "node:crypto";
-import type { Config, Context } from "@netlify/functions";
+import type { Context } from "@netlify/functions";
 import { z } from "zod";
-import { type Invite, openAccounts, OWNER_ID } from "../lib/accounts/accounts.ts";
-import { listActivity, record } from "../lib/accounts/activity.ts";
-import { hashOf, type Me, newSecret } from "../lib/accounts/auth.ts";
-import { openConnections } from "../lib/accounts/connections.ts";
-import { fail, reply } from "../lib/http/reply.ts";
-import { mustBeFresh, mustBeOwner, Refused, signedInOnly } from "../lib/accounts/studio.ts";
-import { tidyLine } from "../lib/visitors/moderation.ts";
-
-export const config: Config = { path: ["/api/studio/people", "/api/studio/people/:id"] };
+import { type Invite, openAccounts, OWNER_ID } from "../accounts/accounts.ts";
+import { listActivity, record } from "../accounts/activity.ts";
+import { hashOf, type Me, newSecret } from "../accounts/auth.ts";
+import { openConnections } from "../accounts/connections.ts";
+import { fail, reply } from "../http/reply.ts";
+import { mustBeFresh, mustBeOwner, Refused, signedInOnly } from "../accounts/studio.ts";
+import { tidyLine } from "../visitors/moderation.ts";
 
 const INVITE_DAYS = 3;
 
