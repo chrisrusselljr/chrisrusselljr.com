@@ -1,11 +1,16 @@
-/** Fills the page of reader numbers, from what netlify/lib/studio-api/stats.ts adds up. */
-import type { PostSummary, Summary } from "../../../netlify/lib/stats/report";
+/** Fills the website's page of numbers, from what netlify/lib/studio-api/stats.ts adds up. */
+import type { Growth } from "../../../netlify/lib/growth/report";
+import type { Website } from "../../../netlify/lib/progress/website";
+import type { PostSummary } from "../../../netlify/lib/stats/report";
 import type { openRemembered } from "../../../netlify/lib/stats/remembered";
 import { isOwner, keepNumbers, lastNumbers } from "../../scripts/owner";
 import { call, face, find, make, timeAgo } from "../api";
 import { number, shortDay } from "../format";
+import { drawPage } from "../growth/charts";
+import { showProgress } from "../progress/scoreboard";
 import { attempt } from "../rows";
 import { fill } from "../table";
+import { showReturns } from "./returns";
 
 const range = find<HTMLSelectElement>("#days");
 const time = (seconds: number) => {
@@ -16,10 +21,24 @@ const time = (seconds: number) => {
     .join(" ");
 };
 
-async function showPost(path: string) {
+/** Only I see how one page grew, and only a post that was read has parts. */
+async function showPage({ path, averageSeconds }: Page) {
   const query = new URLSearchParams({ days: range.value, path });
-  const post = await call<PostSummary>("GET", `stats?${query}`);
+  const isPost = averageSeconds !== undefined;
+  const inGrowth = new URLSearchParams({ days: range.value, page: path });
+  const [post, growth] = await Promise.all([
+    isPost ? call<PostSummary>("GET", `stats?${query}`) : null,
+    isOwner() ? call<Growth>("GET", `growth?${inGrowth}`) : null,
+  ]);
   find("#post-title").textContent = path;
+  find("#page-charts").replaceChildren(...(growth ? drawPage(growth) : []));
+  find("#post-about").hidden = find("#parts").hidden = !post;
+  if (post) showParts(post);
+  find("#post").hidden = false;
+  find("#post-title").focus();
+}
+
+function showParts(post: PostSummary) {
   find("#post-about").textContent =
     `${number(post.readers)} ${post.readers === 1 ? "read" : "reads"}, in ten equal parts from ` +
     `top to bottom. "Slows down" needs at least five reads.`;
@@ -39,14 +58,15 @@ async function showPost(path: string) {
       ];
     }),
   );
-  find("#post").hidden = false;
-  find("#post-title").focus();
 }
 
-function pageName({ path, averageSeconds }: Summary["pages"][number]) {
-  if (averageSeconds === undefined) return path;
+type Page = Website["pages"][number];
+
+function pageName(page: Page) {
+  const { path, averageSeconds } = page;
+  if (averageSeconds === undefined && !isOwner()) return path;
   const button = make("button", { type: "button", className: "link", textContent: path });
-  button.addEventListener("click", () => attempt(() => showPost(path)));
+  button.addEventListener("click", () => attempt(() => showPage(page)));
   return button;
 }
 
@@ -58,7 +78,12 @@ async function showRemembered() {
   say("Loading…");
   find("#remembered").hidden = false;
   try {
-    showReaders((await call<{ readers: Reader[] }>("GET", "readers")).readers);
+    const { readers, returns } = await call<{ readers: Reader[]; returns: Growth["readers"] }>(
+      "GET",
+      "readers",
+    );
+    showReaders(readers);
+    showReturns(returns);
   } catch (error) {
     say((error as Error).message);
   }
@@ -90,29 +115,40 @@ function showReaders(readers: Reader[]) {
   );
 }
 
-function show(stats: Summary) {
-  const totals: [string, number][] = [
-    ["Visits", stats.visits],
-    ["Page views", stats.views],
-    ["Words read", stats.wordsRead],
-    ["AI agent requests", stats.agentRequests],
-  ];
-  find("#totals").replaceChildren(
-    ...totals.map(([name, value]) =>
-      make("div", {}, make("dt", {}, name), make("dd", {}, number(value))),
-    ),
+/** Against the same number of days before, if those were all counted. */
+function changeOf({ views, viewsBefore }: Page) {
+  if (viewsBefore === null) return null;
+  const difference = views - viewsBefore;
+  if (!difference) return "= 0";
+  const isUp = difference > 0;
+  const arrow = isUp ? "▲" : "▼";
+  return make(
+    "span",
+    { className: isUp ? "up" : "down" },
+    `${arrow} ${number(Math.abs(difference))}`,
   );
+}
+
+function show(stats: Website) {
+  showProgress(stats.progress, Number(range.value));
+  if (isOwner()) {
+    find("#pages-about").textContent =
+      "Pick one to see how it grew. A post also shows how far people get and where they slow down.";
+  }
   fill(
     "#pages",
-    ["Page", "Views", "Finished", "Average time"],
+    ["Page", "Views", "Change", "Finished", "Average time", "Replies", "Shares"],
     stats.pages.map((page) => [
       pageName(page),
-      number(page.views),
+      page.views,
+      changeOf(page),
       page.finishedPercent === undefined ? "" : `${page.finishedPercent}%`,
       page.averageSeconds === undefined ? "" : time(page.averageSeconds),
+      page.replies || "",
+      page.shares || "",
     ]),
   );
-  const counted = (list: Summary["sources"]) =>
+  const counted = (list: Website["sources"]) =>
     list.map(({ name, count }) => [name, number(count)]);
   fill("#sources", ["Source", "Visits"], counted(stats.sources));
   fill("#clicks", ["Link", "Clicks"], counted(stats.clicks));
@@ -159,7 +195,7 @@ async function load() {
   const days = range.value;
   find("#post").hidden = true;
   find("#status").textContent = showLast(days) ? "Getting the newest numbers…" : "Loading…";
-  const stats = await call<Summary>("GET", `stats?days=${days}`);
+  const stats = await call<Website>("GET", `stats?days=${days}`);
   if (days !== range.value) return; // someone has picked another time since
   const newest = JSON.stringify({ days, stats });
   // Drawing the same numbers again would take the focus off whatever was picked.

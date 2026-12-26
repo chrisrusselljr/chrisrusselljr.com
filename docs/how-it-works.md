@@ -61,7 +61,7 @@ site that's most visits, so much of this is about not waiting for it:
 - **What's needed next starts early.** Clicking into a form starts the code that will receive it. For
   someone who has signed in before, opening any public page starts the studio's.
 - **Studio pages ask early.** The browser asks for the data while the page's code is still on its way.
-- **Readers and Growth show the numbers from last time** until the newest arrive. Signing out deletes them.
+- **Both parts of Stats show the numbers from last time** until the newest arrive. Signing out deletes them.
 - **Links get a head start.** Resting on one fetches its page, in browsers that know how. It isn't counted
   as a visit unless the page is opened.
 

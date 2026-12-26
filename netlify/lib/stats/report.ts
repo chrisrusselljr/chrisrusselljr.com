@@ -22,8 +22,11 @@ export const StatsRequest = z.object({
     ),
 });
 
-export async function summarize(context: Context, days: number) {
-  const daily = await openStats(context).read(days);
+type Daily = Awaited<ReturnType<ReturnType<typeof openStats>["read"]>>;
+
+/** `known` saves reading those days again. */
+export async function summarize(context: Context, days: number, known?: Daily) {
+  const daily = known ?? (await openStats(context).read(days));
   const { pages, agents } = merge(daily.map(({ totals }) => totals));
 
   const sources = noCounts();

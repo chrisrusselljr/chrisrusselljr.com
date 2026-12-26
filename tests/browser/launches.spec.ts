@@ -133,6 +133,6 @@ test("the studio's menu fits on one line wherever it isn't folded", async ({ pag
       .locator("#links a:visible")
       .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().top));
     expect(new Set(tops).size, `at ${width}px`).toBe(1);
-    expect(tops.length).toBeGreaterThan(8);
+    expect(tops.length).toBeGreaterThan(7);
   }
 });

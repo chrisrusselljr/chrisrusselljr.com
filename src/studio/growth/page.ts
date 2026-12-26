@@ -1,14 +1,14 @@
-/** Runs the growth page: loads its numbers, and draws them again when a filter changes. */
+/** Runs the page about my following: loads its numbers, and draws them again when the time changes. */
 import type { Growth } from "../../../netlify/lib/growth/report";
 import { keepNumbers, lastNumbers } from "../../scripts/owner";
 import { call, find, make, SignedOut } from "../api";
 import { attempt } from "../rows";
-import { showFlight, showTrends } from "./charts";
+import { showProgress } from "../progress/scoreboard";
+import { showFlight } from "./charts";
 import { listenToForms } from "./forms";
-import { showPages, showRepos, showReturns, showShares, showSources } from "./tables";
+import { showRepos, showShares, showSources } from "./tables";
 
 const range = find<HTMLSelectElement>("#days");
-const pagePicker = find<HTMLSelectElement>("#page");
 
 let growth: Growth;
 /** What's on the page now, to not draw the same again. */
@@ -21,11 +21,9 @@ function show(asked: string, newest: Growth) {
   growth = newest;
   listPages();
   showFlight(growth);
-  showTrends(growth);
+  showProgress(growth.progress!, growth.days.length); // only missing for one page
   showShares(growth, load);
-  showReturns(growth);
   showRepos(growth);
-  showPages(growth, pick);
   showSources(growth);
   find("#growth").hidden = false;
 }
@@ -42,43 +40,28 @@ function showLast(asked: string) {
   }
 }
 
-function choices() {
-  const query = new URLSearchParams({ days: range.value });
-  if (pagePicker.value) query.set("page", pagePicker.value);
-  return query.toString();
-}
-
 async function load() {
-  const asked = choices();
+  const asked = range.value;
   const isKnown = showLast(asked);
   find("#status").textContent = isKnown ? "Getting the newest numbers…" : "Loading…";
-  const newest = await call<Growth>("GET", `growth?${asked}`);
-  if (asked !== choices()) return; // someone has picked something else since
+  const newest = await call<Growth>("GET", `growth?days=${asked}`);
+  if (asked !== range.value) return; // someone has picked something else since
   show(asked, newest);
-  // The page always opens on the whole site.
-  if (!newest.page) keepNumbers("growth", shown);
+  keepNumbers("growth", shown);
   find("#status").textContent = "";
 }
 
-function pick(path: string) {
-  pagePicker.value = path;
-  attempt(load);
-  scrollTo({ top: 0 });
-}
-
-/** Keeps the page's list up to date, without losing the one that's picked. */
+/** Keeps the list of pages that a post can be about up to date, without losing the one that's picked. */
 function listPages() {
-  if (growth.page) return;
-  for (const select of [pagePicker, find<HTMLSelectElement>("#share select")]) {
-    const picked = select.value;
-    select.replaceChildren(
-      select.options[0],
-      ...growth.pages.map(({ path }) =>
-        make("option", { value: path }, path === "/" ? "/ (home)" : path),
-      ),
-    );
-    select.value = picked;
-  }
+  const select = find<HTMLSelectElement>("#share select");
+  const picked = select.value;
+  select.replaceChildren(
+    select.options[0],
+    ...growth.pages.map(({ path }) =>
+      make("option", { value: path }, path === "/" ? "/ (home)" : path),
+    ),
+  );
+  select.value = picked;
 }
 
 /** Every day's numbers. A day without one is left empty. */
@@ -92,6 +75,14 @@ function download() {
     ["LinkedIn impressions", growth.linkedin.impressions.points],
     ["LinkedIn new followers", growth.linkedin.newFollowers.points],
     ...growth.audience.map(({ name, points }): [string, (number | null)[]] => [name, points]),
+    ...growth.progress!.groups.flatMap(({ name, metrics }) =>
+      metrics
+        .filter(({ id }) => /^(linkedin|x)-(?!followers|impressions$)|^x-impressions$/.test(id))
+        .map((metric): [string, (number | null)[]] => [
+          `${name} ${metric.name.toLowerCase()}`,
+          metric.points.slice(-growth.days.length),
+        ]),
+    ),
   ];
   const rows = [
     ["Day", ...columns.map(([name]) => name)],
@@ -113,7 +104,7 @@ find("#check").addEventListener("click", ({ currentTarget }) => {
     await load();
   }).finally(() => (button.disabled = false));
 });
-for (const filter of [range, pagePicker]) filter.addEventListener("change", () => attempt(load));
+range.addEventListener("change", () => attempt(load));
 
 // LinkedIn and Google send me back here, with how it went in the address. Only Google adds a state.
 const cameBackWith = new URLSearchParams(location.search);

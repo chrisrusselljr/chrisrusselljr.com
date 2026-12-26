@@ -19,8 +19,8 @@ run.
 | [Writing studio](docs/studio.md)                      | Claude drafts a post, I finish it in the browser, and it's live as soon as I publish it.     |
 | [Sign-in](docs/accounts.md)                           | Passkeys instead of passwords, invites for other people, and OAuth for apps.                 |
 | [AI agents](docs/agents.md)                           | Agents can read the site and my code, message me and reply, by MCP or plain HTTP.            |
-| [Reader stats](docs/stats.md)                         | Which posts get read, where people stop, and who comes back, if they said yes to that.       |
-| [Growth](docs/growth.md)                              | Followers, stars, posts elsewhere, people and AI agents, day by day.                         |
+| [Reader stats](docs/stats.md)                         | What's growing, which posts get read, where people stop, and who comes back.                 |
+| [Growth](docs/growth.md)                              | Followers, stars and posts elsewhere, against the day, week and month before.                |
 | [Launches](docs/launches.md)                          | A link for each place I post a project, and which ones made people try it.                   |
 | [Comments](docs/comments.md)                          | Who waits for an answer, here and elsewhere, with a suggested reply.                         |
 | [Backups](docs/backups.md)                            | A locked copy every night with another company, and an email when a scheduled job fails.     |
@@ -135,6 +135,7 @@ netlify/
     backup/                   the nightly copy, and putting it back
     comments/                 who waits for an answer, here and elsewhere
     growth/                   followers, stars and posts elsewhere
+    progress/                 whether each number is growing
     http/                     requests, replies, caching, and opening other sites safely
     launches/                 where each project is posted, and what came of it
     posts/                    drafts, publishing, Markdown, images and videos

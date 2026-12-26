@@ -554,7 +554,10 @@ test("LinkedIn's followers and impressions come by themselves", async () => {
     }),
     [`${ZERNIO}/accounts/me/linkedin-aggregate-analytics`]: (url) => {
       from = url.searchParams.get("fromDate");
-      return { analytics: { impressions: [{ date: ago(2), count: 50 }] } };
+      const counted = [{ date: ago(2), count: 50 }];
+      return url.searchParams.get("metrics") === "IMPRESSION"
+        ? { analytics: { impressions: counted } }
+        : { analytics: { reactions: counted, comments: [], shares: [] } };
     },
   };
   answerFor(answers);
@@ -563,6 +566,8 @@ test("LinkedIn's followers and impressions come by themselves", async () => {
   await collect(context);
   const { audience, linkedin } = await describe();
   assert.deepEqual([audience[0].now, audience[0].gained, linkedin.impressions.total], [104, 4, 50]);
+  const { reactions } = (await openGrowth(context).readSources()).linkedin.numbers;
+  assert.deepEqual(reactions, { [ago(2)]: 50 });
   assert.equal(from, ago(364));
   await collect(context);
   assert.equal(from, ago(12), "then only from a little before the last saved day");

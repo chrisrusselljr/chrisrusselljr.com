@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { makeSpreadsheet } from "../helpers/spreadsheet.ts";
-import { signIn, SLOW } from "./fixtures.ts";
+import { NEW_HERE, signIn, SLOW } from "./fixtures.ts";
 
 const date = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000);
 const isoDay = (daysAgo: number) => date(daysAgo).toISOString().slice(0, 10);
@@ -52,12 +52,18 @@ test("I add numbers from elsewhere, and see how far I've flown", async ({ page }
   await dialog.getByRole("button", { name: "Close" }).click();
 
   await expect(page.locator("#next")).toContainText("You’re flying the airliner");
-  const impressions = page.getByRole("figure").filter({ hasText: "LinkedIn impressions" });
-  await expect(impressions).toContainText("1,534");
-  const chart = impressions.getByRole("slider");
+  // Followers, at the top, start open. Opening another number closes them.
+  await expect(page.getByRole("figure").filter({ hasText: "Followers" })).toBeVisible();
+  await page.getByRole("button", { name: "Times your posts were seen" }).first().click();
+  const seen = page.getByRole("figure");
+  await expect(seen).toHaveCount(1);
+  await expect(seen).toContainText("1,534");
+  await page.getByRole("button", { name: "Each day" }).click();
+  await expect(page.getByRole("button", { name: "Each day" })).toBeFocused();
+  const chart = seen.getByRole("slider");
   await chart.focus();
   await chart.press("ArrowLeft");
-  await expect(chart).toHaveAttribute("aria-valuetext", /834 impressions/);
+  await expect(chart).toHaveAttribute("aria-valuetext", /700 times/);
 
   await expectAccessible(page);
   const size = page.viewportSize()!;
@@ -72,7 +78,11 @@ test("I add numbers from elsewhere, and see how far I've flown", async ({ page }
   await expect(row).toHaveCount(0, SLOW);
 });
 
-test("one page's growth, and a file of every day", async ({ page }) => {
+test("the website and my following are two parts of one place, and each page has its own growth", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
   test.slow();
   await signIn(page, "/studio/growth/");
   await expect(page.locator("#growth")).toBeVisible(SLOW);
@@ -81,14 +91,37 @@ test("one page's growth, and a file of every day", async ({ page }) => {
     data: { shares: [{ url: "https://x.com/me/status/9", day: isoDay(0), page: "/resume/" }] },
   });
   await page.reload();
-  await page.getByRole("button", { name: "/resume/" }).click(SLOW);
-  await expect(page.getByLabel("for this page")).toHaveValue("/resume/");
-  await expect(page.getByRole("heading", { name: "Following you" })).toBeHidden(SLOW);
-  await expect(page.getByRole("link", { name: "X post" })).toBeVisible();
-
+  await expect(page.getByRole("link", { name: "X post" })).toBeVisible(SLOW);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download as a spreadsheet" }).click();
   expect((await download).suggestedFilename()).toBe("growth.csv");
+
+  // Someone else reads a page, so that there's one to pick.
+  const visitor = await browser.newContext({ baseURL, storageState: NEW_HERE.storageState });
+  const theirs = await visitor.newPage();
+  await theirs.goto("/resume/");
+  await theirs.goto("/privacy/"); // a view is sent when its page is left
+
+  const parts = page.getByRole("navigation", { name: "Stats" });
+  await parts.getByRole("link", { name: "Website" }).click();
+  await expect(page).toHaveURL("/studio/stats/");
+  await expect(parts.getByRole("link", { name: "Website" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("button", { name: "Visits", exact: true })).toBeVisible(SLOW);
+  const resume = page.getByRole("button", { name: "/resume/" });
+  await expect(async () => {
+    await page.reload();
+    await expect(resume).toBeVisible({ timeout: 3000 });
+  }).toPass(SLOW);
+  await visitor.close();
+  await resume.click();
+  await expect(page.getByRole("heading", { name: "/resume/" })).toBeFocused(SLOW);
+  await expect(page.getByRole("figure").filter({ hasText: "Page views by people" })).toBeVisible();
+  await expectAccessible(page);
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
 test("I connect Google Search, after changing my mind once", async ({ page }) => {
@@ -109,7 +142,6 @@ test("I connect Google Search, after changing my mind once", async ({ page }) =>
   await signIn(page, "/studio/growth/");
   const connect = page.getByRole("button", { name: "Connect Google Search" });
   const row = page.getByRole("listitem").filter({ hasText: "Google Search" });
-  const chart = page.getByRole("figure").filter({ hasText: "Google" }).first();
   await connect
     .or(row.getByText(/Updated/))
     .first()
@@ -126,6 +158,8 @@ test("I connect Google Search, after changing my mind once", async ({ page }) =>
   await page.getByRole("link", { name: "Allow" }).click();
   await expect(row).toContainText("Updated just now", SLOW);
   await expect(connect).toHaveCount(0);
-  await expect(chart).toContainText("2,000");
   await expect(page).toHaveURL("/studio/growth/");
+  await page.goto("/studio/stats/");
+  await page.getByRole("button", { name: "Shown in Google" }).click(SLOW);
+  await expect(page.getByRole("figure")).toContainText("2,000");
 });

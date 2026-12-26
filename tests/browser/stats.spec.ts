@@ -110,7 +110,7 @@ test("the numbers from last time show at once, and go when I sign out", async ({
   test.slow(); // the local server prepares each page the first time it's opened
   await signIn(page, "/studio/stats/");
   const status = page.locator("#status");
-  await expect(page.locator("#totals")).toBeVisible(SLOW);
+  await expect(page.locator("#progress")).toBeVisible(SLOW);
   await expect(status).toBeEmpty();
 
   // The newest numbers never arrive, so whatever shows is from last time.
@@ -121,7 +121,7 @@ test("the numbers from last time show at once, and go when I sign out", async ({
     await route.continue();
   });
   await page.reload();
-  await expect(page.locator("#totals")).toBeVisible();
+  await expect(page.locator("#progress")).toBeVisible();
   await expect(status).toHaveText("Getting the newest numbers…");
   // The list of readers doesn't wait for them.
   await expect(page.locator("#readers")).not.toHaveText("Loading…", SLOW);
