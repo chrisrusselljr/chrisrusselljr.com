@@ -89,8 +89,14 @@ import "../../styles/numbers.css";
   h2:focus {
     outline: none;
   }
-  #stats :global(:is(#pages, #readers, #agents, #parts) td) {
+  #stats :global(#pages td) {
     white-space: nowrap;
+  }
+  /* These can't scroll sideways, so on a small phone their words wrap instead. */
+  @media (width >= 480px) {
+    #stats :global(:is(#readers, #agents, #parts) td) {
+      white-space: nowrap;
+    }
   }
   table :global(strong) {
     color: var(--bright);
