@@ -1,43 +1,52 @@
 ---
-// Who's reading, and how far they get. netlify/lib/stats/stats.ts explains what's counted.
+// How the website is growing, who's reading and how far they get. netlify/lib/stats/stats.ts explains
+// what's counted. src/pages/studio/growth.astro has my own following.
 import { isFootfallOn } from "../../../netlify/lib/stats/footfall.ts";
+import StatsTabs from "../../components/StatsTabs.astro";
 import Studio from "../../layouts/Studio.astro";
+import "../../styles/numbers.css";
 ---
 
-<Studio title="Readers" asks={["stats?days=30"]}>
-  <div class="top">
-    <h1>Readers</h1>
+<Studio title="Website" asks={["stats?days=30"]}>
+  <div class="numbers-top">
+    <h1>Stats</h1>
+    <StatsTabs />
+    <label class="range">
+      <span class="unseen">Show</span>
+      <select id="days">
+        <option value="7">the last 7 days</option>
+        <option value="30" selected>
+          the last 30 days
+        </option>
+        <option value="90">the last 90 days</option>
+        <option value="365">the last year</option>
+      </select>
+    </label>
     {isFootfallOn() && (
       <button type="button" id="footfall" class="plain" hidden>
         See whole visits
       </button>
     )}
   </div>
-  <label class="range">
-    Show
-    <select id="days">
-      <option value="7">the last 7 days</option>
-      <option value="30" selected>
-        the last 30 days
-      </option>
-      <option value="90">the last 90 days</option>
-      <option value="365">the last year</option>
-    </select>
-  </label>
   <p id="status" class="status" role="status">
     Loading…
   </p>
 
-  <div id="stats" hidden>
-    <dl id="totals"></dl>
+  <div id="stats" class="numbers" hidden>
+    <div id="progress"></div>
 
     <h2>Pages</h2>
-    <p class="hint">Pick a post to see how far people get and where they slow down.</p>
-    <table id="pages"></table>
+    <p class="hint" id="pages-about">
+      Pick a post to see how far people get and where they slow down.
+    </p>
+    <div class="wide">
+      <table id="pages"></table>
+    </div>
 
     <section id="post" hidden>
       <h2 id="post-title" tabindex="-1"></h2>
       <p class="hint" id="post-about"></p>
+      <div id="page-charts" class="charts"></div>
       <table id="parts"></table>
     </section>
 
@@ -46,6 +55,14 @@ import Studio from "../../layouts/Studio.astro";
 
     <h2>What people click</h2>
     <table id="clicks"></table>
+
+    <section id="returns" hidden>
+      <h2>Who comes back</h2>
+      <p id="returning" class="hint"></p>
+      <div class="wide">
+        <table id="weeks" class="grid"></table>
+      </div>
+    </section>
 
     <section id="remembered" hidden>
       <h2>Readers you can remember</h2>
@@ -69,96 +86,27 @@ import Studio from "../../layouts/Studio.astro";
 </script>
 
 <style>
-  .top {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px 20px;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .range {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 20px;
-  }
   h2:focus {
     outline: none;
   }
-  #totals {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-    gap: 24px;
-    margin: 32px 0 0;
-  }
-  #totals :global(dt) {
-    color: var(--quiet);
-    font-size: 16px;
-  }
-  #totals :global(dd) {
-    margin: 0;
-    color: var(--bright);
-    font: 400 36px var(--serif);
-    line-height: 1.3;
-  }
-  table {
-    width: 100%;
-    margin-top: 12px;
-    border-collapse: collapse;
-    font-size: 16px;
-  }
-  table :global(:is(th, td)) {
-    padding: 10px 0 10px 16px;
-    border-top: 1px solid var(--line);
-    font-weight: 400;
-    text-align: right;
-    vertical-align: top;
-  }
-  table :global(:is(th, td):first-child) {
-    padding-left: 0;
-    text-align: left;
-    overflow-wrap: anywhere;
-  }
-  table :global(td) {
+  #stats :global(#pages td) {
     white-space: nowrap;
   }
-  table :global(thead th) {
-    border-top: 0;
-    color: var(--quiet);
-    font-size: 15px;
-    vertical-align: bottom;
-  }
-  @media (width < 560px) {
-    table {
-      font-size: 15px;
+  /* These can't scroll sideways, so on a small phone their words wrap instead. */
+  @media (width >= 480px) {
+    #stats :global(:is(#readers, #agents, #parts) td) {
+      white-space: nowrap;
     }
-    table :global(:is(th, td)) {
-      padding-left: 12px;
-    }
-    table :global(thead th) {
-      font-size: 14px;
-    }
-  }
-  table :global(small) {
-    display: block;
-    color: var(--quiet);
-    font-size: 14px;
   }
   table :global(strong) {
     color: var(--bright);
     white-space: normal;
   }
-  table :global(.link) {
-    min-height: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--link);
-    font-weight: 400;
-    text-align: left;
+  table :global(.up) {
+    color: var(--up);
   }
-  table :global(.link:hover) {
-    text-decoration: underline;
+  table :global(.down) {
+    color: var(--down);
   }
   table :global(.track) {
     height: 6px;

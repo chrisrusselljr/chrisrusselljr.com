@@ -1,62 +1,14 @@
-/** The growth page's charts, and the flight path above them. */
+/** The charts of one page of the site. */
 import type { Growth } from "../../../netlify/lib/growth/report";
-import { pathTo, place, progress, stageOf } from "../../lib/flight";
-import { find } from "../api";
 import { number, plus, several, shortDay } from "../format";
 import { drawChart } from "./chart";
 
 type Trend = Growth["people"]["views"];
 
-export function showFlight(growth: Growth) {
-  const isWhole = !growth.page;
-  find("#flight").hidden = !isWhole;
-  if (!isWhole) return;
-  const known = growth.audience.filter(({ now }) => now !== null);
-  const total = known.reduce((sum, { now }) => sum + now!, 0);
-  const { index, stage, next } = stageOf(total);
-  find("#following").textContent = number(total);
-  const missing = growth.audience.filter(({ now }) => now === null).map(({ name }) => name);
-  find("#next").textContent = [
-    next
-      ? `You’re flying the ${stage.name.toLowerCase()}. ${number(next.from - total)} more to the ${next.name.toLowerCase()}.`
-      : "You’re flying the saucer. There’s nothing higher.",
-    missing.length ? `Not counted yet: ${missing.join(" and ")}.` : "",
-    "Someone who follows you in two places counts twice.",
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  const along = progress(total);
-  find(".flown").setAttribute("d", pathTo(along));
-  const { x, y } = place(along);
-  Object.assign(find("#here").style, { left: `${x}%`, top: `${y}%` });
-  document.querySelectorAll(".stage").forEach((element, position) => {
-    element.classList.toggle("reached", position <= index);
-  });
-
-  find("#audience").replaceChildren(
-    ...growth.audience.map(({ id, name, now, asOf, gained, points }) => {
-      const byHand =
-        (id === "linkedin" && !growth.canSee.linkedin) || (id === "x" && !growth.canSee.x);
-      const change = gained === null ? "" : plus(gained);
-      const about = byHand && asOf ? `${change} as of ${shortDay(asOf)}`.trim() : change;
-      return drawChart({
-        title: name,
-        lead: now === null ? "–" : number(now),
-        about: now === null ? (byHand ? "Add your first number" : "Not checked yet") : about,
-        days: growth.days,
-        points,
-        count: several("follower", "followers"),
-        shape: "line",
-      });
-    }),
-  );
-}
-
-/** How many people and AI agents came, and how often I was seen elsewhere. */
-export function showTrends(growth: Growth) {
-  const { people, agents, linkedin, search, canSee, page } = growth;
-  find("#site").replaceChildren(
+/** How many people and AI agents opened one page, and how often Google showed it. */
+export function drawPage(growth: Growth) {
+  const { people, agents, search, canSee } = growth;
+  return [
     trendChart(
       growth,
       "Page views by people",
@@ -65,23 +17,14 @@ export function showTrends(growth: Growth) {
       "Nobody yet",
     ),
     trendChart(growth, "Requests by AI agents", agents, several("request", "requests"), "None yet"),
-  );
-  const impressions = trendChart(
-    growth,
-    "LinkedIn impressions",
-    linkedin.impressions,
-    several("impression", "impressions"),
-    "Add LinkedIn’s export to see these",
-  );
-  const shown = trendChart(
-    growth,
-    "Shown in Google",
-    search.impressions,
-    several("time", "times"),
-    canSee.search ? "Nothing yet" : "Not turned on yet",
-  );
-  // LinkedIn's impressions aren't counted by page.
-  find("#seen").replaceChildren(...(page ? [shown] : [impressions, shown]));
+    trendChart(
+      growth,
+      "Shown in Google",
+      search.impressions,
+      several("time", "times"),
+      canSee.search ? "Nothing yet" : "Not turned on yet",
+    ),
+  ];
 }
 
 /** How a count compares with the same stretch of time before it. */

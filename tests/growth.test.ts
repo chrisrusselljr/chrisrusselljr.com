@@ -5,7 +5,6 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import { GITHUB, SITE, X_NAME } from "../src/config.ts";
-import { progress, stageOf } from "../src/lib/flight.ts";
 import { readLinkedInExport } from "../src/studio/growth/linkedin-export.ts";
 import studioGrowth from "../netlify/lib/studio-api/growth.ts";
 import { collect } from "../netlify/lib/growth/collect.ts";
@@ -554,7 +553,10 @@ test("LinkedIn's followers and impressions come by themselves", async () => {
     }),
     [`${ZERNIO}/accounts/me/linkedin-aggregate-analytics`]: (url) => {
       from = url.searchParams.get("fromDate");
-      return { analytics: { impressions: [{ date: ago(2), count: 50 }] } };
+      const counted = [{ date: ago(2), count: 50 }];
+      return url.searchParams.get("metrics") === "IMPRESSION"
+        ? { analytics: { impressions: counted } }
+        : { analytics: { reactions: counted, comments: [], shares: [] } };
     },
   };
   answerFor(answers);
@@ -563,6 +565,8 @@ test("LinkedIn's followers and impressions come by themselves", async () => {
   await collect(context);
   const { audience, linkedin } = await describe();
   assert.deepEqual([audience[0].now, audience[0].gained, linkedin.impressions.total], [104, 4, 50]);
+  const { reactions } = (await openGrowth(context).readSources()).linkedin.numbers;
+  assert.deepEqual(reactions, { [ago(2)]: 50 });
   assert.equal(from, ago(364));
   await collect(context);
   assert.equal(from, ago(12), "then only from a little before the last saved day");
@@ -763,11 +767,4 @@ test("dates with the day first are told apart, even early in a month", async () 
   assert.deepEqual(await daysOf(["12/5/2026", "12/6/2026"]), ["2026-12-05", "2026-12-06"]);
   assert.deepEqual(await daysOf(["12/12/2026", "12/13/2026"]), ["2026-12-12", "2026-12-13"]);
   assert.deepEqual(await daysOf(["13/12/2026", "12/12/2026"]), ["2026-12-13", "2026-12-12"]);
-});
-
-test("each aircraft is ten times as far as the last", () => {
-  assert.deepEqual([0, 100, 1000, 10_000, 5_000_000].map(progress), [0, 0.25, 0.5, 0.75, 1]);
-  assert.equal(stageOf(99).stage.name, "Paper plane");
-  assert.equal(stageOf(1000).next?.name, "Rocket");
-  assert.equal(stageOf(200_000).next, undefined);
 });

@@ -1,10 +1,10 @@
-/** The growth page's tables: posts elsewhere, who comes back, repositories, pages and sources. */
+/** The tables about my following: posts elsewhere, repositories and sources. */
 import type { Growth } from "../../../netlify/lib/growth/report";
 import { X } from "../../config";
 import { call, find, make, timeAgo } from "../api";
 import { attempt } from "../rows";
 import { fill } from "../table";
-import { number, plus, several, shortDay } from "../format";
+import { plus, shortDay } from "../format";
 
 /** My posts on X are read again for a month, so one that I removed would be back the next day. */
 const comesBack = (growth: Growth, url: string, day: string) =>
@@ -13,7 +13,6 @@ const comesBack = (growth: Growth, url: string, day: string) =>
 /** `reload` draws the page again, once a post is removed. */
 export function showShares(growth: Growth, reload: () => Promise<void>) {
   const { count, goal } = growth.sharesThisWeek;
-  find("#week").hidden = Boolean(growth.page);
   find("#week").textContent =
     count >= goal ? `${count} this week. Goal met.` : `${count} of ${goal} this week`;
   fill(
@@ -49,50 +48,7 @@ export function showShares(growth: Growth, reload: () => Promise<void>) {
   );
 }
 
-export function showReturns(growth: Growth) {
-  const { people, cameBack, weeks } = growth.readers;
-  find("#returning").textContent = people
-    ? `${number(cameBack)} of ${several("reader", "readers")(people)} came on more than one day. ` +
-      `This only covers people who said you can remember them, so treat it as a sample.`
-    : "Nobody who said you can remember them has been here in this time. Everyone else is counted without being recognized, so there’s no telling if they came back.";
-  find("#weeks").hidden = !weeks.length;
-  const longest = Math.max(0, ...weeks.map(({ back }) => back.length));
-  fill(
-    "#weeks",
-    [
-      "First came in the week of",
-      "People",
-      ...Array.from({ length: longest }, (_, i) => `Week ${i + 2}`),
-    ],
-    weeks.map(({ week, people, back }) => [
-      shortDay(week),
-      people,
-      ...Array.from({ length: longest }, (_, index) => {
-        if (index >= back.length) return "";
-        const share = back[index] / people;
-        const cell = make("span", { className: "heat" }, `${Math.round(share * 100)}%`);
-        cell.style.setProperty("--share", `${Math.round(Math.min(40, share * 70))}%`);
-        cell.title = `${back[index]} of ${people} came back`;
-        return cell;
-      }),
-    ]),
-    "",
-  );
-  fill(
-    "#agents",
-    ["Assistant", "Days it came", "Requests", "Last here"],
-    growth.agentsBack.map(({ agent, days, requests, last }) => [
-      agent,
-      days,
-      requests,
-      timeAgo(last),
-    ]),
-    "None in this time.",
-  );
-}
-
 export function showRepos(growth: Growth) {
-  find("#repos-section").hidden = Boolean(growth.page);
   fill(
     "#repos",
     ["Repository", "Stars", "Gained", "Forks", "Views", "Clones"],
@@ -105,21 +61,6 @@ export function showRepos(growth: Growth) {
       clones,
     ]),
     "GitHub hasn’t been checked yet.",
-  );
-}
-
-/** `pick` shows only one page. */
-export function showPages(growth: Growth, pick: (path: string) => void) {
-  find("#pages-section").hidden = Boolean(growth.page);
-  fill(
-    "#pages",
-    ["Page", "Views", "AI agents", "Shown in Google", "Shares", "Reposts"],
-    growth.pages.map(({ path, views, agents, searchImpressions, shares, reposts }) => {
-      const button = make("button", { type: "button", className: "link" }, path);
-      button.addEventListener("click", () => pick(path));
-      return [button, views.total, agents.total, searchImpressions, shares, reposts];
-    }),
-    "Nothing in this time.",
   );
 }
 

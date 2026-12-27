@@ -37,8 +37,7 @@ test("every dropdown in the studio opens clear of its box", async ({ page }) => 
   test.slow(); // the local server prepares each page the first time it's opened
   await signIn(page, "/studio/growth/");
   await expect(page.locator("#growth")).toBeVisible(SLOW);
-  expect(await expectListClearOfBox(page, page.getByLabel("Show this time"))).toBe(true);
-  expect(await expectListClearOfBox(page, page.getByLabel("for this page"))).toBe(true);
+  expect(await expectListClearOfBox(page, page.getByLabel("Show"))).toBe(true);
   await page.getByRole("button", { name: "Add numbers" }).click();
   const linked = page.getByLabel("Page of your site it linked to");
   await linked.evaluate((select: HTMLSelectElement) => {
@@ -67,7 +66,7 @@ test("I pick from a dropdown with the mouse, then with the keyboard", async ({ p
   test.slow();
   await signIn(page, "/studio/growth/");
   await expect(page.locator("#growth")).toBeVisible(SLOW);
-  const time = page.getByLabel("Show this time");
+  const time = page.getByLabel("Show");
   const asked = (days: number) =>
     page.waitForRequest((request) => request.url().includes(`growth?days=${days}`));
 
@@ -87,16 +86,25 @@ test("I pick from a dropdown with the mouse, then with the keyboard", async ({ p
   await expect(time).toBeFocused();
 
   // One click goes straight from an open list to the next one.
-  const pages = page.getByLabel("for this page");
+  await page.locator(".range").evaluate((label) => {
+    const another = label.cloneNode(true) as HTMLElement;
+    another.querySelector("select")!.ariaLabel = "Another";
+    label.before(another);
+  });
+  const another = page.getByLabel("Another");
   await time.click();
-  await pages.click();
-  await expect(pages.getByRole("option").first()).toBeVisible();
+  await another.click();
+  await expect(another.getByRole("option").first()).toBeVisible();
   await expect(time.getByRole("option").first()).toBeHidden();
 
   // A long address is cut short, and stays inside its box.
-  await pages.evaluate((select: HTMLSelectElement) => {
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Add numbers" }).click();
+  const linked = page.getByLabel("Page of your site it linked to");
+  await linked.evaluate((select: HTMLSelectElement) => {
     select.add(new Option("/blog/a-very-long-address-for-a-post-about-everything/", "long"));
     select.value = "long";
   });
-  expect((await pages.boundingBox())!.width).toBeLessThanOrEqual(260);
+  const { width: room } = (await page.locator("#share").boundingBox())!;
+  expect((await linked.boundingBox())!.width).toBeLessThanOrEqual(room);
 });

@@ -55,6 +55,12 @@ export function openGuestbook(context: Site) {
       return notes.filter((note) => note !== null);
     },
 
+    /** The day of every note, which its id starts with. */
+    async listDays() {
+      const { blobs } = await store.list({ prefix: PREFIX });
+      return blobs.map(({ key }) => key.slice(PREFIX.length).slice(0, 10));
+    },
+
     find: (id: string): Promise<Note | null> => store.get(PREFIX + id, { type: "json" }),
 
     async add(note: Note) {

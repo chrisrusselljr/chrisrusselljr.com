@@ -11,7 +11,15 @@ import { DAY, daysAgo } from "../days.ts";
 import { Fixable } from "../fixable.ts";
 import { readKey } from "../keys.ts";
 import type { Site } from "../storage/store.ts";
-import { type Days, type Found, idOf, openGrowth, type Share, type Source } from "./growth.ts";
+import {
+  type Days,
+  type Found,
+  idOf,
+  openGrowth,
+  type Results,
+  type Share,
+  type Source,
+} from "./growth.ts";
 
 const TIMEOUT = 10_000;
 /** LinkedIn can still correct the last few days, so they're asked for again each time. */
@@ -77,26 +85,32 @@ export async function readLinkedIn({ numbers: known, isAutomatic }: Source): Pro
   if (!mine) throw new Fixable("Connect LinkedIn, so its numbers can be read.");
   if (!mine.isActive || mine.needsReconnection) throw new Fixable("Connect LinkedIn again.");
 
-  // Until a check has worked, what's there is from an export, and there may be more before it.
-  const last =
-    isAutomatic &&
-    Object.keys(known.impressions ?? {})
-      .sort()
-      .at(-1);
   const first = daysAgo(FIRST_DAYS);
-  const again = last ? daysAgo(LATE_DAYS, Date.parse(last)) : first;
-  const fromDate = again > first ? again : first;
+  // Until a check has worked, what's there is from an export, and there may be more before it.
+  const since = (what: string) => {
+    const last =
+      isAutomatic &&
+      Object.keys(known[what] ?? {})
+        .sort()
+        .at(-1);
+    const again = last ? daysAgo(LATE_DAYS, Date.parse(last)) : first;
+    return again > first ? again : first;
+  };
+  type Daily = { date: string; count: number }[];
+  const askDaily = (metrics: string, fromDate: string) =>
+    askZernio<{ analytics?: Record<string, Daily | undefined> }>(
+      `accounts/${mine._id}/linkedin-aggregate-analytics`,
+      { aggregation: "DAILY", metrics, fromDate },
+    );
 
-  // Neither one failing holds back the other.
-  const [followers, impressions] = await Promise.allSettled([
+  // None of them failing holds back the others.
+  const [followers, impressions, answers] = await Promise.allSettled([
     askZernio<{ stats?: Record<string, { date: string; followers: number }[]> }>(
       "accounts/follower-stats",
       { accountIds: mine._id, fromDate: first },
     ),
-    askZernio<{ analytics?: { impressions?: { date: string; count: number }[] } }>(
-      `accounts/${mine._id}/linkedin-aggregate-analytics`,
-      { aggregation: "DAILY", metrics: "IMPRESSION", fromDate },
-    ),
+    askDaily("IMPRESSION", since("impressions")),
+    askDaily("REACTION,COMMENT,RESHARE", since("reactions")),
   ]);
   const numbers: Source["numbers"] = {};
   if (followers.status === "fulfilled") {
@@ -112,11 +126,17 @@ export async function readLinkedIn({ numbers: known, isAutomatic }: Source): Pro
     const daily = impressions.value.analytics?.impressions ?? [];
     numbers.impressions = byDay(daily.map(({ date, count }) => [date, count]));
   }
-  const failed = [followers, impressions].filter(({ status }) => status === "rejected");
-  if (failed.length === 2) throw (failed[0] as PromiseRejectedResult).reason;
-  for (const { reason } of failed as PromiseRejectedResult[]) {
-    console.error("Couldn't read all of LinkedIn:", reason);
+  if (answers.status === "fulfilled") {
+    const { reactions, comments, shares } = answers.value.analytics ?? {};
+    for (const [what, daily] of Object.entries({ reactions, comments, reposts: shares })) {
+      if (daily) numbers[what] = byDay(daily.map(({ date, count }) => [date, count]));
+    }
   }
+  const failed = Object.entries({ followers, impressions, "reactions and comments": answers })
+    .filter(([, { status }]) => status === "rejected")
+    .map(([missing, result]) => ({ missing, reason: (result as PromiseRejectedResult).reason }));
+  if (failed.length === 3) throw failed[0].reason;
+  for (const { reason } of failed) console.error("Couldn't read all of LinkedIn:", reason);
   if (mine.scopeAreas === undefined) {
     console.warn("Zernio didn't say what LinkedIn was connected for.");
   }
@@ -128,8 +148,7 @@ export async function readLinkedIn({ numbers: known, isAutomatic }: Source): Pro
     };
   }
   if (!failed.length) return { numbers };
-  const { reason } = failed[0] as PromiseRejectedResult;
-  const missing = followers.status === "rejected" ? "followers" : "impressions";
+  const [{ missing, reason }] = failed;
   const why = reason instanceof Fixable ? reason.message : "I’ll try again.";
   return { numbers, problem: `LinkedIn’s ${missing} didn’t arrive. ${why}` };
 }
@@ -187,7 +206,20 @@ export async function readX(site: Site, { readAt }: Source): Promise<Found | nul
     // What I wrote about a post myself stays.
     const mine = new Set((await growth.listShares()).map(({ id }) => id));
     await growth.addShares(posts.map((post) => toShare(post, mine)));
-    return { numbers };
+    // X only says how each post did until now. The totals, saved every day, show when that grew.
+    const all = (await growth.listShares()).filter(({ network }) => network === "X");
+    const add = (what: keyof Results) => ({
+      [today]: all.reduce((total, { results }) => total + (results[what] ?? 0), 0),
+    });
+    return {
+      numbers: {
+        ...numbers,
+        "impressions so far": add("impressions"),
+        "reactions so far": add("reactions"),
+        "comments so far": add("comments"),
+        "reposts so far": add("reposts"),
+      },
+    };
   } catch (error) {
     console.error("Couldn't read my posts on X:", error);
     return { numbers, problem: "X gave me your followers, but not your posts." };

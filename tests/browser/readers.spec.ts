@@ -124,6 +124,14 @@ test("I can delete a reader, and see what an AI agent did", async ({ page, brows
 
   const mine = await (await browser.newContext({ baseURL })).newPage();
   await signIn(mine, "/studio/stats/");
+  await expect(mine.getByRole("link", { name })).toBeVisible(SLOW);
+  await mine.clock.setFixedTime(Date.now() + 20 * 60_000); // “20 minutes ago” is wider than “just now”
+  await mine.reload();
+  await expect(mine.locator("#agents")).toContainText("20 minutes ago", SLOW);
+  const size = mine.viewportSize()!;
+  await mine.setViewportSize({ width: 320, height: 700 }); // their tables fit the smallest phone
+  expect(await mine.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await mine.setViewportSize(size);
   await mine.getByRole("link", { name }).click(SLOW);
   await expect(mine.getByText("It reserved this name")).toBeVisible(SLOW);
   await expect(mine.getByRole("listitem").filter({ hasText: "get_token" })).toBeVisible();

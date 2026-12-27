@@ -1,0 +1,21 @@
+---
+// The numbers have two parts: the website, and my own following. Only I see the second.
+const tabs = [
+  { href: "/studio/stats/", label: "Website" },
+  { href: "/studio/growth/", label: "Following" },
+];
+---
+
+<div class="tabs" role="navigation" aria-label="Stats" hidden>
+  {tabs.map(({ href, label }) => (
+    <a href={href} aria-current={Astro.url.pathname === href ? "page" : undefined}>
+      {label}
+    </a>
+  ))}
+</div>
+
+<script>
+  import { isOwner } from "../scripts/owner";
+
+  document.querySelector<HTMLElement>(".tabs")!.hidden = !isOwner();
+</script>

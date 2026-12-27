@@ -3,6 +3,7 @@
 import Check from "@lucide/astro/icons/check";
 import Link from "@lucide/astro/icons/link";
 import { X_NAME } from "../config";
+import { SHARE_BUTTONS, SHARE_ON } from "../lib/sharing";
 
 interface Props {
   title: string;
@@ -18,11 +19,9 @@ const from = (source: string) => `${url}?utm_source=${source}`;
 const address = (base: string, values: Record<string, string>) =>
   `${base}?${new URLSearchParams(values)}`;
 
-const linkedIn = address("https://www.linkedin.com/sharing/share-offsite/", {
-  url: from("linkedin"),
-});
+const linkedIn = address(SHARE_ON.linkedin, { url: from("linkedin") });
 // "via" names my account in the post, so that people who see it can find me.
-const x = address("https://x.com/intent/post", {
+const x = address(SHARE_ON.x, {
   text: title,
   url: from("x"),
   ...(X_NAME && { via: X_NAME }),
@@ -33,7 +32,7 @@ const email = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComp
 
 <div id="share" role="group" aria-label="Share this post" data-title={title} data-url={url}>
   <span aria-hidden="true">Share</span>
-  <button type="button" id="copy-link" data-count="copy-link" data-did="Shared a post">
+  <button type="button" id="copy-link" data-count={SHARE_BUTTONS.copy} data-did="Shared a post">
     <Link size={17} aria-hidden="true" />
     <Check size={17} aria-hidden="true" /> Copy link
   </button>
@@ -58,7 +57,7 @@ const email = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComp
   </a>
   <a
     href={email}
-    data-count="share-email"
+    data-count={SHARE_BUTTONS.email}
     data-did="Shared a post"
     aria-label="Share by email"
     data-in-menu
@@ -68,7 +67,7 @@ const email = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComp
   <button
     type="button"
     id="more"
-    data-count="share-more"
+    data-count={SHARE_BUTTONS.more}
     data-did="Shared a post"
     aria-label="More ways to share"
     hidden

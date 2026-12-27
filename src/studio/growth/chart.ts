@@ -25,6 +25,8 @@ interface Chart {
   /** Bars for what happens each day, or a line for a running total. */
   shape: "bars" | "line";
   events?: Event[];
+  /** For a line, the same number of days from before, to draw behind it. */
+  earlier?: { name: string; points: (number | null)[] };
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -37,9 +39,11 @@ interface Slot {
   value: number | null;
   /** Days in it without a number, which make its sum too low. */
   missing: number;
+  /** What it was at the same point in the time before. */
+  earlier: number | null;
 }
 
-function toSlots({ days, points, shape }: Chart): Slot[] {
+function toSlots({ days, points, shape, earlier }: Chart): Slot[] {
   const size = shape === "bars" && days.length > MOST_BARS ? 7 : 1;
   const slots: Slot[] = [];
   // Counted back from today, so that the latest week is a whole one.
@@ -52,6 +56,7 @@ function toSlots({ days, points, shape }: Chart): Slot[] {
       to: days[end - 1],
       value,
       missing: end - start - known.length,
+      earlier: earlier?.points[start] ?? null, // only lines have it, and theirs are a day each
     });
   }
   return slots;
@@ -75,8 +80,9 @@ export function drawChart(chart: Chart) {
 
   // A running total of 5,000 that gains 40 would look flat from zero, so a line starts near its lowest.
   // Bars have to start from zero, because their length is what people compare.
-  const top = Math.max(...known);
-  const low = Math.min(...known);
+  const before = slots.flatMap(({ earlier }) => earlier ?? []);
+  const top = Math.max(...known, ...before);
+  const low = Math.min(...known, ...before);
   const bottom = shape === "line" ? Math.max(0, low - Math.max(1, (top - low) * 0.25)) : 0;
   const heightOf = (value: number) => ((value - bottom) / (top - bottom || 1)) * 100;
   const middleOf = (index: number) => ((index + 0.5) / slots.length) * 100;
@@ -117,16 +123,19 @@ export function drawChart(chart: Chart) {
       slot.value === null
         ? "No number"
         : count(slot.value) + (slot.missing ? `, with ${days} missing` : "");
-    return { when, value, happened: eventsIn(slot).map(({ what }) => what) };
+    const then =
+      slot.earlier === null ? "" : `${chart.earlier!.name}: ${slot.earlier.toLocaleString()}`;
+    return { when, value, then, happened: eventsIn(slot).map(({ what }) => what) };
   };
 
   let shown = slots.length - 1;
   const show = (index: number) => {
     shown = Math.min(slots.length - 1, Math.max(0, index));
-    const { when, value, happened } = describe(slots[shown]);
+    const { when, value, then, happened } = describe(slots[shown]);
     tip.replaceChildren(
       make("strong", {}, value),
       make("span", {}, when),
+      ...(then ? [make("span", {}, then)] : []),
       ...happened.slice(0, 3).map((what) => make("em", {}, what)),
     );
     const x = middleOf(shown);
@@ -136,7 +145,7 @@ export function drawChart(chart: Chart) {
     tip.style.translate = `${-x}% 0`;
     hair.hidden = tip.hidden = false;
     plot.ariaValueNow = String(shown);
-    plot.ariaValueText = [`${when}: ${value}`, ...happened].join(". ");
+    plot.ariaValueText = [`${when}: ${value}`, ...(then ? [then] : []), ...happened].join(". ");
   };
   const hide = () => (hair.hidden = tip.hidden = true);
 
@@ -184,14 +193,20 @@ function drawLine(
   middleOf: (index: number) => number,
   heightOf: (value: number) => number,
 ) {
-  const dots = slots.flatMap(({ value }, index) =>
-    value === null ? [] : [{ x: middleOf(index), y: 100 - heightOf(value) }],
-  );
+  const dotsFor = (valueOf: (slot: Slot) => number | null) =>
+    slots.flatMap((slot, index) => {
+      const value = valueOf(slot);
+      return value === null ? [] : [{ x: middleOf(index), y: 100 - heightOf(value) }];
+    });
+  const through = (dots: { x: number; y: number }[]) =>
+    dots.map(({ x, y }) => `${x} ${y}`).join("L");
+  const dots = dotsFor(({ value }) => value);
+  const before = dotsFor(({ earlier }) => earlier);
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", "0 0 100 100");
   svg.setAttribute("preserveAspectRatio", "none");
   svg.setAttribute("aria-hidden", "true");
-  const along = dots.map(({ x, y }) => `${x} ${y}`).join("L");
+  const along = through(dots);
   const add = (className: string, d: string) => {
     const path = document.createElementNS(SVG, "path");
     path.setAttribute("class", className);
@@ -199,6 +214,7 @@ function drawLine(
     svg.append(path);
   };
   add("wash", `M${dots[0].x} 100L${along}L${dots.at(-1)!.x} 100Z`);
+  if (before.length) add("line earlier", `M${through(before)}`);
   add("line", `M${along}`);
 
   const wrap = make("div", { className: "drawing" });

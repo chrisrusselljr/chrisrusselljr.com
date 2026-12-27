@@ -1,21 +1,39 @@
-# How it grows
+# How my following grows
 
-`/studio/growth/` puts everything about my audience in one place, day by day: people and AI agents on the
-site, followers, posts elsewhere, stars, Google Search, and how many readers come back. It works for the
-whole site or for one page. The paper plane, balloon, airliner, rocket and saucer mark 0, 100, 1,000,
-10,000 and 100,000 followers.
+The studio's Stats page has two parts. **Following**, at `/studio/growth/`, is about me: followers, how my
+posts do on LinkedIn and X, stars and email signups. **Website**, at `/studio/stats/`, is about
+[who's reading](stats.md). Both say what's growing in the same way. Every number
+and its change fit on one screen, and each opens to show its chart.
 
 ```mermaid
 flowchart LR
-  site[(Daily totals)] --> report[Growth page]
+  site[(Daily totals)] --> website[Website]
   github[GitHub] -- four times a day --> store[(Growth numbers)]
   search[Google Search] -- four times a day --> store
   linkedin[LinkedIn, through Zernio] -- four times a day --> store
   x[X] -- once a day --> store
   me([Me, or my Claude]) -- anything else --> store
-  store --> report
+  store --> following[Following]
+  store -- Google Search --> website
   store --> claude([My Claude])
 ```
+
+## How a change is worked out
+
+Every number is compared with the day, the week and the 30 days before
+(`netlify/lib/progress/progress.ts`). Green and ▲ mean it went up, and red and ▼ mean it went down.
+
+- **Only whole days are compared,** in UTC. Today isn't over, so it would always look like a drop.
+- **Only what was counted is compared.** If a day is missing from either side, the page says when there'll be
+  enough instead.
+- **Under 10, it shows the difference** and not a percentage, because going from 1 to 3 isn't "200% growth" that means
+  anything. Followers always show the difference.
+- **"Built up" draws the running total** over the same number of days before, so I can see if I'm ahead.
+- **X only gives each post's total so far,** so the site saves the sum every morning. What was gained is the
+  difference between two mornings.
+- **My Claude gets the same comparisons** as `progress`, from `get_growth` and `get_reader_stats`.
+
+## Where the numbers come from
 
 - **Nothing is guessed.** A day without a number stays empty, and a change is only shown against a time
   that was counted from its start.

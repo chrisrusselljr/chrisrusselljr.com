@@ -19,6 +19,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { hashOf, newSecret } from "../accounts/auth.ts";
 import { refreshCache } from "../http/cache.ts";
+import { workOutOnce } from "../storage/saved-work.ts";
 import { openLimits } from "../storage/slots.ts";
 import { openStore, type Site } from "../storage/store.ts";
 import { openTrash } from "../storage/trash.ts";
@@ -68,6 +69,16 @@ interface Agent {
   blocked?: boolean;
 }
 
+/** One day's replies on one post. Mine aren't in it. */
+export interface RepliesThatDay {
+  post: string;
+  day: string;
+  people: number;
+  agents: number;
+}
+/** Change the number when what's in RepliesThatDay changes, or how it's worked out. */
+const COUNTS_SAVED = "replies-1";
+
 /** Ignores case, spaces and punctuation, so "Claude" and "claude." are the same name. */
 export const nameKey = (name: string) =>
   name
@@ -112,6 +123,35 @@ export function openReplies(context: Site) {
 
     /** The latest replies on every post, newest first. */
     listAll: () => read("replies/", 2 * SHOWN),
+
+    /** How many replies each post got on each day. Only a day that changed is read again. */
+    async countByDay(): Promise<RepliesThatDay[]> {
+      const groups = store.list({ prefix: "replies/" }).then(({ blobs }) =>
+        Map.groupBy(blobs, ({ key }) => {
+          const [, post, , time] = key.split("/");
+          return `${post}/${time.slice(0, 10)}`;
+        }),
+      );
+      const summaries = openStore(context, "summaries");
+      const counts = await workOutOnce(
+        summaries,
+        COUNTS_SAVED,
+        groups,
+        () => true,
+        async (keys) => {
+          const replies: (Reply | null)[] = await Promise.all(
+            keys.map((key) => store.get(key, { type: "json" })),
+          );
+          const count = (kind: Reply["kind"]) =>
+            replies.filter((reply) => reply?.kind === kind).length;
+          return { people: count("person"), agents: count("agent") };
+        },
+      );
+      return [...counts].map(([group, count]) => {
+        const [post, day] = group.split("/");
+        return { post, day, ...count };
+      });
+    },
 
     latestFromAgents: () => read("replies/", COMPARED, "/agents/"),
 

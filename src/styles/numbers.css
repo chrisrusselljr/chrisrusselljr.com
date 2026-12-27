@@ -1,0 +1,575 @@
+/* The two pages of numbers, Website and Following: what's growing, the charts, and the tables. */
+
+:root {
+  --up: light-dark(#146534, #8bdca6);
+  --down: light-dark(#a12b25, #f7aaa3);
+}
+
+/* The two pages are one place with two parts. */
+.tabs {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.tabs a {
+  padding: 7px 20px;
+  border-radius: 8px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+.tabs a:hover {
+  color: var(--bright);
+  text-decoration: none;
+}
+.tabs a[aria-current] {
+  background: var(--raised);
+  color: var(--bright);
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+.numbers-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+.studio .numbers-top h1 {
+  font-size: 32px;
+}
+.numbers-top .tabs {
+  margin-right: auto;
+}
+/* Less space than other pages, so that every number fits on a laptop's screen without scrolling. */
+.studio main:has(.numbers-top) {
+  padding-top: 24px;
+}
+
+/* How many are growing, before the numbers themselves. */
+.verdict {
+  margin-top: 18px;
+}
+.verdict div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 20px;
+}
+.verdict p {
+  color: var(--bright);
+  font: 400 22px/1.3 var(--serif);
+}
+.verdict .hint {
+  margin-top: 4px;
+  color: var(--quiet);
+  font: 400 14px/1.5 var(--sans);
+}
+.balance {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-top: 8px;
+}
+.balance i {
+  border-radius: 3px;
+  background: var(--edge);
+}
+.balance .up {
+  background: var(--up);
+}
+.balance .down {
+  background: var(--down);
+}
+.verdict ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0;
+  padding: 0;
+  color: var(--quiet);
+  font-size: 15px;
+  list-style: none;
+}
+.verdict .up,
+.change.up {
+  color: var(--up);
+}
+.verdict .down,
+.change.down {
+  color: var(--down);
+}
+
+/* One number a row: what it is, how much, its last twelve weeks, and three comparisons. */
+.columns,
+.metric {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 96px repeat(3, 76px);
+  gap: 8px;
+}
+.columns {
+  align-items: baseline;
+  margin-top: 14px;
+  padding-bottom: 3px;
+}
+.studio .columns h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.columns h2:only-child {
+  grid-column: 1 / -1;
+}
+.columns span {
+  color: var(--quiet);
+  font-size: 13px;
+  text-align: center;
+  white-space: nowrap;
+}
+.columns span:nth-child(2) {
+  text-align: right;
+}
+.metrics {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+.metrics > li {
+  border-top: 1px solid var(--line);
+}
+.metric {
+  position: relative;
+  align-items: center;
+  padding: 3px 0;
+}
+.metric:hover {
+  background: color-mix(in srgb, var(--link) 5%, transparent);
+}
+.metric .about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+/* The whole row opens it. */
+.studio .metric button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bright);
+  font-weight: 500;
+  text-align: left;
+}
+.metric button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.metric button:focus-visible {
+  outline: none;
+}
+.metric:has(button:focus-visible) {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+.metric button svg {
+  color: var(--quiet);
+}
+.metric [aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+.metric small {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.metric .amount {
+  color: var(--bright);
+  font: 400 20px/1.2 var(--serif);
+  text-align: right;
+  white-space: nowrap;
+}
+.spark {
+  display: block;
+  width: 100%;
+  height: 24px;
+  padding-inline: 6px;
+  overflow: visible;
+}
+.spark rect {
+  fill: color-mix(in srgb, var(--link) 45%, var(--bg));
+}
+.spark rect:last-of-type {
+  fill: var(--link);
+}
+.spark path {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.change {
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--quiet);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+}
+.change b {
+  font-weight: 600;
+}
+.change.up {
+  background: color-mix(in srgb, var(--up) 13%, var(--bg));
+}
+.change.down {
+  background: color-mix(in srgb, var(--down) 13%, var(--bg));
+}
+.change.later {
+  padding-inline: 0;
+  font-size: 13px;
+  background: none;
+}
+.change.later b {
+  font-weight: 400;
+}
+
+/* Only for screen readers. */
+.unseen {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+/* An opened row. */
+.opened {
+  padding: 8px 0 28px;
+}
+.opened dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 8px 0 0;
+}
+.opened :is(dt, dd small) {
+  color: var(--quiet);
+  font-size: 14px;
+}
+.opened dd {
+  margin: 0;
+  color: var(--bright);
+  font-size: 18px;
+}
+.opened dd small {
+  display: block;
+}
+.opened .charts .plot {
+  height: 190px;
+}
+.opened .tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-top: 20px;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.key span::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  margin-right: 8px;
+  border-top: 2px solid var(--link);
+  vertical-align: middle;
+}
+.key .earlier::before {
+  border-top: 2px dashed var(--edge);
+}
+.choice {
+  display: flex;
+  margin-left: auto;
+}
+.studio .choice button {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--quiet);
+  font-size: 14px;
+  font-weight: 400;
+}
+.studio .choice button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.studio .choice button:last-child {
+  margin-left: -1px;
+  border-radius: 0 8px 8px 0;
+}
+.studio .choice button[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--bright);
+  font-weight: 500;
+}
+
+/* On a phone, the changes matter more than the small picture. An opened row has the chart. */
+@media (width < 700px) {
+  .columns,
+  .metric {
+    grid-template-columns: minmax(0, 1fr) 50px repeat(3, 54px);
+    gap: 4px;
+  }
+  .columns span:nth-child(3),
+  .metric .spark,
+  .metric button svg,
+  .metric .today,
+  .change.later small {
+    display: none;
+  }
+  .metric .amount {
+    font-size: 17px;
+  }
+  .studio .metric button {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .verdict p {
+    font-size: 18px;
+  }
+  .change {
+    padding-inline: 0;
+    font-size: 12.5px;
+  }
+  .tabs a {
+    padding-inline: 14px;
+  }
+  .opened dl {
+    gap: 10px;
+  }
+}
+/* The smallest phones have no room for a name beside its numbers. */
+@media (width < 360px) {
+  .columns h2,
+  .metric .about {
+    grid-column: 1 / -1;
+  }
+  .columns span:nth-child(2),
+  .metric .amount {
+    grid-column: 1 / 3;
+    text-align: left;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .metric button svg {
+    transition: rotate var(--quick);
+  }
+}
+
+/* Charts. Each is drawn by src/studio/growth/chart.ts. */
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 32px 40px;
+  margin-top: 22px;
+}
+.charts .chart {
+  min-width: 0;
+  margin: 0;
+}
+.charts figcaption {
+  display: grid;
+}
+.charts .name {
+  color: var(--quiet);
+  font-size: 15px;
+}
+.charts figcaption strong {
+  color: var(--bright);
+  font: 400 36px/1.25 var(--serif);
+}
+.charts small {
+  min-height: 1.6em;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.charts .plot {
+  position: relative;
+  display: flex;
+  height: 130px;
+  margin-top: 14px;
+  border-bottom: 1px solid var(--line);
+  touch-action: pan-y;
+}
+.charts .column {
+  flex: 1;
+  align-self: end;
+  margin: 0 min(1px, 0.2%);
+  border-radius: 4px 4px 0 0;
+  background: var(--link);
+}
+.charts .drawing {
+  position: relative;
+  flex: 1;
+}
+.charts .drawing svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.charts .line {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.charts .wash {
+  fill: var(--link);
+  opacity: 0.1;
+}
+.charts .end {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--link);
+  translate: -50% -50%;
+}
+/* The stretch of time before, to compare with. */
+.charts .line.earlier {
+  stroke: var(--edge);
+  stroke-dasharray: 5 5;
+}
+/* A day when I published something, here or elsewhere. */
+.charts .event {
+  position: absolute;
+  bottom: -4px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--bg);
+  background: var(--bright);
+  translate: -50% 0;
+  rotate: 45deg;
+}
+.charts .hair {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: var(--edge);
+  pointer-events: none;
+}
+.charts .tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 2;
+  display: grid;
+  width: max-content;
+  max-width: 240px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+.charts .tip strong {
+  color: var(--bright);
+  font-weight: 600;
+}
+.charts .tip em {
+  color: var(--text);
+  font-style: normal;
+}
+.charts .ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+/* Tables. */
+.wide {
+  overflow-x: auto;
+}
+.wide :is(th, td):first-child {
+  min-width: 170px;
+}
+.numbers table {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.numbers table :is(th, td) {
+  padding: 10px 0 10px 18px;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  text-align: right;
+  vertical-align: baseline;
+}
+.numbers table :is(th, td):first-child {
+  min-width: 130px;
+  padding-left: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.numbers table thead :is(th, td) {
+  border-top: 0;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.numbers table small {
+  display: block;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.numbers .link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-weight: 400;
+  text-align: left;
+}
+.numbers .link:hover {
+  text-decoration: underline;
+}
+.grid td:has(.heat) {
+  padding: 2px 0 2px 2px;
+}
+.grid tr > :nth-child(2) {
+  padding-right: 16px;
+}
+/* The darker, the more came back. The number says it too. */
+.grid .heat {
+  display: block;
+  min-width: 56px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--link) var(--share), var(--panel));
+  color: var(--bright);
+}

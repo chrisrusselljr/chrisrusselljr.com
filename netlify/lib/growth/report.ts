@@ -3,13 +3,15 @@ import type { Context } from "@netlify/functions";
 import { z } from "zod";
 import { DAY, dayOf } from "../days.ts";
 import { openBlog } from "../posts/posts.ts";
+import { describeFollowing } from "../progress/following.ts";
+import { daysFor, describeProgressForApp } from "../progress/progress.ts";
 import { openRemembered } from "../stats/remembered.ts";
 import { openStats, sum, type Tally, type Totals } from "../stats/stats.ts";
 import { type Days, openGrowth, type SavedShare, type SourceName } from "./growth.ts";
 import { canConnectSearch, isSearchOn } from "./search.ts";
 
 /** How many weeks of newcomers are followed, and for how long. */
-const WEEKS = 8;
+export const WEEKS = 8;
 /** With fewer readers than this, a count could give away what one of them did. */
 const SMALLEST_GROUP = 5;
 /** How often I aim to post elsewhere. */
@@ -206,6 +208,22 @@ export async function describeGrowth(context: Context, { days: length, page }: G
     ...shares.flatMap((share) => share.page ?? []),
   ]);
 
+  const shownSince = daysFor(length)[0];
+  const events = [
+    ...posts
+      .filter(({ slug }) => !page || page === `/blog/${slug}/`)
+      .map(({ title, publishedAt }) => ({
+        day: publishedAt.slice(0, 10),
+        what: `Published “${title}”`,
+      })),
+    ...wanted.map(({ day, network, about }) => ({
+      day,
+      what: about ? `Posted on ${network}: ${about}` : `Posted on ${network}`,
+    })),
+  ]
+    .filter(({ day }) => day >= shownSince)
+    .sort((a, b) => a.day.localeCompare(b.day));
+
   return {
     page: page ?? null,
     days,
@@ -222,20 +240,9 @@ export async function describeGrowth(context: Context, { days: length, page }: G
     shares: wanted,
     sharesThisWeek: { count: countThisWeek(shares), goal: SHARES_A_WEEK },
     /** What might explain a jump: new posts here, and posts elsewhere. */
-    events: [
-      ...posts
-        .filter(({ slug }) => !page || page === `/blog/${slug}/`)
-        .map(({ title, publishedAt }) => ({
-          day: publishedAt.slice(0, 10),
-          what: `Published “${title}”`,
-        })),
-      ...wanted.map(({ day, network, about }) => ({
-        day,
-        what: about ? `Posted on ${network}: ${about}` : `Posted on ${network}`,
-      })),
-    ]
-      .filter(({ day }) => isInRange(day))
-      .sort((a, b) => a.day.localeCompare(b.day)),
+    events: events.filter(({ day }) => isInRange(day)),
+    /** Whether my following is growing. It isn't about one page, so it's only there for all of them. */
+    progress: page ? null : describeFollowing(length, sources, events),
     readers: describeReturns(visitors, days[0]),
     agentsBack: describeAgents(
       requests
@@ -283,12 +290,13 @@ const PAGES_FOR_APPS = 50;
  * What an app gets to read: the numbers day by day for the whole site or the page it asked about, and
  * only totals for each page. Every page's days would be most of the answer, and slow an agent down.
  */
-export function describeForApp(growth: Growth) {
-  const { page, pages, repos } = growth;
+export function describeForApp(growth: Growth, metric?: string) {
+  const { page, pages, repos, progress, days } = growth;
   const total = ({ total, before }: Trend) => ({ total, before });
   const wanted = pages.filter(({ path }) => !page || path === page);
   return {
     ...hideSmallGroups(growth),
+    progress: progress && describeProgressForApp(progress, days.length, metric),
     pages: wanted
       .slice(0, PAGES_FOR_APPS)
       .map((one) => ({ ...one, views: total(one.views), agents: total(one.agents) })),
@@ -344,7 +352,7 @@ function countThisWeek(shares: SavedShare[]) {
  * How many readers come back, from those who said I can remember them. Nobody else can be recognized,
  * so this is a sample. It groups people by their first week, and follows each group.
  */
-function describeReturns(people: string[][], since: string) {
+export function describeReturns(people: string[][], since: string) {
   const recent = people.filter((days) => days.at(-1)! >= since);
   const thisWeek = Date.parse(weekOf(dayOf(Date.now())));
   const weeks = Array.from({ length: WEEKS }, (_, index) =>

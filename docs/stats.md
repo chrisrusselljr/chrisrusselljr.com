@@ -1,4 +1,4 @@
-# Who's reading
+# How the website does, and who's reading
 
 I can see which posts get read, how far people get and where they slow down, at `/studio/stats/` or by
 asking Claude. Everyone is counted without a cookie. Anyone who says yes when asked is remembered too.
@@ -18,6 +18,9 @@ flowchart LR
   log --> claude
 ```
 
+- **It starts with what's growing:** visits, reading, replies, shares and AI agents, against the day, the week
+  and the month before. [How a change is worked out](growth.md#how-a-change-is-worked-out) is the same for my following.
+- **Shares are the share buttons people press under a post.** Nobody can tell if they went on to post it.
 - **Each page view stands alone.** It has a random id that lasts until the page closes, so nothing links
   one visit to another. That means visits can be counted, but not unique people.
 - **A yes changes that.** It sets a cookie with a random id, and `netlify/lib/stats/remembered.ts` keeps what
