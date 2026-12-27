@@ -4,7 +4,6 @@ import { keepNumbers, lastNumbers } from "../../scripts/owner";
 import { call, find, make, SignedOut } from "../api";
 import { attempt } from "../rows";
 import { showProgress } from "../progress/scoreboard";
-import { showFlight } from "./charts";
 import { listenToForms } from "./forms";
 import { showRepos, showShares, showSources } from "./tables";
 
@@ -20,7 +19,6 @@ function show(asked: string, newest: Growth) {
   shown = numbers;
   growth = newest;
   listPages();
-  showFlight(growth);
   showProgress(growth.progress!, growth.days.length); // only missing for one page
   showShares(growth, load);
   showRepos(growth);

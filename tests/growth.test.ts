@@ -5,7 +5,6 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
 import { GITHUB, SITE, X_NAME } from "../src/config.ts";
-import { progress, stageOf } from "../src/lib/flight.ts";
 import { readLinkedInExport } from "../src/studio/growth/linkedin-export.ts";
 import studioGrowth from "../netlify/lib/studio-api/growth.ts";
 import { collect } from "../netlify/lib/growth/collect.ts";
@@ -768,11 +767,4 @@ test("dates with the day first are told apart, even early in a month", async () 
   assert.deepEqual(await daysOf(["12/5/2026", "12/6/2026"]), ["2026-12-05", "2026-12-06"]);
   assert.deepEqual(await daysOf(["12/12/2026", "12/13/2026"]), ["2026-12-12", "2026-12-13"]);
   assert.deepEqual(await daysOf(["13/12/2026", "12/12/2026"]), ["2026-12-13", "2026-12-12"]);
-});
-
-test("each aircraft is ten times as far as the last", () => {
-  assert.deepEqual([0, 100, 1000, 10_000, 5_000_000].map(progress), [0, 0.25, 0.5, 0.75, 1]);
-  assert.equal(stageOf(99).stage.name, "Paper plane");
-  assert.equal(stageOf(1000).next?.name, "Rocket");
-  assert.equal(stageOf(200_000).next, undefined);
 });

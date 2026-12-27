@@ -20,16 +20,14 @@ const CHEVRON =
   '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>';
 
 /** What's open, kept when newer numbers or another stretch of time are drawn. */
-let open: string | null | undefined;
+let open: string | null = null;
 let isBuiltUp = true;
 
 /** Draws everything into #progress. `length` is how many days the charts show. */
 export function showProgress(progress: Progress, length: number) {
-  // The first number starts open, so that there's a chart to see without a click.
-  if (open === undefined) open = progress.groups[0].metrics[0].id;
   find("#progress").replaceChildren(
     showVerdict(progress.groups.flatMap(({ metrics }) => metrics)),
-    ...progress.groups.map((group) => showGroup(group, progress, length)),
+    ...progress.groups.map((group, index) => showGroup(group, progress, length, index === 0)),
   );
 }
 
@@ -62,34 +60,56 @@ function showVerdict(metrics: Metric[]) {
   }
   box.append(
     make(
-      "p",
+      "div",
       {},
-      `${up} of ${total} ${total === 1 ? "number is" : "numbers are"} up on ${before}.`,
+      make(
+        "p",
+        {},
+        `${up} of ${total} ${total === 1 ? "number is" : "numbers are"} up on ${before}.`,
+      ),
+      make(
+        "ul",
+        {},
+        make("li", { className: "up" }, `▲ ${up} up`),
+        make("li", {}, `= ${same} the same`),
+        make("li", { className: "down" }, `▼ ${down} down`),
+      ),
     ),
     balance,
-    make(
-      "ul",
-      {},
-      make("li", { className: "up" }, `▲ ${up} up`),
-      make("li", {}, `= ${same} the same`),
-      make("li", { className: "down" }, `▼ ${down} down`),
-    ),
   );
   const soonest = metrics
     .flatMap(({ changes }) => changes.week.readyOn ?? [])
     .sort()
     .at(0);
   if (soonest) {
-    const when = `${count("week", "later")} numbers can’t be compared week by week yet. That starts on ${shortDay(soonest)}.`;
+    const when = `${count("week", "later")} are too new to compare by week until ${shortDay(soonest)}.`;
     box.append(make("p", { className: "hint" }, when));
   }
   return box;
 }
 
-function showGroup({ name, metrics }: Group, progress: Progress, length: number) {
+function showGroup(
+  { name, metrics }: Group,
+  progress: Progress,
+  length: number,
+  hasLabels: boolean,
+) {
+  const top = make("div", { className: "columns" }, make("h2", {}, name));
+  // Named once, to keep every number on one screen. Each change also says its own for screen readers.
+  if (hasLabels) {
+    const amount = metrics.every(({ kind }) => kind === "count") ? "7 days" : "Now";
+    const labels = [
+      amount,
+      "12 weeks",
+      ...STRETCHES.map((stretch) => STRETCH_NAMES[stretch].label),
+    ];
+    top.append(...labels.map((label) => make("span", { ariaHidden: "true" }, label)));
+  } else if (progress.groups[0].metrics[0].kind !== metrics[0].kind) {
+    top.append(make("span", { ariaHidden: "true" }, "7 days"));
+  }
   const list = make("ul", { className: "metrics" });
   list.append(...metrics.map((metric) => showRow(metric, progress, length)));
-  return make("section", {}, make("h2", {}, name), list);
+  return make("section", {}, top, list);
 }
 
 function showRow(metric: Metric, progress: Progress, length: number) {
@@ -99,18 +119,16 @@ function showRow(metric: Metric, progress: Progress, length: number) {
   button.append(name);
   const isLate = kind === "level" && asOf && asOf < progress.days.at(-2)!;
   const today = kind === "count" && metric.points.at(-1);
-  const when =
-    now === null
-      ? "No number yet"
-      : isLate
-        ? `on ${shortDay(asOf)}`
-        : kind === "level"
-          ? "now"
-          : `last 7 days${today ? `, ${number(today)} more today` : ""}`;
+  const about = isLate ? `on ${shortDay(asOf)}` : today ? `+${number(today)} today` : "";
   const row = make(
     "div",
     { className: "metric" },
-    make("div", { className: "about" }, button, make("small", {}, when)),
+    make(
+      "div",
+      { className: "about" },
+      button,
+      make("small", { className: isLate ? "" : "today" }, about),
+    ),
     make("span", { className: "amount" }, now === null ? "–" : number(now)),
     drawSpark(metric),
     ...STRETCHES.map((stretch) => showChange(changes[stretch], kind, stretch)),
@@ -139,10 +157,9 @@ function showRow(metric: Metric, progress: Progress, length: number) {
 
 function showChange(change: Change, kind: Metric["kind"], stretch: Stretch) {
   const box = make("span", { className: `change ${directionOf(change)}` });
-  const { label } = STRETCH_NAMES[stretch];
   const isLater = change.difference === null && change.readyOn;
   box.append(
-    make("small", { ariaHidden: "true" }, isLater ? `${label} from` : label),
+    ...(isLater ? [make("small", { ariaHidden: "true" }, "from ")] : []),
     make("b", { ariaHidden: "true" }, shortChange(change, kind)),
     make("span", { className: "unseen" }, sayChange(change, kind, stretch)),
   );
@@ -181,7 +198,11 @@ function describe(metric: Metric, progress: Progress, length: number, redraw: ()
       );
     }),
   );
-  return [facts, ...drawOverTime(metric, progress, length, redraw)];
+  const today = kind === "count" && metric.points.at(-1);
+  const notes = [metric.note, today && `${number(today)} more today, which isn’t over.`]
+    .filter((note) => typeof note === "string")
+    .map((note) => make("p", { className: "hint" }, note));
+  return [facts, ...notes, ...drawOverTime(metric, progress, length, redraw)];
 }
 
 /** Fewer days than this would leave a chart with only a few wide bars. */

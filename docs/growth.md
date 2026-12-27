@@ -2,8 +2,8 @@
 
 The studio's Stats page has two parts. **Following**, at `/studio/growth/`, is about me: followers, how my
 posts do on LinkedIn and X, stars and email signups. **Website**, at `/studio/stats/`, is about
-[who's reading](stats.md). Both say what's growing in the same way. The paper plane, balloon, airliner, rocket and saucer mark 0, 100, 1,000,
-10,000 and 100,000 followers.
+[who's reading](stats.md). Both say what's growing in the same way. Every number
+and its change fit on one screen, and each opens to show its chart.
 
 ```mermaid
 flowchart LR

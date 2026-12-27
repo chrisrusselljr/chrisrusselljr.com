@@ -39,6 +39,8 @@ export interface Metric {
   /** The last day it has a number for. */
   asOf: string | null;
   changes: Record<Stretch, Change>;
+  /** What to know before reading it. */
+  note?: string;
   /** One for each of the progress's days. A day without a number is null. */
   points: (number | null)[];
 }

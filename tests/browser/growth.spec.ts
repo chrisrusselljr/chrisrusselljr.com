@@ -12,10 +12,12 @@ async function expectAccessible(page: Page) {
   expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
 }
 
-test("I add numbers from elsewhere, and see how far I've flown", async ({ page }, { project }) => {
+test("I add numbers from elsewhere, and see how my following does", async ({ page }, {
+  project,
+}) => {
   test.slow(); // the local server prepares each page the first time it's opened
   await signIn(page, "/studio/growth/");
-  await expect(page.getByRole("heading", { name: "Following you" })).toBeVisible(SLOW);
+  await expect(page.getByRole("heading", { name: "Audience" })).toBeVisible(SLOW);
 
   await page.getByRole("button", { name: "Add numbers" }).click();
   const dialog = page.getByRole("dialog");
@@ -51,10 +53,13 @@ test("I add numbers from elsewhere, and see how far I've flown", async ({ page }
   await expectAccessible(page);
   await dialog.getByRole("button", { name: "Close" }).click();
 
-  await expect(page.locator("#next")).toContainText("You’re flying the airliner");
-  // Followers, at the top, start open. Opening another number closes them.
-  await expect(page.getByRole("figure").filter({ hasText: "Followers" })).toBeVisible();
-  await page.getByRole("button", { name: "Times your posts were seen" }).first().click();
+  // Opening another number closes the first.
+  await page.setViewportSize({ ...page.viewportSize()!, height: 850 });
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(page.getByRole("button", { name: "Reposts" }).last()).toBeInViewport(); // no scrolling
+  await page.getByRole("button", { name: "All followers" }).click();
+  await expect(page.getByRole("figure")).toContainText("1,240");
+  await page.getByRole("button", { name: "Post views" }).first().click();
   const seen = page.getByRole("figure");
   await expect(seen).toHaveCount(1);
   await expect(seen).toContainText("1,534");
@@ -63,7 +68,7 @@ test("I add numbers from elsewhere, and see how far I've flown", async ({ page }
   const chart = seen.getByRole("slider");
   await chart.focus();
   await chart.press("ArrowLeft");
-  await expect(chart).toHaveAttribute("aria-valuetext", /700 times/);
+  await expect(chart).toHaveAttribute("aria-valuetext", /700 views/);
 
   await expectAccessible(page);
   const size = page.viewportSize()!;

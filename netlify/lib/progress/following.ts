@@ -34,14 +34,23 @@ export function describeFollowing(
   ]);
   const groups: Group[] = [
     {
-      name: "Everywhere",
-      metrics: [level("followers", "Followers", FOLLOWERS, everywhere)],
+      name: "Audience",
+      metrics: [
+        {
+          ...level("followers", "All followers", FOLLOWERS, everywhere),
+          note: "Someone who follows in two places counts twice.",
+        },
+        level("linkedin-followers", "LinkedIn followers", FOLLOWERS, linkedin.numbers.followers),
+        level("x-followers", "X followers", FOLLOWERS, x.numbers.followers),
+        level("github-followers", "GitHub followers", FOLLOWERS, github.numbers.followers),
+        level("email", "Email signups", ["signup", "signups"], email.numbers.subscribers),
+        level("stars", "GitHub stars", ["star", "stars"], together(starsByRepo)),
+      ],
     },
     {
       name: "LinkedIn",
       metrics: [
-        level("linkedin-followers", "Followers", FOLLOWERS, linkedin.numbers.followers),
-        onLinkedIn("impressions", "Times your posts were seen", ["time", "times"]),
+        onLinkedIn("impressions", "Post views", ["view", "views"]),
         onLinkedIn("reactions", "Reactions", ["reaction", "reactions"]),
         onLinkedIn("comments", "Comments", ["comment", "comments"]),
         onLinkedIn("reposts", "Reposts", ["repost", "reposts"]),
@@ -50,19 +59,10 @@ export function describeFollowing(
     {
       name: "X",
       metrics: [
-        level("x-followers", "Followers", FOLLOWERS, x.numbers.followers),
-        onX("impressions", "Times your posts were seen", ["time", "times"]),
+        onX("impressions", "Post views", ["view", "views"]),
         onX("reactions", "Likes", ["like", "likes"]),
         onX("comments", "Replies", ["reply", "replies"]),
         onX("reposts", "Reposts", ["repost", "reposts"]),
-      ],
-    },
-    {
-      name: "GitHub and email",
-      metrics: [
-        level("github-followers", "GitHub followers", FOLLOWERS, github.numbers.followers),
-        level("stars", "Stars on your repositories", ["star", "stars"], together(starsByRepo)),
-        level("email", "Email signups", ["signup", "signups"], email.numbers.subscribers),
       ],
     },
   ];

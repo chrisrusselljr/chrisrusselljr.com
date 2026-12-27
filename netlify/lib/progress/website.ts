@@ -81,7 +81,7 @@ export async function describeWebsite(context: Context, asked: number, isMine: b
                   search.impressions ?? {},
                 ),
                 countOf(
-                  { id: "google-clicks", name: "Clicks from Google", unit: ["click", "clicks"] },
+                  { id: "google-clicks", name: "Google clicks", unit: ["click", "clicks"] },
                   days,
                   search.clicks ?? {},
                 ),
