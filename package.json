@@ -20,12 +20,12 @@
     "test:speed": "playwright test --config tests/speed"
   },
   "dependencies": {
-    "@astrojs/netlify": "^8.3.0",
+    "@astrojs/netlify": "^8.3.1",
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.8",
-    "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/client-s3": "^3.1198.0",
     "@floating-ui/dom": "^1.8.1",
-    "@lucide/astro": "^1.95.0",
+    "@lucide/astro": "^1.96.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@modelcontextprotocol/server": "^2.6.0",
     "@netlify/blobs": "^11.1.15",
@@ -43,8 +43,8 @@
     "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/suggestion": "^3.35.3",
     "age-encryption": "^0.4.0",
-    "astro": "^7.5.3",
-    "diff": "^9.0.0",
+    "astro": "^7.5.4",
+    "diff": "^10.0.1",
     "jose": "^6.3.1",
     "obscenity": "^0.4.6",
     "playwright-core": "^1.66.1",
@@ -56,7 +56,7 @@
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
     "remark-smartypants": "^3.1.0",
-    "satori": "^0.67.1",
+    "satori": "^0.67.2",
     "sharp": "^0.35.6",
     "unified": "^11.0.5",
     "unist-util-visit": "^5.2.0",
@@ -71,9 +71,9 @@
     "@netlify/functions": "^7.1.1",
     "@playwright/test": "^1.66.1",
     "@types/hast": "^3.0.5",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
-    "typescript": "^5.9.3"
+    "typescript": "^7.1.2"
   }
 }
